@@ -58,6 +58,7 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   { test: tok("8004", "identity", "histories", "inherit"), ercs: ["8004"] },
   { test: tok("meditation", "maintenance", "cycle", "amm", "pulse", "enrolled", "stateRoot", "checkpoint", "layerStatus", "controller", "floor", "demand"), ercs: ["8490"] },
   { test: tok("flow", "flows", "aifp", "paradigm", "channel", "admit", "admission", "anchored", "superseded", "disclosure", "disclosed", "redistribute", "market"), ercs: ["8489"] },
+  { test: tok("accf"), ercs: ["8523"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */
@@ -72,6 +73,7 @@ const STEP_ERCS: Record<string, string[]> = {
   T7: ["8468", "8414", "8434", "8489", "8490"],
   T8: ["8454"],
   T9: ["8434", "8004", "8444", "8338", "8419", "8447", "8489", "8490"],
+  T10: ["8523"],
 };
 
 export function ercsOf(check: GenesisCheck): string[] {
@@ -98,7 +100,8 @@ export function semanticVerdicts(evidence: GenesisEvidenceFile, ercs: string[]):
     const skipped = checks.filter((c) => /^skipped:/.test(c.detail));
     const effective = checks.filter((c) => !/^skipped:/.test(c.detail));
     const failed = effective.filter((c) => !c.pass);
-    const steps = [...new Set(checks.map((c) => c.step))].sort();
+    // in the scenario's order (T2 before T10), not the strings'
+    const steps = [...new Set(checks.map((c) => c.step))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)) || a.localeCompare(b));
     let verdict: Layer5Result["verdict"] = "NotTested";
     if (effective.length > 0) verdict = failed.length ? "Fail" : "Pass";
     out.push({

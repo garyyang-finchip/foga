@@ -22,6 +22,8 @@ export interface WorldConfig {
   contracts?: Record<string, WorldContract>;
   /** For attach mode: the ERC-8489 flows the maintainer bootstrapped on that chain (the family, the paradigm ids, the default market channel), copied into the world file. */
   flows?: WorldFlows;
+  /** For attach mode: the ERC-8523 profile the maintainer published on that chain, copied into the world file. */
+  completeness?: WorldCompleteness;
   /** Layer-4 expectations that override the plan's defaults: "<stepId>.<getter>" -> expected value. */
   expectations?: Record<string, string>;
   notes?: string[];
@@ -60,4 +62,14 @@ export interface WorldFile {
   notes: string[];
   /** The ERC-8489 flows of this world (0.9.0): FOGA's paradigms as registered and the default market channel; absent until the maintainer bootstraps them. */
   flows?: WorldFlows;
+  /**
+   * ERC-8523 (2.0.1): the program's Completeness Profile as the world's maintainer published it, so every cell of the world
+   * states itself under one profile id (a relying party's policy names one); absent, each owner publishes the same profile
+   * under its own id when its first cell registers.
+   */
+  completeness?: WorldCompleteness;
+}
+
+export interface WorldCompleteness {
+  profile?: { profileId: string; publisher: string; contentHash: string; uri: string; txHash?: string; block?: number; note?: string };
 }

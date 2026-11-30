@@ -39,6 +39,8 @@ export const operator_rotate: ActCapability = {
     const willBeOneKey = getAddress(input.operator) === owner;
     const ownerPairs = ownerExecuteScope(node.kernel);
     const steps: ActStep[] = [{ name: "setOperator", by: "owner", route: "direct", build: () => ({ target: cell.address, value: 0n, data: cell.iface.encodeFunctionData("setOperator", [input.operator, input.validUntil, BigInt(input.dailyValueCapWei)]), label: `setOperator(${input.operator})` }) }];
+    // ERC-8523 needs nothing here: the grant on the cell's unit is the account's, and the new operator reaches it only
+    // through the account, as it reaches everything else
     if (ownerPairs.targets.length && wasOneKey !== willBeOneKey) {
       const allow = willBeOneKey;
       const affected: number[] = [];

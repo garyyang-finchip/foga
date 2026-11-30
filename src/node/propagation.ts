@@ -1,6 +1,7 @@
 import type { Node } from "./node.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { endpointsOf } from "../a2a/card.js";
+import { COMPLETENESS_FACTS, profileChoice, type PolicyFact, type UnitFact } from "./completeness.js";
 import { cellChannelId, marketOf } from "./flows.js";
 import { PACKAGE_NAME } from "../util/version.js";
 
@@ -93,6 +94,12 @@ export interface PropagationManifest {
    */
   flows: { registries: { paradigms: string; channels: string; participation: string; verifier: string; anchor: string }; channel: string | null; paradigm: string; market: string | null; documents: string | null; note: string } | null;
   /**
+   * The cell's completeness record (ERC-8523, 2.0.1), when its world has the registries: the registries, the cell's unit, the
+   * profile it states itself under, its own policy, where the descriptor, manifest, statements and records are served. Null
+   * otherwise. Completeness is derived under a policy on every read (accf_status); nothing here is a verdict.
+   */
+  completeness: { registries: { units: string; profiles: string; statements: string }; unit: string | null; profile: string | null; policy: string | null; documents: string | null; note: string } | null;
+  /**
    * The services around the covenants, free and (later) paid, as the program's maintainer lists them: a pointer this
    * cell's operator may keep, replace with a catalog of their own, or drop (`presence.services`). Visible and
    * declinable, like everything else here; a `planned` offer is not for sale yet.
@@ -175,6 +182,21 @@ export function buildPropagationManifest(node: Node, o: { version: string; skill
     services: servicesOf(cfg),
     maintenance: maintenanceOf(node, base),
     flows: flowsOf(node, base),
+    completeness: completenessOf(node, base),
+  };
+}
+
+function completenessOf(node: Node, base: string | null): PropagationManifest["completeness"] {
+  const k = node.kernel;
+  if (!k.completeness.available) return null;
+  const unit = node.store.getFact<UnitFact>(COMPLETENESS_FACTS.unit)?.unitId ?? null;
+  return {
+    registries: { units: k.completeness.unitsAddress, profiles: k.completeness.profilesAddress, statements: k.completeness.statementsAddress },
+    unit,
+    profile: unit ? profileChoice(node).profileId : null,
+    policy: node.store.getFact<PolicyFact>(COMPLETENESS_FACTS.policy)?.policyId ?? null,
+    documents: base ? `${base}/documents/completeness/` : null,
+    note: "ERC-8523: the cell's unit commits to its descriptor and its manifest; its statements about the three completenesses (infrastructure, protocol, economic) are its own and stop applying when what they depended on changes; cell completeness is computed under the policy of whoever relies on it",
   };
 }
 

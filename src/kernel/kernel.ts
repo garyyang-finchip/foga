@@ -1,4 +1,5 @@
 import { Contract, Interface, Wallet, getCreateAddress, type ContractRunner, type TransactionReceipt } from "ethers";
+import { Completeness } from "../core/accf.js";
 import { ACDF } from "../core/acdf.js";
 import { ADRF } from "../core/adrf.js";
 import { AID } from "../core/aid.js";
@@ -56,6 +57,8 @@ export class Kernel {
   readonly meditation: Meditation;
   /** ERC-8489 information flows (channels, roles, anchors); an extension — `flows.available` says whether this world has the registries. */
   readonly flows: Flows;
+  /** ERC-8523 completeness (units, profiles, statements); an extension until FOGA-Cell-v3 — `completeness.available` says whether this world has the registries. */
+  readonly completeness: Completeness;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -86,6 +89,7 @@ export class Kernel {
     this.swarms = new Swarms(world);
     this.meditation = new Meditation(world);
     this.flows = new Flows(world);
+    this.completeness = new Completeness(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;
       try {

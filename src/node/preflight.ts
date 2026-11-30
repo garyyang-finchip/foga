@@ -191,6 +191,37 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     }
   }
 
+  // --- completeness (ERC-8523), on a world that has the registries: registered, the profile the program's, the manifest in step,
+  //     the account inside the unit's boundary and its grant in force, the statements standing
+  if (k.completeness.available) {
+    try {
+      const c = await import("./completeness.js");
+      const unitId = c.unitIdOf(node);
+      if (!unitId || !(await k.completeness.exists(unitId))) row("completeness", "the cell's unit is registered", "Warn", "no ERC-8523 unit (foga cell extend --covenants 8523, or foga cell owner accf_register)");
+      else {
+        const u = await k.completeness.unitOf(unitId);
+        row("completeness", "the cell's unit is registered", u.stateName === "active" ? "Pass" : "Warn", `${unitId.slice(0, 10)}… ${u.stateName}, controller ${u.controller}${getAddress(u.controller) === getAddress(cfg.identity.owner) ? " (the owner)" : " (NOT the owner)"}, manifest v${u.manifestVersion}`);
+        const claimed = await k.completeness.isAccountOf(unitId, cell.address);
+        row("completeness", "the account is inside the unit's boundary", claimed ? "Pass" : "Fail", claimed ? `the unit holds the account's claim (${cell.address})` : "the account has not claimed itself into the unit: the adapters refuse its bindings and maintenance records as evidence (foga cell owner accf_register)");
+        const choice = c.profileChoice(node);
+        const v = await c.verifyProfile(node, choice.profileId);
+        row("completeness", "the profile is the program's (content, array, order, dependencies, id)", v.ok ? "Pass" : "Fail", v.ok ? `${choice.profileId.slice(0, 10)}… (${choice.source === "world" ? "the world's" : "the owner's"})` : v.problems.join("; "));
+        const plan = await c.reconcilePlan(node, { persist: false });
+        row("completeness", "the manifest is in step with the cell", plan ? "Warn" : "Pass", plan ? `${plan.changed.join(", ")} changed since manifest v${plan.from.manifestVersion} (the watcher commits it; foga accf reconcile now)` : `root ${u.manifestRoot.slice(0, 10)}…`);
+        const g = await k.completeness.operatorOf(unitId, cell.address);
+        const now = await k.completeness.clock();
+        const fifth = Math.floor((cfg.completeness.grantDays * 86_400) / 5);
+        row("completeness", "the account's ERC-8523 grant is in force", g.scopes === 0n || g.validUntil < now ? "Fail" : g.validUntil < now + fifth ? "Warn" : "Pass", g.scopes === 0n ? "no grant: the operator cannot commit the manifest through the account (foga cell owner accf_register)" : `${(await import("../core/accf.js")).scopeNames(g.scopes).join(", ")} until ${new Date(g.validUntil * 1000).toISOString()}${g.validUntil < now + fifth ? " — foga cell owner accf_register renews it" : ""}`);
+        const self = await c.evaluateSelf(node);
+        const statements = node.store.getFact<{ groups: unknown[] }>(c.COMPLETENESS_FACTS.statements);
+        row("completeness", "the self-assessment stands", !statements ? "Warn" : self && !self.flags.some((f) => ["inapplicable", "stale", "revoked", "evidenceLapsed", "authorizationLapsed", "adapterError"].includes(f)) ? "Pass" : "Warn", !statements ? "not assessed yet (the watcher assesses; foga accf assess)" : self ? `self view ${c.formatEvaluation(self)}` : "no self policy (foga cell owner accf_register)");
+        row("completeness", "the watcher keeps the record and the statements current", cfg.completeness.auto ? "Pass" : "Warn", cfg.completeness.auto ? `on: checks every ${cfg.completeness.checkEverySeconds} s; statements valid ${cfg.completeness.validityDays} days, renewed ${cfg.completeness.renewBeforeDays} days before` : "off (completeness.auto false)");
+      }
+    } catch (e) {
+      row("completeness", "the cell's unit is registered", "NotTested", (e as Error).message);
+    }
+  }
+
   // --- the operator key: this environment's, alone; the address the account names; gas for its acts
   try {
     const key = loadOperatorKey(env);

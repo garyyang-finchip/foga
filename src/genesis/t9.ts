@@ -204,6 +204,63 @@ export async function t9(g: Genesis): Promise<void> {
     g.check("T9", "A.channel.closed", aState2 === "Closed", `A's channel ${aChannel.channelId.slice(0, 10)}… is ${aState2}: the archive stays readable, nothing more is anchored there`);
   }
 
+  // --- ERC-8523 across the succession (2.0.1): A-prime's owner registers its unit (its own descriptor, manifest, claim and
+  //     grant, no statement); A's old body leaves A's boundary (the owner releases its claim: a retired unit leaves nothing
+  //     without a bearer), the owner, controller of both units, offers the succession on A's and accepts it on A-prime's,
+  //     which retires A's unit and moves A-prime's boundary to a descriptor naming the identity it took over; nothing A's
+  //     statements said is about A-prime
+  let accf: Record<string, unknown> | null = null;
+  if (k.completeness.available && k.fact("accf.A.unit")) {
+    const { genesisPicture, registerGenesisCell, checkGenesisRegistration } = await import("./accf.js");
+    const { cellDescriptor } = await import("../core/completeness.js");
+    const { commit, descriptorCommitment, ZERO_BYTES32 } = await import("../core/accf.js");
+    const { dataUriJcs } = await import("../core/canonical.js");
+    const held = await k.skills.skillOf(tokenId);
+    const primeSkills = [{ name: "finch-extract-verify", tokenId: skill.tokenId, version: Number(held.version), packageHash: held.packageHash }];
+    const picture = genesisPicture(g, "A-prime", prime, { agentId: agentId.toString(), recordId: primeRecord, economicUnit: primeUnit.toString(), bindingId: primeBinding, skills: primeSkills });
+    const unitPrime = await registerGenesisCell(g, "A-prime", prime, picture, "T9.Aprime");
+    await checkGenesisRegistration(g, "T9", "A-prime", prime, unitPrime, ["T9.Aprime.accf.accept"]);
+    const unitA = k.requireFact<import("./accf.js").GenesisUnit>("accf.A.unit");
+    const plan = await k.memo("T9.accf.succession", async () => {
+      const successor = { ...picture, inherited: { from: accountRef(chainId, A.address), agentId: agentId.toString() } };
+      const descriptor = cellDescriptor(successor);
+      const record = {
+        accf: "transition/1",
+        kind: "succession",
+        unit: accountRef(chainId, A.address),
+        counterpart: accountRef(chainId, prime.address),
+        authorization: { source: "the owners of both cells, the controllers of both units", actor: getAddress(A.ownerAddress), rule: "the lineage scheme" },
+        reason: "Cell A's identity moved to a new body (T9): the successor takes the ERC-8004 identity and the skill, A retires.",
+        source: { unit: accountRef(chainId, A.address), state: "active" },
+        target: { unit: accountRef(chainId, prime.address), predecessorState: "retired" },
+        changed: ["boundary"],
+        retained: ["nothing of A's: its statements are about its own unit and stay with it"],
+        invalidated: ["every conclusion about A as a live unit (its record is retired)"],
+        obligations: "A's open commitments were settled or reclaimed before the succession; the successor starts with none.",
+        postConditions: ["A's unit is retired", "A-prime's boundary names the identity it took over", "no statement of A applies to A-prime"],
+      };
+      const expiry = (await g.world.blockTimestamp()) + 7 * 86_400;
+      return { terms: { claims: [] as string[], retirePredecessor: true, predecessorDescriptorHash: ZERO_BYTES32, predecessorDescriptorURI: "", detailsHash: commit(record), detailsURI: dataUriJcs(record), expiry }, descriptorHash: descriptorCommitment(descriptor as unknown as Record<string, unknown>), descriptorURI: dataUriJcs(descriptor) };
+    });
+    const units = k.completeness.units().interface;
+    const { accountKey } = await import("../core/accf.js");
+    await k.call("T9.A.accf.release", A.roles.owner, k.completeness.unitsAddress, units, "release", [unitA.unitId, accountKey(A.address)]);
+    const proposed = await k.call("T9.A.accf.propose", A.roles.owner, k.completeness.unitsAddress, units, "proposeSuccession", [unitA.unitId, unitPrime.unitId, plan.terms]);
+    const proposalId = k.completeness.proposalIdFromReceipt(proposed.receipt);
+    const accepted = await k.call("T9.Aprime.accf.accept", prime.roles.owner, k.completeness.unitsAddress, units, "acceptSuccession", [proposalId, plan.terms, plan.descriptorHash, plan.descriptorURI]);
+    const [uA, uPrime] = await Promise.all([k.completeness.unitOf(unitA.unitId), k.completeness.unitOf(unitPrime.unitId)]);
+    const [hA, hPrime] = await Promise.all([k.completeness.history(unitA.unitId, 1), k.completeness.history(unitPrime.unitId, 1)]);
+    g.check("T9", "accf.succession", uA.stateName === "retired" && hA[0]?.kindName === "succession" && hA[0].counterpart.toLowerCase() === unitPrime.unitId.toLowerCase() && hPrime[0]?.kindName === "succession" && hPrime[0].counterpart.toLowerCase() === unitA.unitId.toLowerCase() && uPrime.boundaryVersion === 3 && uPrime.descriptorHash.toLowerCase() === plan.descriptorHash.toLowerCase() && !(await k.completeness.isAccountOf(unitA.unitId, A.address)), `A's unit ${uA.stateName}, A's old body released from its boundary; a succession record on each side naming the other; A-prime's boundary at version ${uPrime.boundaryVersion} (registration, its account's claim, the succession) with the descriptor naming the identity it took over`);
+    const primeSelf = await k.completeness.evaluate(unitPrime.unitId, unitPrime.policyId);
+    const underA = await k.completeness.evaluate(unitPrime.unitId, unitA.policyId);
+    const aView = await k.completeness.evaluate(unitA.unitId, unitA.policyId);
+    const all = (1n << 27n) - 1n;
+    g.check("T9", "accf.inherit.none", primeSelf.open === all && underA.open === all && !aView.stateAccepted && aView.flagNames.includes("state"), `A-prime under its own policy: ${primeSelf.overallName}, all 27 open; under A's policy (A's statements): all 27 open — A's statements are about A's unit; A under its own policy: state ${aView.stateName}, not accepted`);
+    const late = await g.wouldRevertCall(A.address, k.completeness.unitsAddress, k.completeness.encodeTransition(unitA.unitId, { kind: 5, entries: [1], entryHashes: ["0x" + "12".repeat(32)], relationEntries: [], relationMasks: [], manifestURI: "", descriptorHash: ZERO_BYTES32, descriptorURI: "", state: 0, detailsHash: "0x" + "34".repeat(32), detailsURI: "" }));
+    g.check("T9", "accf.unitRetired.final", late !== null && /Retired/.test(late), `a transition on A's retired unit reverts: ${late}`);
+    accf = { unitA: unitA.unitId, unitPrime: unitPrime.unitId, proposalId, accepted: accepted.txHash, primeBoundaryVersion: uPrime.boundaryVersion };
+  }
+
   const retiredGate = await g.wouldRevert(A, k.tenders.address, k.tenders.encodeSubmit(BigInt(k.requireFact<string>("T7.tokenId")), "0x" + "11".repeat(32), "retired"));
   g.check("T9", "A.retired.gate", retiredGate !== null && /AnchorNotActive/.test(retiredGate), `a commitment-class call by the retired A reverts at the gate: ${retiredGate}`);
   const primeBindings = await prime.presentedBindings();
@@ -215,7 +272,8 @@ export async function t9(g: Genesis): Promise<void> {
     Aprime: { account: prime.address, owner: prime.ownerAddress, operator: prime.operatorAddress, state: primeState, binding: primeBinding, record: primeRecord, unitId: primeUnit.toString(), documentDigest: commitment.digest },
     agentId: agentId.toString(),
     skill: { tokenId: skill.tokenId, recordId: skill.recordId, owner: skillOwner, adopted: adoptedAfter },
-    notInherited: ["KYA assertions (S_att level of A)", "swarm seat", "AUF unit", "ASF binding", "AID document facets", "the maintenance registration (ERC-8490)", "the channel and its anchors (ERC-8489; the successor's channel names the predecessor's as parent)"],
+    notInherited: ["KYA assertions (S_att level of A)", "swarm seat", "AUF unit", "ASF binding", "AID document facets", "the maintenance registration (ERC-8490)", "the channel and its anchors (ERC-8489; the successor's channel names the predecessor's as parent)", "the completeness statements (ERC-8523: about A's unit, which the succession retired; A-prime's unit has its own record)"],
+    accf,
     upkeep: primeUpkeep,
     flows: primeChannel ? { channel: primeChannel.channelId, parent: aChannel?.channelId ?? null, predecessorClosed: true } : null,
     keyLoss: "documented in docs/genesis.md (9d): guarded profile rotates the operator under the same anchor; a lost anchor key under a lite profile cannot retire and stays STALE",

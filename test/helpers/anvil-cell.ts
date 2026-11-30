@@ -137,7 +137,8 @@ export async function bornCell(rpc: string, dir: string, name = "D"): Promise<Bo
   assert.equal(created.code, 0, `cell new failed:\n${created.stderr.slice(-2000)}`);
   const cfg = JSON.parse(readFileSync(configPath, "utf8"));
   cfg.identity.standing = { schemeId, issuers: [W.address] };
-  cfg.policy.budget = { dailyValueWei: parseEther("0.002").toString(), perOperationValueWei: parseEther("0.001").toString(), dailyGasWei: parseEther("0.01").toString(), maxConcurrentCommitments: 2 };
+  // the day's gas holds what foga join gives a cell (0.02 ETH): since 2.0.1 each skill mint is followed by a manifest transition (ERC-8523)
+  cfg.policy.budget = { dailyValueWei: parseEther("0.002").toString(), perOperationValueWei: parseEther("0.001").toString(), dailyGasWei: parseEther("0.02").toString(), maxConcurrentCommitments: 2 };
   cfg.policy.tenders = { minRewardWei: parseEther("0.0005").toString(), minSubmitWindowSeconds: 600, minSettleWindowSeconds: 600, acceptance: ["hashlock"], counterpartyMinLevel: 0, lookbackBlocks: 9000 };
   writeFileSync(configPath, JSON.stringify(cfg, null, 2));
   const born = ok(foga(rpc, ["cell", "init", "--config", configPath], { FOGA_OWNER_KEY: owner.privateKey }), "cell init");

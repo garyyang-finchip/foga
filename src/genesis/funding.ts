@@ -24,14 +24,17 @@ import type { StepName } from "./scenario.js";
  * J2 0.4 M, J3 nothing (the council decides with two of three). Sepolia's gas schedule prices the same operations
  * 4.4 times higher than anvil's (a plain transfer 204,600 gas, code deposit about 1,500 gas per byte: deployments
  * cost 6.5-7 times, calls 2-5 times), which is what a public chain costs from now on. The judges share one budget
- * so that whichever two of them decide are funded.
+ * so that whichever two of them decide are funded. A floor is refilled before every step, so it must hold a role's
+ * largest step: 2.0.1 adds ERC-8523 — each owner's registration in T1 (2.2 M gas on anvil), A's self-assessment there
+ * (5.8 M), the profile in T0, the succession in T9, and T10 (operator.A 9.5 M, W 5.8 M on anvil) — which the floors of
+ * W and of A's keys hold; owner.B and owner.C, whose T1 is mostly their account's deployment, are raised by it.
  */
 export const ROLE_GAS_BUDGET: Record<Role, bigint> = {
   W: 200_000_000n, // the genesis only; what `foga world deploy` spends before it is budgeted in src/world/deploy.ts (DEPLOY_GAS_PER_STEP)
   G: 1_250_000n,
   "owner.A": 67_000_000n,
-  "owner.B": 33_000_000n,
-  "owner.C": 33_000_000n,
+  "owner.B": 45_000_000n,
+  "owner.C": 45_000_000n,
   "operator.A": 130_000_000n,
   "operator.B": 156_000_000n,
   "operator.C": 49_000_000n,

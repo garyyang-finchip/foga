@@ -91,6 +91,8 @@ export function attachWorld(cfg: WorldConfig, bundle: Bundle | null): WorldFile 
   if (kinds) world.wiring["8444/kindIds"] = kinds;
   // the ERC-8489 flows the maintainer bootstrapped on that chain, when the config records them
   if (cfg.flows) world.flows = cfg.flows;
+  // the ERC-8523 profile the maintainer published on that chain, when the config records it (2.0.1)
+  if (cfg.completeness) world.completeness = cfg.completeness;
   return world;
 }
 
@@ -178,6 +180,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
         if (ex[k] === undefined) world.wiring.expectations = { ...ex, [k]: /^0x[0-9a-fA-F]{40}$/.test(v) ? normalizeAddress(v, k) : v };
       }
       if (cfg.flows && !world.flows) world.flows = cfg.flows;
+      if (cfg.completeness && !world.completeness) world.completeness = cfg.completeness;
     }
     say.info(`resuming world ${world.worldId} from ${relative(root, outPath)}${extending.length ? `: ${extending.length} plan step(s) the file lacks (${extending.join(", ")}) are added in place; the ${held} contracts it holds, its worldId and its wiring stay` : ""}`);
   } else if (cfg.mode === "attach") {

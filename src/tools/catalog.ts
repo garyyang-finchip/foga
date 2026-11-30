@@ -6,6 +6,9 @@ import { budgetGate, firstRefusal, type Gate } from "../node/policy.js";
 import type { Node } from "../node/node.js";
 import { ACTION_RANK, VISIBILITY_RANK, type ActCapability, type ActPlan, type ActStep, type Action, type Caller, type Capability, type Intent, type Mode, type Refusal, type Success, type ToolResult, type Visibility } from "./types.js";
 
+/** A follow-up of a successful act (Catalog.afterSuccess). */
+export type AfterAct = (node: Node, caller: Caller, catalog: Catalog) => Promise<void>;
+
 /** Gas reserved per step against the fee budget until the operation settles and its real cost replaces it. */
 export const FEE_RESERVE_GAS = 300_000n;
 
@@ -39,10 +42,21 @@ export interface CapabilitySummary {
  */
 export class Catalog {
   private readonly caps = new Map<string, Capability>();
+  private readonly after = new Map<string, AfterAct[]>();
 
   register(cap: Capability): this {
     if (this.caps.has(cap.name)) throw new Error(`capability ${cap.name} registered twice`);
     this.caps.set(cap.name, cap);
+    return this;
+  }
+
+  /**
+   * Something to do once an act of one of `names` has succeeded (2.0.1: the ERC-8523 manifest committed again after an act
+   * that changed what it describes, so the statements that depend on the change stop applying at once). A follow-up goes
+   * through `invoke` like any act, with its own gates and records; its failure is journaled and never undoes the act.
+   */
+  afterSuccess(names: string[], fn: AfterAct): this {
+    for (const n of names) this.after.set(n, [...(this.after.get(n) ?? []), fn]);
     return this;
   }
 
@@ -216,6 +230,13 @@ export class Catalog {
       }
       const output = cap.output.parse(await plan.output(confirmed, work));
       node.store.updateJob(jobId, { status: "done", result: output });
+      for (const fn of this.after.get(cap.name) ?? []) {
+        try {
+          await fn(node, caller, this);
+        } catch (e) {
+          node.store.journal("after-act", { capability: cap.name, jobId, failed: explain(e) });
+        }
+      }
       return { ok: true, output, decisionId: allowed.id, jobId, operations };
     } catch (e) {
       const reason = explain(e);

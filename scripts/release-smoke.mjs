@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The assertions of the cross-platform release check (.github/workflows/release-check.yml), one implementation for
 // every operating system and shell in its matrix. The workflow runs the packaged CLI as a user would — `foga demo
-// --genesis T9`, `foga quickstart --exit` — from the shell under test (bash, PowerShell, Git Bash); this script then
+// --genesis T10`, `foga quickstart --exit` — from the shell under test (bash, PowerShell, Git Bash); this script then
 // reads what those runs wrote and says, in one line per check, whether it is what a release must produce. It runs
 // against an installed package (`npm install -g` of the tarball, or of the published alias), never a checkout — except
 // `pack`, which makes the tarball from the checkout first.
@@ -12,7 +12,7 @@
 //   node scripts/release-smoke.mjs registry <version>                 the published alias @finchtech.ai/foga@<version> pins @finchip.ai/foga@<version>,
 //                                                                     and both are on the registry (outputs version=, mode=registry)
 //   node scripts/release-smoke.mjs where                              the installed package's root (also written to $GITHUB_OUTPUT as root=)
-//   node scripts/release-smoke.mjs genesis [evidence.json]            the demo's T0-T9 evidence: no check failed, the chain-side checks that need no
+//   node scripts/release-smoke.mjs genesis [evidence.json]            the demo's T0-T10 evidence: no check failed, the chain-side checks that need no
 //                                                                     proving material passed, the skill worker ran (T3's run receipt)
 //   node scripts/release-smoke.mjs quickstart <dir> <wallet> [out]    the quickstart's directory, wallet and summary: every file a user is
 //                                                                     told about is there (the flow documents included), the MCP client
@@ -138,14 +138,15 @@ if (command === "pack") {
   ok(`evidence ${path}`);
   if (e.summary?.failed !== 0) fail(`checks failed: ${JSON.stringify((e.checks ?? []).filter((c) => !c.pass).map((c) => c.name))}`);
   ok(`${e.summary.passed}/${e.summary.checks} checks passed, ${e.summary.failed} failed`);
-  // 197 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
-  // what needs it and 180 remain — what a user's machine runs
-  if (e.summary.checks < 180) fail(`only ${e.summary.checks} checks ran; T0-T9 run 180 at least`);
+  // 232 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
+  // what needs it and 217 remain — what a user's machine runs (2.0.1: T0-T10; 197 and 180 over T0-T9 before)
+  if (e.summary.checks < 210) fail(`only ${e.summary.checks} checks ran; T0-T10 run 210 at least`);
   const skipped = (e.checks ?? []).filter((c) => /^skipped:/.test(String(c.detail ?? ""))).map((c) => c.name);
   ok(`zk credential path ${e.facts?.["T0.zk"] ?? "?"}, predicate path ${e.facts?.["T0.zk.predicate"] ?? "?"}; ${skipped.length} check(s) skipped${skipped.length ? `: ${skipped.join(", ")}` : ""}`);
   // checks that need no proving material: the tender taken and paid (T3), the channel and the anchors (ERC-8489), the
-  // enrollment (ERC-8490), the swarm, the ruling, the retirement, the skill handed on
-  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted"]) {
+  // enrollment (ERC-8490), the swarm, the ruling, the retirement, the skill handed on, and ERC-8523 (2.0.1): the profile,
+  // the self-assessment, the succession, the honest self view, the independent view, an upgrade opening what it reaches
+  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted", "accf.profile", "A.accf.selfAssessed", "accf.succession", "self.honest", "independent.complete", "upgrade.reopened"]) {
     const c = (e.checks ?? []).find((c) => c.name === name);
     if (!c) fail(`check ${name} is missing from the evidence`);
     if (!c.pass) fail(`check ${name} failed: ${c.detail ?? ""}`);

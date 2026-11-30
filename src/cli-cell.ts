@@ -32,7 +32,9 @@ export const CELL_USAGE = `
                                                  extend a running cell in place with a covenant the program gained: the contracts enter the cell's world
                                                  file (from the packaged world of its chain, a world file given, or --registry for a one-registry covenant), the owner opens the
                                                  operator's scope and — 8490 — enrolls the cell, or — 8489 — opens its channel and grants it SUBMIT (a
-                                                 one-key cell also anchors its publication and joins the market); read back; idempotent, no migration
+                                                 one-key cell also anchors its publication and joins the market), or — 8523 — registers its unit (the owner its
+                                                 controller, the account claimed into it and granted the manifest scope) and its self policy
+                                                 (a one-key cell also assesses itself); read back; idempotent, no migration
   foga cell status --config <cell.config.json>   cell_status as the operator
   foga cell skill update --skill <name> --config <cell.config.json> [--wallet <dir>]   commit the skill's new package to the token the cell holds (a joined cell's own copy refreshed from the program's package)
                                                  (ERC-8338 updateSkill, version + 1; the ERC-8444 record re-committed) when the program upgraded the skill — the
@@ -99,6 +101,17 @@ export const CELL_USAGE = `
                                                  key); a refusal names the outcome the registry would obtain (NOT_SATISFIED, UNDETERMINABLE, VERIFIER_ERROR)
   foga flow anchor | disclose --config … [--wallet <dir>]   anchor the current publication in the cell's channel (publish, then supersede); record its disclosure
                                                  to the public (a cell with a public URL); the operator key; nothing is anchored or recorded twice
+  foga accf status --config <cell.config.json> [--policy <id>] [--rpc <url>] [--as-json]   the ERC-8523 record: the unit (state, versions, root), whether the
+                                                 manifest is in step with the cell, the profile (verified against the program's), the account's claim and grant, the cell's
+                                                 statements and whether each applies, the self view, the view under --policy, the last transitions
+  foga accf register --config <cell.config.json> [--wallet <dir>]   the owner's act: the profile published (when the world names none), the unit registered
+                                                 (the owner its controller), the account granted the manifest scope (or renewed) and claimed into the unit,
+                                                 the self policy, the operator's completeness scope
+  foga accf reconcile [--reason <text>] | assess [--force] --config … [--wallet <dir>] [--dry-run]   the operator's acts: commit the manifest as the cell is now
+                                                 (an upgrade transition through the account; the statements that depended on the change stop applying), issue anew
+                                                 the statements that no longer stand (through the account, the assessor)
+  foga accf policy --assessors <addr>[:axes][,…] [--mixing single-assessor|per-axis|per-requirement] [--conflict undetermined|priority|unanimous]
+                    [--states active,degraded] [--no-live-evidence] --config … [--wallet <dir>]   register an evaluation policy (the operator, through the account)
   foga flow bootstrap --config <cell.config.json> [--wallet <dir>] [--from <world.json>]   the maintainer's one-time act on a chain (the owner key): register
                                                  FOGA's two paradigms in the family foga and open the default market channel through the cell's account; writes
                                                  the world file's flows block. A world file without the registries gains them first (from the packaged world of
@@ -380,9 +393,35 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           const st = await catalog.invoke(node, "flow_status", {}, OPERATOR_CALLER);
           results[c] = { world: ext, channel, anchored, admitted, status: st.ok ? st.output : st.reason };
         }
-        if (!["8490", "8489"].includes(c)) {
-          // 2.0.0: the five covenants enter the cell's address book; the acts under each (the record, the admission policy,
-          // the declaration, the metering, the backend) come with that covenant's batch and are not sent here
+        if (c === "8523") {
+          // 2.0.1: the owner registers the unit (with the profile, the account's grant and claim, the self policy and the completeness scope);
+          // a one-key cell assesses itself in the same run, a separated one leaves the first assessment to its node's watcher
+          let registration: unknown;
+          const r = await catalog.invoke(node, "accf_register", {}, OPERATOR_CALLER, { mode: "act" });
+          if (r.ok) {
+            registration = r.output;
+            const o = r.output as { unitId: string; profileId: string; profileSource: string; steps: string[] };
+            log(`extend ${c}: ${o.steps.join(", ")} — unit ${o.unitId}, profile ${o.profileId} (${o.profileSource === "world" ? "the world's" : "the owner's"}) (job ${r.jobId})`);
+          } else if (/setup is complete/.test(r.reason)) {
+            registration = { complete: r.reason };
+            log(`extend ${c}: ${r.reason}; nothing sent`);
+          } else {
+            print({ ...results, [c]: { world: ext, registration: r } });
+            process.exitCode = 2;
+            return;
+          }
+          let assessment: unknown = null;
+          if (oneKeyCell) {
+            const a = await catalog.invoke(node, "accf_assess", {}, OPERATOR_CALLER, { mode: "act" });
+            assessment = a.ok ? a.output : { skipped: `${a.gate}: ${a.reason}` };
+            log(`extend ${c}: ${a.ok ? `${(a.output as { issued: unknown[] }).issued.length} statement(s) issued` : `assessment ${a.gate}: ${a.reason}`}`);
+          } else log(`extend ${c}: the roles are separated; the node's watcher makes the first self-assessment with the operator's key`);
+          const st = await catalog.invoke(node, "accf_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, registration, assessment, status: st.ok ? st.output : st.reason };
+        }
+        if (!["8490", "8489", "8523"].includes(c)) {
+          // 2.0.0: the covenants enter the cell's address book; the acts under each (the admission policy, the declaration, the
+          // metering, the backend) come with that covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
           results[c] = { world: ext };
         }
@@ -561,6 +600,74 @@ export async function meditateCommand(verb: string | undefined, _rest: string[],
     if (verb === "status" && result.ok && !flags["as-json"]) {
       const { formatMaintenanceStatus } = await import("./node/meditation-cycle.js");
       console.log(formatMaintenanceStatus(result.output as Parameters<typeof formatMaintenanceStatus>[0]));
+      return;
+    }
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/**
+ * `foga accf <verb> …`: the ERC-8523 capabilities said in the completeness vocabulary. Each verb is one capability with the
+ * key its signer needs: register the owner's; reconcile, assess and policy the operator's; status none (docs/completeness.md).
+ */
+export async function accfCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "operator" | "owner" | "none" }> = {
+    status: { capability: "accf_status", role: "none" },
+    register: { capability: "accf_register", role: "owner" },
+    reconcile: { capability: "accf_reconcile", role: "operator" },
+    assess: { capability: "accf_assess", role: "operator" },
+    policy: { capability: "accf_policy", role: "operator" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga accf status/.test(l));
+    const to = lines.findIndex((l) => /foga flow bootstrap/.test(l));
+    console.log(from >= 0 && to > from ? lines.slice(from, to).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  const take = (flag: string, field: string, f: (v: string) => unknown = (v) => v) => {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = f(v);
+    else if (flags[flag] === true) input[field] = true;
+  };
+  take("policy", "policy");
+  take("unit", "unit");
+  take("reason", "reason");
+  take("force", "force");
+  take("job-id", "jobId");
+  take("profile", "profile");
+  take("mixing", "mixing");
+  take("conflict", "conflictRule");
+  take("max-age", "maxAge", Number);
+  take("states", "acceptedStates", (v) => v.split(",").map((x) => x.trim()).filter(Boolean));
+  take("methods", "methods", (v) => v.split(",").map((x) => x.trim()).filter(Boolean));
+  take("note", "note");
+  if (flags["no-live-evidence"]) input.liveEvidence = false;
+  // --assessors 0xA:infrastructure+protocol,0xB:economic (axes default to all three)
+  take("assessors", "assessors", (v) => v.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [assessor, axes] = x.split(":");
+    return axes ? { assessor, axes: axes.split("+").map((a) => a.trim()) } : { assessor };
+  }));
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    if (verb === "status" && result.ok && !flags["as-json"]) {
+      const { formatCompletenessStatus } = await import("./node/completeness-format.js");
+      console.log(formatCompletenessStatus(result.output as Parameters<typeof formatCompletenessStatus>[0]));
       return;
     }
     print(result);

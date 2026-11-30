@@ -1,5 +1,6 @@
 import { endpointsOf } from "../a2a/card.js";
 import { chainById, packagedWorldId } from "../core/chains.js";
+import { COMPLETENESS_FACTS, formatEvaluation, profileChoice, type EvaluationFact, type ManifestFact, type PolicyFact, type UnitFact } from "./completeness.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
@@ -43,6 +44,13 @@ export interface CellCard {
    * The registry's own four-valued evaluation of a role is a live read: flow_roles.
    */
   flows: { registries: { channels: string; participation: string; anchor: string }; channel: { channelId: string; paradigm: string } | null; market: { channelId: string; admitted: string[] } | null; anchors: number; status: string } | null;
+  /**
+   * The cell's completeness record (ERC-8523, 2.0.1), from what the node keeps — its unit, the profile and the policy it
+   * states itself under, the manifest version it committed last, and the self view as the node last read it — with no chain
+   * call; null on a world without the registries. Completeness is derived on every read under a policy (accf_status); the
+   * self view is the cell's own statements under its own policy, not an independent assessment.
+   */
+  completeness: { registries: { units: string; profiles: string; statements: string }; unitId: string | null; profileId: string | null; profileSource: string | null; policyId: string | null; manifestVersion: number | null; self: EvaluationFact | null; status: string } | null;
   program: { package: string; version: string; join: string };
 }
 
@@ -86,7 +94,28 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     endpoints: { mcp: ep.mcp, a2a: ep.a2a, web: ep.web, manifest: base ? `${base}/.well-known/foga-cell.json` : null, card: base ? `${base}/.well-known/agent-card.json` : null },
     maintenance: maintenanceOf(node),
     flows: flowsOf(node),
+    completeness: completenessOf(node),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
+  };
+}
+
+function completenessOf(node: Node): CellCard["completeness"] {
+  const k = node.kernel;
+  if (!k.completeness.available) return null;
+  const unit = node.store.getFact<UnitFact>(COMPLETENESS_FACTS.unit) ?? null;
+  const policy = node.store.getFact<PolicyFact>(COMPLETENESS_FACTS.policy) ?? null;
+  const manifest = node.store.getFact<ManifestFact>(COMPLETENESS_FACTS.manifest) ?? null;
+  const self = node.store.getFact<EvaluationFact>(COMPLETENESS_FACTS.evaluation) ?? null;
+  const profile = unit ? profileChoice(node) : null;
+  return {
+    registries: { units: k.completeness.unitsAddress, profiles: k.completeness.profilesAddress, statements: k.completeness.statementsAddress },
+    unitId: unit?.unitId ?? null,
+    profileId: profile?.profileId ?? null,
+    profileSource: profile?.source ?? null,
+    policyId: policy?.policyId ?? null,
+    manifestVersion: manifest?.version ?? null,
+    self,
+    status: unit ? (self ? `self view ${formatEvaluation(self)}; completeness is derived under a policy on every read (accf_status)` : "registered; not assessed yet as far as this node knows (the watcher assesses; foga accf assess)") : "no unit as far as this node knows (foga cell extend --covenants 8523)",
   };
 }
 
@@ -154,6 +183,7 @@ export function formatCard(c: CellCard): string {
   else lines.push("  reach me  on chain (no public URL); a tender is the handshake");
   if (c.maintenance) lines.push(`  upkeep    ERC-8490 registry ${c.maintenance.registry}: ${c.maintenance.stateVersion ? `state version ${c.maintenance.stateVersion}, policy v${c.maintenance.policyVersion ?? "?"}${c.maintenance.lastCycle ? `, last cycle ${c.maintenance.lastCycle}` : ""}` : "not enrolled"} — the registry judges timeliness, the record says what was checked`);
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
+  if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
   lines.push(`  program   ${c.program.package} ${c.program.version} — become one too:  ${c.program.join}`);
   return lines.join("\n");
 }

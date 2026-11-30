@@ -306,6 +306,27 @@ export const FlowsSchema = z.object({
   dir: z.string().default("flows"),
 });
 
+/**
+ * ERC-8523 completeness (2.0.1, docs/completeness.md): the cell's unit record, its manifest kept in step with its
+ * configuration, and its self-assessment kept current. The watcher reconciles the manifest (an upgrade transition by the
+ * operator through the account, under the account's grant) and re-issues the statements that stopped applying or near their
+ * end; the owner — the unit's controller — registers the unit, renews the account's grant and changes the boundary.
+ */
+export const CompletenessSchema = z.object({
+  /** Reconcile the manifest and keep the self-assessment current on the node's ticks; off: only when commanded (foga accf …). */
+  auto: z.boolean().default(true),
+  /** How often the watcher reads the record and the facts (seconds of wall time; reads only unless something is due). */
+  checkEverySeconds: z.number().int().min(0).default(900),
+  /** How long a self statement is valid (days). */
+  validityDays: z.number().int().min(1).max(365).default(30),
+  /** A statement is re-issued when fewer days than this are left of it. */
+  renewBeforeDays: z.number().int().min(0).max(364).default(7),
+  /** How long the account's ERC-8523 grant (manifest) runs when the owner sets or renews it (days). */
+  grantDays: z.number().int().min(1).max(3650).default(365),
+  /** Where the completeness documents live (descriptor, manifest, profile, policy, transition records, statements, facts), relative to the configuration's directory. */
+  dir: z.string().default("completeness"),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -326,6 +347,8 @@ export const CellConfigSchema = z.object({
   maintenance: MaintenanceSchema.prefault({}),
   /** ERC-8489 flows (0.9.0): the cell's channel, the market it joins, its publications' anchors and disclosures. */
   flows: FlowsSchema.prefault({}),
+  /** ERC-8523 completeness (2.0.1): the unit record, the manifest in step with the configuration, the self-assessment kept current. */
+  completeness: CompletenessSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

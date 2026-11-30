@@ -2,7 +2,7 @@
 # Rehearse the public-chain path on anvil, as CI does: a fresh anvil, the local world deployed, an attach-mode config
 # written from it (scripts/attach-rehearsal.mjs: address book attached, the ERC-8471 stack and two eligibility modules
 # left for `foga world deploy`, a second AIDRegistry as the ARD backing registry), the hybrid deploy, the preflight,
-# the genesis T0-T9 and the doctor with the evidence. Outputs: deployments/local-attach*.json.
+# the genesis T0-T10 and the doctor with the evidence. Outputs: deployments/local-attach*.json.
 #
 #   scripts/rehearse-attach.sh [port] [--zk auto|require|skip]
 #
@@ -27,5 +27,5 @@ node scripts/attach-rehearsal.mjs .foga-build/rehearsal-base.json .foga-build/lo
 npm run foga -- world deploy --world .foga-build/local-attach.config.json --rpc "$RPC" --out deployments/local-attach.json
 npm run foga -- genesis preflight --world deployments/local-attach.json --rpc "$RPC"
 rm -f deployments/local-attach.genesis.sqlite deployments/local-attach.genesis.sqlite-wal deployments/local-attach.genesis.sqlite-shm
-npm run foga -- genesis run --world deployments/local-attach.json --rpc "$RPC" --until T9 --store deployments/local-attach.genesis.sqlite --out deployments/local-attach.genesis.json "$@"
+npm run foga -- genesis run --world deployments/local-attach.json --rpc "$RPC" --until T10 --store deployments/local-attach.genesis.sqlite --out deployments/local-attach.genesis.json "$@"
 npm run foga -- doctor --world deployments/local-attach.json --rpc "$RPC" --genesis deployments/local-attach.genesis.json --out deployments/local-attach.doctor.json

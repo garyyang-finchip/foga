@@ -22,11 +22,11 @@ import { CELL_SOURCE } from "../core/paradigms.js";
 import { ROLES, outcomeName } from "../core/aifp.js";
 import { admitGenesisCell, anchorGenesisObject, cycleGenesisCell, enrollGenesisCell, genesisLayerDocuments, marketOf, openGenesisChannel } from "./twelve.js";
 
-export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"] as const;
+export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10"] as const;
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "5";
+export const SCENARIO_VERSION = "6";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -197,6 +197,7 @@ export class Genesis {
       if (step === "T7") await (await import("./t7.js")).t7(this);
       if (step === "T8") await (await import("./t8.js")).t8(this);
       if (step === "T9") await (await import("./t9.js")).t9(this);
+      if (step === "T10") await (await import("./t10.js")).t10(this);
       this.kernel.setFact(`step.${step}.done`, true);
       this.log(`${step}: done`);
     }
@@ -354,6 +355,15 @@ export class Genesis {
     const binding = await k.adrf.registry().getBinding(bindingId);
     const escrowBindingId: string = await k.adrf.escrow().bindingId();
     this.check("T0", "service.policy", Boolean(servicePolicyOk) && getAddress(binding.source) === getAddress(k.adrf.escrowAddress) && binding.policyId === servicePolicyId && escrowBindingId === bindingId, `FOGA-Service-v1 ${servicePolicyId.slice(0, 10)}… registered (decision window ${this.timing.service.decisionWindow} s holds the council's ${policy.maxTotalDuration} s); the escrow ${k.adrf.escrowAddress} is bound to it (binding ${bindingId.slice(0, 10)}…, refund authorized)`);
+    // ERC-8523 (2.0.1): W publishes the program's profile, the world's profile every genesis cell states itself under; the profile
+    // is verified the way a reader verifies it — content, the whole requirements array, its order and dependencies, the id
+    if (k.completeness.available) {
+      const { publishGenesisProfile } = await import("./accf.js");
+      const { verifyProfileWith } = await import("../node/completeness.js");
+      const profile = await publishGenesisProfile(this);
+      const v = await verifyProfileWith(k, profile.profileId);
+      this.check("T0", "accf.profile", v.ok, v.ok ? `the FOGA cell profile ${profile.profileId.slice(0, 10)}… published by W: content ${profile.contentHash.slice(0, 10)}…, 27 requirements in the Baseline's order with its minimum dependencies, Baseline claimed, id = keccak256(chainid, registry, W, contentHash)` : v.problems.join("; "));
+    } else this.skipped("T0", "accf.profile", "the world has no ERC-8523 registries");
   }
 
   // ------------------------------------------------------------------------------------------------ T1 birth
@@ -520,7 +530,27 @@ export class Genesis {
       if (X === "A" && marketOf(this)) admitted = await admitGenesisCell(this, X, cell, `T1.${X}.flow.admit.respond`, "respond", agentId.toString());
     }
 
+    // 13. its completeness record (ERC-8523, 2.0.1): the unit registered by the owner, its controller (subject the account,
+    //     descriptor and manifest committed), the account claimed into its boundary and granted the manifest scope, the cell's
+    //     own policy; A assesses itself
+    let accf: { unitId: string; root: string; policyId: string; statements: number } | null = null;
+    if (k.completeness.available) {
+      const { genesisPicture, registerGenesisCell, genesisFacts, issueGenesisStatements } = await import("./accf.js");
+      const { assessSelf } = await import("../core/completeness.js");
+      const picture = genesisPicture(this, X, cell, { agentId: agentId.toString(), recordId, economicUnit: unitId.toString(), bindingId });
+      const unit = await registerGenesisCell(this, X, cell, picture, `T1.${X}`);
+      let statements = 0;
+      if (X === "A") {
+        const facts = await k.memo(`T1.A.accf.facts`, () => genesisFacts(this, X, cell, picture, unit.unitId));
+        const issued = await issueGenesisStatements(this, { key: "T1.A.accf.assess", X, cell, unitId: unit.unitId, assessor: "self", findings: assessSelf(facts), facts });
+        k.setFact("accf.A.statements", issued);
+        statements = issued.length;
+      }
+      accf = { unitId: unit.unitId, root: unit.root, policyId: unit.policyId, statements };
+    }
+
     k.evidence("T1", X, {
+      accf,
       upkeep: upkeep ? { registry: k.meditation.address, stateVersion: upkeep.stateVersion, root: upkeep.root, controller: k.address("G") } : null,
       flows: channel ? { channelId: channel.channelId, paradigmId: channel.paradigmId, grantBindingId: channel.grantBindingId, firstAnchor: anchored, market: marketOf(this), admitted } : null,
       account: cell.address,
@@ -587,6 +617,19 @@ export class Genesis {
         this.check("T1", `${X}.market.admitted.respond`, admitted.outcomeBefore === "SATISFIED" && Boolean(admitted.bindingId) && role === "SATISFIED", `previewAdmission(market, A, RESPOND) = ${admitted.outcomeBefore}; admitted as binding ${admitted.bindingId?.slice(0, 10)}…; evaluateNow = ${role}`);
       }
     } else this.skipped("T1", `${X}.channel.open`, "the world has no ERC-8489 registries");
+    // the record of ERC-8523 (2.0.1)
+    if (accf) {
+      const { checkGenesisRegistration } = await import("./accf.js");
+      const unit = k.requireFact<import("./accf.js").GenesisUnit>(`accf.${X}.unit`);
+      await checkGenesisRegistration(this, "T1", X, cell, { ...unit, root: accf.root, manifestVersion: 1 }, X === "A" ? ["T2.A.accf.reconcile", "T9.Aprime.accf.accept"] : []);
+      if (X === "A") {
+        const { applicabilityOf } = await import("./accf.js");
+        const issued = k.requireFact<import("./accf.js").IssuedGroup[]>("accf.A.statements");
+        const app = await applicabilityOf(this, issued);
+        const e = await k.completeness.evaluate(accf.unitId, accf.policyId);
+        this.check("T1", "A.accf.selfAssessed", app.every((a) => a.applicable) && e.axisNames[2] === "not-satisfied" && !e.cellComplete, `A's ${issued.length} statements (through its account, the assessor) all apply under live evidence; its self view: I ${e.axisNames[0]} · P ${e.axisNames[1]} · E ${e.axisNames[2]} — not cell-complete, as it should say: no executable replenishment path of its own`, ["T2.A.accf.reconcile"]);
+      }
+    } else this.skipped("T1", `${X}.accf.registered`, "the world has no ERC-8523 registries");
   }
 
   async requirementOf(cell: Cell) {
@@ -693,7 +736,26 @@ export class Genesis {
       this.check("T2", "A.meditation.unscoped.kept", cp0.lastChangedVersion === 0n || cp0.lastChangedVersion === 1n, `the runtime layer, out of scope, keeps its commitment (last changed at version ${cp0.lastChangedVersion})`);
     }
 
+    // ERC-8523 (2.0.1): the skills are a change of A's capability section; A's operator commits the manifest again through the
+    // account, under the account's grant, and every statement of A whose dependencies reach the capability stops applying
+    // while the others stand
+    let accfReconcile: { changed: string[]; root: string; transitionId: string | null } | null = null;
+    if (k.completeness.available && k.fact("accf.A.unit")) {
+      const { genesisPicture, reconcileGenesisCell, applicabilityOf } = await import("./accf.js");
+      const { requirementsReaching } = await import("../tools/completeness.js");
+      const picture = genesisPicture(this, "A", A, { skills: Object.entries(minted).map(([n, m]) => ({ name: n, tokenId: m.tokenId, version: 1, packageHash: packages[n].packageHash })) });
+      accfReconcile = await reconcileGenesisCell(this, "A", A, picture, "T2.A.accf.reconcile", "skills minted in T2: the capability section names them");
+      const issued = k.requireFact<import("./accf.js").IssuedGroup[]>("accf.A.statements");
+      const app = await applicabilityOf(this, issued);
+      const unit = k.requireFact<import("./accf.js").GenesisUnit>("accf.A.unit");
+      const reach = new Set(requirementsReaching(["capability"], unit.relations.map(([i, m]) => [i, BigInt(m)])));
+      const lapsed = app.filter((a) => !a.applicable).flatMap((a) => a.indices).sort((x, y) => x - y);
+      const expected = issued.filter((s) => s.indices.some((i) => reach.has(i))).flatMap((s) => s.indices).sort((x, y) => x - y);
+      this.check("T2", "A.accf.capability.reopened", accfReconcile.changed.join(",") === "capability" && JSON.stringify(lapsed) === JSON.stringify(expected) && app.filter((a) => a.applicable).every((a) => a.indices.every((i) => !reach.has(i))), `an upgrade transition by A's operator through the account changed ${accfReconcile.changed.join(", ")}; the statements reaching it stopped applying (requirements ${lapsed.join(",")}: inapplicable), the ${app.filter((a) => a.applicable).length} others stand`, ["T9.Aprime.accf.accept"]);
+    }
+
     k.evidence("T2", "skills", {
+      accf: accfReconcile,
       holder: A.address,
       skills: Object.fromEntries(Object.entries(minted).map(([n, m]) => [n, { ...m, mdHash: packages[n].mdHash, packageHash: packages[n].packageHash, rootCid: packages[n].rootCid }])),
       documentDigest: c2.digest,

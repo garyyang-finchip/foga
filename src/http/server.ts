@@ -6,6 +6,7 @@ import { A2AServer } from "../a2a/server.js";
 import { A2A_ERRORS, A2A_WELL_KNOWN } from "../a2a/types.js";
 import { buildMcpServer } from "../mcp/server.js";
 import { DOCUMENT_FILES, documentsDir, readManifest } from "../node/documents.js";
+import { publicCompletenessFile } from "../node/completeness.js";
 import { publicFlowFile } from "../node/flows.js";
 import { publicMaintenanceFile } from "../node/meditation.js";
 import { buildPropagationManifest, servicesCatalogOf } from "../node/propagation.js";
@@ -248,6 +249,17 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/flows/".length));
       const file = publicFlowFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such flow document" });
+      const text = readFileSync(file);
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
+      res.end(text);
+      return;
+    }
+    // the completeness documents (ERC-8523, docs/completeness.md): the descriptor, the manifest, the profile, the self policy,
+    // the transition records, the statements and the facts they commit to; public, like the records that commit to them
+    if (method === "GET" && url.pathname.startsWith("/documents/completeness/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/completeness/".length));
+      const file = publicCompletenessFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such completeness document" });
       const text = readFileSync(file);
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
       res.end(text);
