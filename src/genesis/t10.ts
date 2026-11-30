@@ -65,6 +65,8 @@ export async function t10(g: Genesis): Promise<void> {
   const pol = await k.call("T10.policy", "W", k.completeness.statementsAddress, k.completeness.statements().interface, "registerPolicy", [policyInputOf(policyDoc, profile.profileId, dataUriJcs(policyDoc))]);
   const policyId = k.completeness.policyIdFromReceipt(pol.receipt);
   const view1 = await k.completeness.evaluate(unitId, policyId);
+  // the first view's receipt is kept: a replayed run reads the end state only, and "computed on the read" compares two reads
+  const receipt1 = await k.memo("T10.view1.receipt", async () => view1.receipt);
   g.check("T10", "independent.complete", view1.cellComplete && view1.open === 0n && view1.axisNames.every((a) => a === "satisfied"), `under the independent policy ${policyId.slice(0, 10)}… (A-prime for I and P, W for E, per axis, active, live evidence): ${view1.axisNames.join(" · ")} — cell-complete ${view1.cellComplete}; under A-prime's own policy it is not (${selfView.overallName}): two views of one record`, ["T10.upgrade"]);
 
   // --- (10c) the upgrade: the runner's capacity doubles
@@ -76,7 +78,9 @@ export async function t10(g: Genesis): Promise<void> {
   const app2 = await applicabilityOf(g, statements);
   const reaching = (s: { indices: number[] }) => s.indices.some((i) => modelBound.includes(i));
   const exact = app2.every((a) => a.applicable === !reaching(a));
-  g.check("T10", "upgrade.reopened", indicesOf(view2.open).join(",") === modelBound.join(",") && modelBound.join(",") === "1,3,13,20,22" && !view2.cellComplete, `open under the independent policy: ${indicesOf(view2.open).join(",")} = the requirements reaching the intelligence section (classes 2, 4, 14, 21, 23); not cell-complete`);
+  // what the upgrade and the rollback leave open is closed again by the reassessment below: a replayed run after it cannot remake these two
+  const reassessment = ["T10.self.2.infrastructure", "T10.self.2.protocol", "T10.self.2.economic", "T10.audit.2.infrastructure", "T10.audit.2.protocol", "T10.audit.2.economic"];
+  g.check("T10", "upgrade.reopened", indicesOf(view2.open).join(",") === modelBound.join(",") && modelBound.join(",") === "1,3,13,20,22" && !view2.cellComplete, `open under the independent policy: ${indicesOf(view2.open).join(",")} = the requirements reaching the intelligence section (classes 2, 4, 14, 21, 23); not cell-complete`, reassessment);
   g.check("T10", "upgrade.retained", exact, `${app2.filter((a) => !a.applicable).length} statement(s) stopped applying (${app2.filter((a) => !a.applicable).map((a) => `[${a.indices.join(",")}] ${a.flags.join("+")}`).join(" ")}); the ${app2.filter((a) => a.applicable).length} that do not reach the change stand`);
   // the digests the upgraded state had, for the snapshot test below
   const atUpgrade = await k.memo("T10.digests.upgrade", async () => {
@@ -91,7 +95,7 @@ export async function t10(g: Genesis): Promise<void> {
   const rev = await k.completeness.revisionOf(unitId, ENTRY_INDEX.intelligence);
   const view3 = await k.completeness.evaluate(unitId, policyId);
   const app3 = await applicabilityOf(g, statements);
-  g.check("T10", "rollback.revivesNothing", back.changed.join(",") === "intelligence" && u3.manifestRoot.toLowerCase() === unit0.root.toLowerCase() && rev === 3 && indicesOf(view3.open).join(",") === modelBound.join(",") && app3.every((a, i) => a.applicable === app2[i].applicable), `the rollback restores the root ${u3.manifestRoot.slice(0, 10)}… (the registration's) at revision ${rev} of the intelligence section; open still ${indicesOf(view3.open).join(",")}: no statement made before the upgrade applies again`);
+  g.check("T10", "rollback.revivesNothing", back.changed.join(",") === "intelligence" && u3.manifestRoot.toLowerCase() === unit0.root.toLowerCase() && rev === 3 && indicesOf(view3.open).join(",") === modelBound.join(",") && app3.every((a, i) => a.applicable === app2[i].applicable), `the rollback restores the root ${u3.manifestRoot.slice(0, 10)}… (the registration's) at revision ${rev} of the intelligence section; open still ${indicesOf(view3.open).join(",")}: no statement made before the upgrade applies again`, reassessment);
 
   // --- (10e) a snapshot of the upgraded state is refused now
   const selfPlan = k.requireFact<{ group: { key: string }; input: Record<string, unknown> }[]>("T10.self.1.plan");
@@ -112,7 +116,7 @@ export async function t10(g: Genesis): Promise<void> {
   const view4 = await k.completeness.evaluate(unitId, policyId);
   const self4 = await k.completeness.evaluate(unitId, unit0.policyId);
   g.check("T10", "reassessed.restored", view4.cellComplete && view4.open === 0n && self2.length === lapsedSelf.length && audit2.length === lapsedAudit.length && self4.axisNames.join(",") === selfView.axisNames.join(",") && self4.open === selfView.open, `${self2.length} statement(s) of A-prime and ${audit2.length} of W issued again — exactly those that lapsed; the independent view is cell-complete again (${view4.axisNames.join(" · ")}); A-prime's own view is what it was (${self4.axisNames.join(" · ")})`);
-  g.check("T10", "views.derived", view4.receipt !== view1.receipt && selfView.open !== all27, `every view is computed on the read (receipts ${view1.receipt.slice(0, 10)}… then ${view4.receipt.slice(0, 10)}…); nothing stores a completeness result`);
+  g.check("T10", "views.derived", view4.receipt !== receipt1 && selfView.open !== all27, `every view is computed on the read (receipts ${receipt1.slice(0, 10)}… then ${view4.receipt.slice(0, 10)}…); nothing stores a completeness result`);
 
   k.evidence("T10", "completeness", {
     unit: unitId,

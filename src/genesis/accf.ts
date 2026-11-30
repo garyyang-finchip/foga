@@ -201,9 +201,12 @@ export async function registerGenesisCell(g: Genesis, X: string, cell: Cell, pic
 /**
  * The registration checks of a cell: its record is the owner's, about the account, its root and descriptor the documents';
  * the account inside its boundary and granted the manifest scope, and nothing more — a retirement or a boundary change sent
- * by the account is refused by the registry, whatever the account's allow-list says.
+ * by the account is refused by the registry, whatever the account's allow-list says. A replayed run remakes a check unless
+ * a later operation changed what it reads: `until` names those of the record (an upgrade moves the root, a succession the
+ * descriptor), `boundaryUntil` those of the claim, the grant and the refusals (a release, a retirement) — a manifest
+ * upgrade leaves the latter standing, so a run resumed after it still remakes them.
  */
-export async function checkGenesisRegistration(g: Genesis, step: "T1" | "T9", X: string, cell: Cell, unit: GenesisUnit, until: string[] = []): Promise<void> {
+export async function checkGenesisRegistration(g: Genesis, step: "T1" | "T9", X: string, cell: Cell, unit: GenesisUnit, until: string[] = [], boundaryUntil: string[] = []): Promise<void> {
   const k = g.kernel;
   const u = await k.completeness.unitOf(unit.unitId);
   const subject = accountUnitSubject(g.chainId, cell.address);
@@ -214,14 +217,14 @@ export async function checkGenesisRegistration(g: Genesis, step: "T1" | "T9", X:
   g.check(step, `${X}.accf.manifest`, rows.every((r) => r.commitment !== ZERO_BYTES32) && relationsOk, `twelve entries committed; the declared relations on chain are the manifest's (lineage on control and protocol; interaction and composition on protocol)`, until);
   const claimed = await k.completeness.isAccountOf(unit.unitId, cell.address);
   const claimant = await k.completeness.claimantOf(accountKey(cell.address));
-  g.check(step, `${X}.accf.claimed`, claimed && claimant.toLowerCase() === unit.unitId.toLowerCase(), `isAccountOf(unit, ${cell.address}) = ${claimed}, claimantOf(the account's key) = ${claimant.slice(0, 10)}…: the account is inside the unit's boundary by its own claim — what the ERC-8468 and ERC-8490 adapters ask of a binding's adopter or a maintenance subject that is not the controller`, until);
+  g.check(step, `${X}.accf.claimed`, claimed && claimant.toLowerCase() === unit.unitId.toLowerCase(), `isAccountOf(unit, ${cell.address}) = ${claimed}, claimantOf(the account's key) = ${claimant.slice(0, 10)}…: the account is inside the unit's boundary by its own claim — what the ERC-8468 and ERC-8490 adapters ask of a binding's adopter or a maintenance subject that is not the controller`, boundaryUntil);
   const grant = await k.completeness.operatorOf(unit.unitId, cell.address);
   const operatorGrant = await k.completeness.operatorOf(unit.unitId, cell.operatorAddress);
-  g.check(step, `${X}.accf.grant`, grant.scopes === ACCOUNT_GRANT_SCOPES && operatorGrant.scopes === 0n, `operatorOf(unit, the account) = ${scopeNames(grant.scopes).join(", ")} until ${grant.validUntil}; the operator key holds none (${scopeNames(operatorGrant.scopes).join(", ") || "no scope"}): the operator commits the manifest only through the account`, until);
+  g.check(step, `${X}.accf.grant`, grant.scopes === ACCOUNT_GRANT_SCOPES && operatorGrant.scopes === 0n, `operatorOf(unit, the account) = ${scopeNames(grant.scopes).join(", ")} until ${grant.validUntil}; the operator key holds none (${scopeNames(operatorGrant.scopes).join(", ") || "no scope"}): the operator commits the manifest only through the account`, boundaryUntil);
   const retire: TransitionInput = { kind: KINDS.retirement, entries: [], entryHashes: [], relationEntries: [], relationMasks: [], manifestURI: "", descriptorHash: ZERO_BYTES32, descriptorURI: "", state: STATE.retired, detailsHash: "0x" + "ab".repeat(32), detailsURI: "" };
   const boundary: TransitionInput = { ...retire, kind: KINDS["boundary-change"], state: STATE.none, descriptorHash: "0x" + "cd".repeat(32), descriptorURI: "data:," };
   const [byRetire, byBoundary] = await Promise.all([g.wouldRevertCall(cell.address, k.completeness.unitsAddress, k.completeness.encodeTransition(unit.unitId, retire)), g.wouldRevertCall(cell.address, k.completeness.unitsAddress, k.completeness.encodeTransition(unit.unitId, boundary))]);
-  g.check(step, `${X}.accf.scoped`, byRetire !== null && /NotAuthorized/.test(byRetire) && byBoundary !== null && /NotAuthorized/.test(byBoundary), `a retirement and a boundary change sent by the account revert: ${byRetire}; ${byBoundary} — they are the owner's, the unit's controller`, until);
+  g.check(step, `${X}.accf.scoped`, byRetire !== null && /NotAuthorized/.test(byRetire) && byBoundary !== null && /NotAuthorized/.test(byBoundary), `a retirement and a boundary change sent by the account revert: ${byRetire}; ${byBoundary} — they are the owner's, the unit's controller`, boundaryUntil);
 }
 
 /** What the genesis reads about a scenario cell for its self-assessment (the same facts the node reads about itself). */

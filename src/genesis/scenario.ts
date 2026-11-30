@@ -621,7 +621,8 @@ export class Genesis {
     if (accf) {
       const { checkGenesisRegistration } = await import("./accf.js");
       const unit = k.requireFact<import("./accf.js").GenesisUnit>(`accf.${X}.unit`);
-      await checkGenesisRegistration(this, "T1", X, cell, { ...unit, root: accf.root, manifestVersion: 1 }, X === "A" ? ["T2.A.accf.reconcile", "T9.Aprime.accf.accept"] : []);
+      // A's record moves at T2 (the capability) and T9 (the succession's descriptor); its claim and grant only at T9 (the release, the retirement)
+      await checkGenesisRegistration(this, "T1", X, cell, { ...unit, root: accf.root, manifestVersion: 1 }, X === "A" ? ["T2.A.accf.reconcile", "T9.Aprime.accf.accept"] : [], X === "A" ? ["T9.A.accf.release", "T9.Aprime.accf.accept"] : []);
       if (X === "A") {
         const { applicabilityOf } = await import("./accf.js");
         const issued = k.requireFact<import("./accf.js").IssuedGroup[]>("accf.A.statements");

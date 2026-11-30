@@ -4,6 +4,14 @@
 
 - (nothing yet)
 
+## 2.0.2 — 2026-11-30 (the genesis's ERC-8523 checks replay and resume like the rest)
+
+A fix of the genesis alone; a cell, its node and its acts are as in 2.0.1. The genesis promises that a second run of a completed scenario replays every operation from the store and re-checks the end state, and that a check the run itself made unmakeable later is recorded as skipped with the reason, never as passed or failed (docs/genesis.md). Five of 2.0.1's ERC-8523 checks broke that promise on a replay, and three were skipped where they could be remade on a resumed run; CI's crash-and-resume and replay steps found both (ci #104).
+
+- **Replayed after T10, five checks failed instead of being skipped or remade** (`src/genesis/t9.ts`, `src/genesis/t10.ts`). `T9 accf.succession` read A-prime's *last* transition, which T10's upgrade and rollback follow: it now finds the succession records in both histories wherever they are, and is remade. `T9 accf.inherit.none` reads "all 27 open under A-prime's own policy", which T10's statements end: skipped once they exist. `T10 upgrade.reopened` and `T10 rollback.revivesNothing` read what the reassessment then closes: skipped once it ran. `T10 views.derived` compared two receipts that a replay computes on the same end state: the first view's receipt is kept from the run that read it (`T10.view1.receipt`).
+- **Resumed after T2, three checks were skipped that still held** (`src/genesis/accf.ts`, `src/genesis/scenario.ts`). The registration checks of a cell share one window, so A's claim, grant and refusals were skipped once T2's upgrade had moved its manifest — which changes none of them. `checkGenesisRegistration` now takes two: the record's (an upgrade moves the root, a succession the descriptor) and the boundary's (a release, a retirement).
+- **CI** (`.github/workflows/ci.yml`): the resumed run must remake `A.accf.claimed` and `A.accf.scoped`; `A.accf.selfAssessed` is out of that list, since the T2 upgrade it precedes makes its statements lapse. Rehearsed here as CI runs it: the run crashed after the submit of T3 (exit 75), resumed (one operation recovered, the list remade), the doctor, the full replay (nothing sent, nothing failed, 64 checks skipped with their reasons); the attach-mode rehearsal to T10 beside it.
+
 ## 2.0.1 — 2026-11-30 (ERC-8523 in the kernel: the cell's completeness record)
 
 The second batch of the 2.0 series (5b) and the first covenant of the five with acts behind it: ERC-8523, the AI Cell Completeness Framework — the programmatic covenant the others are assessed under. A cell registers its unit at birth, keeps its manifest in step with what it is, assesses itself against the program's profile, keeps that assessment current and says on its card what its own view is; completeness is computed on every read, never stored (docs/completeness.md).
