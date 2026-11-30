@@ -468,6 +468,51 @@ export async function recordRegistration(node: Node, plan: RegistrationPlan, con
   return { unitId, profileId: plan.profile.profileId, policyId };
 }
 
+/**
+ * The unit an earlier registration of this cell left on chain when its run stopped before keeping it (a failure after
+ * the registration, a crash, an endpoint that showed the receipt late): read back from the store's own `accf.register`
+ * operation — its receipt, and the plan frozen under its job — and kept as the cell's unit, together with what the same
+ * job's other confirmed steps established (the self policy), so the setup goes on with that unit instead of registering
+ * a second one for the same account. The unit must be live, controlled by the owner and about this account. Returns the
+ * unit id the node knows afterwards, or null.
+ */
+export async function recoverRegisteredUnit(node: Node): Promise<string | null> {
+  const known = unitIdOf(node);
+  if (known) return known;
+  const k = node.kernel;
+  const owner = getAddress(node.config.identity.owner);
+  const all = node.store.all();
+  const registrations = all.filter((o) => o.txHash && o.key.startsWith("job:") && o.key.endsWith(":accf.register")).reverse();
+  for (const op of registrations) {
+    const jobId = op.key.slice("job:".length, -":accf.register".length);
+    const plan = thawPlan<RegistrationPlan>(node, `accf.register.${jobId}`);
+    if (!plan) continue;
+    const confirmed: Confirmed[] = [];
+    for (const o of all.filter((x) => x.key.startsWith(`job:${jobId}:`) && x.txHash)) {
+      try {
+        const c = await k.tx.resolveSent(o.key);
+        if (c) confirmed.push(c);
+      } catch {
+        /* reverted, or not settled on chain: not part of what the job established */
+      }
+    }
+    const reg = confirmed.find((c) => c.key === op.key);
+    if (!reg) continue;
+    let unitId: string;
+    try {
+      unitId = k.completeness.unitIdFromReceipt(reg.receipt);
+    } catch {
+      continue;
+    }
+    const u = await k.completeness.unitOf(unitId);
+    if (getAddress(u.controller) !== owner || u.subjectKey.toLowerCase() !== plan.subject.subjectKey.toLowerCase() || u.stateName === "retired") continue;
+    await recordRegistration(node, plan, confirmed);
+    node.store.journal("accf-unit-recovered", { unitId, txHash: reg.txHash, jobId });
+    return unitId;
+  }
+  return null;
+}
+
 /** Run steps as keyed operations outside the catalog (the birth, the genesis): the same routes the catalog uses. */
 export async function runSteps(node: Node, keyPrefix: string, steps: ActStep[], done: (key: string) => void = () => {}, cell?: Cell): Promise<Confirmed[]> {
   const confirmed: Confirmed[] = [];

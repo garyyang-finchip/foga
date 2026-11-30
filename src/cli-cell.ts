@@ -422,14 +422,22 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
             process.exitCode = 2;
             return;
           }
+          let reconciled: unknown = null;
           let assessment: unknown = null;
           if (oneKeyCell) {
+            // a unit registered with an earlier manifest (one read back from an earlier run) is brought in step first, so
+            // the assessment is made on the manifest as the cell is now; a fresh registration is in step and sends nothing
+            const rc = await catalog.invoke(node, "accf_reconcile", { reason: "extended in place" }, OPERATOR_CALLER, { mode: "act" });
+            if (rc.ok) {
+              reconciled = rc.output;
+              log(`extend ${c}: manifest committed again (${(rc.output as { changed: string[] }).changed.join(", ")})`);
+            } else if (!/in step/.test(rc.reason)) log(`extend ${c}: reconcile ${rc.gate}: ${rc.reason}`);
             const a = await catalog.invoke(node, "accf_assess", {}, OPERATOR_CALLER, { mode: "act" });
             assessment = a.ok ? a.output : { skipped: `${a.gate}: ${a.reason}` };
             log(`extend ${c}: ${a.ok ? `${(a.output as { issued: unknown[] }).issued.length} statement(s) issued` : `assessment ${a.gate}: ${a.reason}`}`);
           } else log(`extend ${c}: the roles are separated; the node's watcher makes the first self-assessment with the operator's key`);
           const st = await catalog.invoke(node, "accf_status", {}, OPERATOR_CALLER);
-          results[c] = { world: ext, registration, assessment, status: st.ok ? st.output : st.reason };
+          results[c] = { world: ext, registration, reconciled, assessment, status: st.ok ? st.output : st.reason };
         }
         if (c === "8507") {
           // 2.0.3: the owner sets the admission up through the account (criteria once per world, scope, the two lists, the binding)

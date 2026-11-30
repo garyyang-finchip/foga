@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -20,7 +21,9 @@ import { anvilPath, bornCell, foga, ok, startAnvil } from "./helpers/anvil-cell.
  * the admission and the first declaration before the unit's registration, so the unit is registered with a manifest that
  * lists both and no transition follows — and a second run sends nothing. A one-key cell that has its unit takes 8507 and
  * 8501, and its manifest is committed again so it lists both. A separated cell leaves the first declaration to its node's
- * watcher, which declares once the owner opened the discovery scope, and the manifest follows. Skipped without anvil.
+ * watcher, which declares once the owner opened the discovery scope, and the manifest follows. A registration that
+ * stopped before the node kept its unit (mined, but the run ended first) is recovered on the next run, never repeated.
+ * Skipped without anvil.
  */
 const PORT = 8642;
 const RPC = `http://127.0.0.1:${PORT}`;
@@ -114,6 +117,38 @@ test("ERC-8507 and ERC-8501 in place: at once with ERC-8523, after it, a separat
     assert.equal(await plain.getTransactionCount(one.address), nonce, "the second extension sent nothing");
     await k.blockNumber();
     assert.equal((await k.completeness.transitionCount(unitO)), 1);
+    // a registration that stopped before the node kept its unit (the registration mined, the run ended first — an
+    // endpoint that showed the receipt late, for instance): the next run recovers the unit, never registers a second one
+    {
+      const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
+      const db = new DatabaseSync(join(O.dir, "O.ops.sqlite"));
+      db.prepare("DELETE FROM facts WHERE key IN ('accf.unit', 'accf.manifest', 'accf.profile', 'accf.policy.self')").run();
+      db.close();
+    }
+    assert.equal(accf(O.configPath).unit, null, "the node no longer knows its unit");
+    const nonce2 = await plain.getTransactionCount(one.address);
+    const recoveredO = extend(O.configPath, "8523", one);
+    assert.match(String(recoveredO["8523"].registration.complete), /recovered from an earlier registration/, JSON.stringify(recoveredO["8523"].registration));
+    assert.equal(await plain.getTransactionCount(one.address), nonce2, "nothing sent: the unit and what its job established are read back");
+    assert.equal(accf(O.configPath).unit.unitId, unitO, "the node knows its unit again");
+    await k.blockNumber();
+    assert.equal(await k.completeness.transitionCount(unitO), 1);
+    // read back again with the cell changed since its registration (its budget): the manifest is committed again in the
+    // same run, before the assessment — one upgrade transition, the statements it reached issued anew
+    {
+      const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
+      const db = new DatabaseSync(join(O.dir, "O.ops.sqlite"));
+      db.prepare("DELETE FROM facts WHERE key IN ('accf.unit', 'accf.manifest', 'accf.profile', 'accf.policy.self')").run();
+      db.close();
+    }
+    setConfig(O.configPath, (c) => (c.policy.budget.dailyGasWei = parseEther("2").toString()));
+    const movedO = extend(O.configPath, "8523", one);
+    assert.match(String(movedO["8523"].registration.complete), /recovered from an earlier registration/);
+    assert.ok(movedO["8523"].reconciled?.changed?.includes("economic"), JSON.stringify(movedO["8523"].reconciled));
+    assert.ok(movedO["8523"].assessment?.issued?.length > 0, JSON.stringify(movedO["8523"].assessment).slice(0, 400));
+    await k.blockNumber();
+    assert.equal(await k.completeness.transitionCount(unitO), 2, "the registration and one upgrade");
+    assert.equal(accf(O.configPath).manifest.inStep, true);
     const geoO = ok(foga(RPC, ["geo", "status", "--config", O.configPath, "--no-cited"]), "geo status O").output;
     assert.equal(geoO.current, true, geoO.reason);
     assert.equal(geoO.declared.version, 1);

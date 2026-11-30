@@ -83,6 +83,14 @@ export interface TxManagerOptions {
    * the third join confirmed, for instance). Off on a local node.
    */
   awaitVisibility?: boolean;
+  /**
+   * How many times a re-send is waited out when the node refuses it because it holds the nonce already (`nonce too
+   * low`, `already known`) while its own reads show neither the transaction nor the nonce used: the endpoint's reads lag
+   * the node that orders transactions (an L2 replica behind its sequencer), so the transaction is in — or another of its
+   * nonce is — and the receipt will say which. After this many waits the row stays `sent` (OperationPending) for the
+   * next run. Five by default (with the default receipt timeout, about ten minutes).
+   */
+  maxLagWaits?: number;
   /** Fault injection: exit the process right after this op's hash is recorded, before the broadcast. */
   crashBeforeBroadcast?: string;
   /** Fault injection: exit the process right after this op is broadcast, before its receipt is read. */
@@ -92,6 +100,26 @@ export interface TxManagerOptions {
 
 /** Exit code of an injected crash (EX_TEMPFAIL): the run is incomplete and must be resumed. */
 export const CRASH_EXIT_CODE = 75;
+
+/** The node's words for a refused send, short: ethers' message and the node's own. */
+function errorText(e: unknown): string {
+  const x = e as { shortMessage?: string; message?: string; info?: { error?: { message?: string } } } | null;
+  const own = x?.info?.error?.message;
+  const top = x?.shortMessage ?? x?.message ?? String(e);
+  return (own && !top.includes(own) ? `${top}: ${own}` : top).slice(0, 200);
+}
+
+/**
+ * A send refused because the node already holds its nonce — this transaction, a replacement of it, or another
+ * transaction of that nonce is in the node's pool or chain (`nonce too low`, `already known`, `replacement transaction
+ * underpriced`). Said of a transaction the node accepted before, it means "wait for the receipt", not "failed".
+ */
+export function nonceHeld(e: unknown): boolean {
+  const x = e as { code?: string; shortMessage?: string; message?: string; info?: { error?: { message?: string } }; error?: { message?: string } } | null;
+  if (x?.code === "NONCE_EXPIRED" || x?.code === "REPLACEMENT_UNDERPRICED") return true;
+  const text = `${x?.shortMessage ?? ""} ${x?.message ?? ""} ${x?.info?.error?.message ?? ""} ${x?.error?.message ?? ""}`.toLowerCase();
+  return /nonce too low|nonce has already been used|already known|known transaction|transaction already imported|replacement transaction underpriced/.test(text);
+}
 
 /**
  * Sends transactions exactly once per key. The sequence for a new operation is: fix the nonce, build, sign,
@@ -104,6 +132,12 @@ export const CRASH_EXIT_CODE = 75;
  * the quote) is replaced: the same payload and nonce, signed again with fees raised by a third, up to
  * `maxReplacements` times. Every hash the operation ever had is in the journal, and inclusion of any of them
  * completes the operation — the nonce makes them mutually exclusive.
+ *
+ * An endpoint's reads may lag the node that orders transactions (an L2's public RPC is often a replica that forwards
+ * sends to the sequencer and sees blocks only later): a transaction can be mined while the endpoint shows neither it
+ * nor its nonce used. A re-send the node then refuses as holding the nonce (`resend-refused`) is waited out up to
+ * `maxLagWaits` times rather than failed, and a nonce that turns out consumed is checked against every hash's receipt
+ * before it is called ambiguous.
  */
 export class TxManager {
   readonly decoder = new RevertDecoder();
@@ -165,11 +199,13 @@ export class TxManager {
 
     let nonce: number;
     let pendingBefore: TransactionResponse | null = null;
+    let resumed = false;
     if (rec.status === "sent" && rec.txHash && rec.nonce !== null) {
       const recovered = await this.recover(rec, wallet.address);
       if (recovered.confirmed) return recovered.confirmed;
       nonce = rec.nonce; // the nonce is still the operation's: either free (re-send) or held by its pending transaction (replace)
       pendingBefore = recovered.pending;
+      resumed = true;
     } else {
       nonce = await this.provider.getTransactionCount(wallet.address, "pending");
     }
@@ -190,8 +226,16 @@ export class TxManager {
     this.store.journal("sent", { txHash, nonce, to: populated.to ?? null, value: (populated.value ?? 0n).toString(), kind: req.kind ?? "tx" }, req.key);
     if (this.options.crashBeforeBroadcast === req.key) this.crash(req.key, "before-broadcast");
 
-    await this.provider.broadcastTransaction(signed);
-    this.log(`${req.key}: sent ${txHash} (nonce ${nonce}, ${req.signer})`);
+    try {
+      await this.provider.broadcastTransaction(signed);
+      this.log(`${req.key}: sent ${txHash} (nonce ${nonce}, ${req.signer})`);
+    } catch (e) {
+      // a resumed operation whose earlier transaction the node holds already, though its reads did not show it: the
+      // wait below decides from every hash the operation had (a fresh operation's refusal is its answer, as before)
+      if (!resumed || !nonceHeld(e)) throw e;
+      this.store.journal("resend-refused", { txHash, nonce, error: errorText(e) }, req.key);
+      this.log(`${req.key}: the node holds nonce ${nonce} already (${errorText(e)}) though its reads do not show it; waiting for the receipt of the operation's transactions`);
+    }
     if (this.options.crashAfterBroadcast === req.key) this.crash(req.key, "after-broadcast");
 
     const receipt = await this.awaitInclusion(req, wallet, populated, txHash);
@@ -279,8 +323,10 @@ export class TxManager {
   private async awaitInclusion(req: SendRequest, wallet: Wallet, populated: TransactionRequest, txHash: string): Promise<TransactionReceipt> {
     const timeoutMs = this.options.receiptTimeoutMs ?? 120_000;
     const max = this.options.maxReplacements ?? 3;
+    const maxLag = this.options.maxLagWaits ?? 5;
     let current = populated;
     let hash = txHash;
+    let refused = 0;
     for (;;) {
       const receipt = await this.waitAny(req.key, hash, timeoutMs);
       if (receipt) return receipt;
@@ -302,6 +348,9 @@ export class TxManager {
       // not pending, not mined: either the nonce moved on (ambiguous) or the pool dropped it (send again as it was)
       const consumed = await this.provider.getTransactionCount(wallet.address, "latest");
       if (consumed > Number(current.nonce)) {
+        // the reads may have caught up between the receipt lookups and the nonce: ask for the receipts once more
+        const late = await this.waitAny(req.key, hash, 0);
+        if (late) return late;
         const rec = this.store.get(req.key)!;
         this.store.journal("ambiguous", { txHash: hash, nonce: current.nonce, accountNonce: consumed }, req.key);
         throw new OperationAmbiguous(rec, `operation ${req.key}: tx ${hash} is unknown to the node but nonce ${current.nonce} of ${wallet.address} has been consumed by another transaction. The outcome cannot be decided automatically; inspect the chain and mark the operation by hand.`);
@@ -309,7 +358,19 @@ export class TxManager {
       const signed = await wallet.signTransaction(current);
       this.store.journal("resend", { txHash: hash, nonce: current.nonce }, req.key);
       this.log(`${req.key}: ${hash} left the pool unmined and nonce ${current.nonce} is free; sending again`);
-      await this.provider.broadcastTransaction(signed);
+      try {
+        await this.provider.broadcastTransaction(signed);
+      } catch (e) {
+        if (!nonceHeld(e)) throw e;
+        // the node holds the nonce although its reads show neither the transaction nor the nonce used: they lag the
+        // node that orders transactions; the transaction is in (or another of its nonce is) and the receipt will say
+        refused++;
+        this.store.journal("resend-refused", { txHash: hash, nonce: current.nonce, error: errorText(e), wait: refused, of: maxLag }, req.key);
+        if (refused > maxLag) {
+          throw new OperationPending(req.key, hash, `operation ${req.key}: the node holds nonce ${current.nonce} already (${errorText(e)}) but its reads have shown no receipt for ${hash} through ${maxLag} waits of ${timeoutMs / 1000} s: they lag the node that orders transactions. The row stays 'sent' and is recovered on the next run.`);
+        }
+        this.log(`${req.key}: the node holds nonce ${current.nonce} already (${errorText(e)}) though its reads do not show it yet; waiting for the receipt (${refused} of ${maxLag})`);
+      }
       hash = keccak256(signed);
     }
   }

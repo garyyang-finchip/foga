@@ -2,15 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JsonRpcProvider, Wallet, parseEther, parseUnits } from "ethers";
 import { OperationConflict, OperationStore } from "../src/kernel/store.js";
-import { OperationAmbiguous, OperationReverted, TxManager, type TxManagerOptions } from "../src/kernel/tx.js";
+import { OperationAmbiguous, OperationPending, OperationReverted, TxManager, nonceHeld, type TxManagerOptions } from "../src/kernel/tx.js";
 import { MockChain } from "./mock-chain.js";
 
 /**
  * The transaction manager's semantics, offline, against the in-process mock chain (test/mock-chain.ts): the
  * replacement limit is cumulative and persisted, the same key with another request is a conflict, a failed
  * operation is not sent again unless the caller says so, one signer's operations take nonces in order whoever
- * asks concurrently, the fee cap stops both the first send and a replacement, and a receipt lookup that fails
- * leaves the row `sent` for the next run to resolve. Each test is a fresh chain, store and signer.
+ * asks concurrently, the fee cap stops both the first send and a replacement, a receipt lookup that fails
+ * leaves the row `sent` for the next run to resolve, and an endpoint whose reads lag the node that orders
+ * transactions (an L2 replica behind its sequencer) is waited out rather than taken for a failure. Each test is a
+ * fresh chain, store and signer.
  */
 interface Rig {
   chain: MockChain;
@@ -367,6 +369,90 @@ test("the manager replaces a pending transaction with fees raised by a third, an
     assert.equal(r.store.get("p.replace")!.replacements, 1);
     assert.equal(r.chain.minedCount(r.wallet.address), 1);
     assert.ok(r.lines.some((l) => /replaced by .* \(replacement 1 of 3\)/.test(l)));
+  } finally {
+    r.close();
+  }
+});
+
+test("reads that lag the sequencer: a re-send refused as nonce too low is waited out, and the transaction first sent completes the operation", async () => {
+  const r = await rig({ maxReplacements: 3 });
+  r.chain.readLag = true;
+  try {
+    // mined at once on the ordering node, shown by the reads only after three receipt timeouts (200 ms each)
+    const timer = later(700, () => r.chain.catchUp());
+    const done = await r.tx.send(transfer("l.lag"));
+    clearTimeout(timer);
+    const ev = events(r.store, "l.lag");
+    assert.ok(ev.includes("resend-refused"), ev.join(","));
+    assert.ok(!ev.includes("ambiguous") && !ev.includes("replaced"), ev.join(","));
+    assert.equal(ev.at(-1), "confirmed");
+    const sent = r.store.journalEntries().find((j) => j.event === "sent")!.detail!.txHash;
+    assert.equal(done.txHash, sent, "the transaction first sent is the one mined");
+    assert.equal(r.store.get("l.lag")!.status, "confirmed");
+    assert.equal(r.chain.minedCount(r.wallet.address), 1, "one transaction, one nonce");
+    assert.ok(r.lines.some((l) => /holds nonce 0 already .* waiting for the receipt/.test(l)), r.lines.join("\n"));
+  } finally {
+    r.close();
+  }
+});
+
+test("reads that never catch up within the bound leave the row sent (pending), and the next run recovers the receipt without sending", async () => {
+  const r = await rig({ maxLagWaits: 2 });
+  r.chain.readLag = true;
+  try {
+    await assert.rejects(r.tx.send(transfer("l.stuck")), (e: Error) => e instanceof OperationPending && /lag the node that orders transactions/.test(e.message));
+    assert.equal(r.store.get("l.stuck")!.status, "sent", "nothing failed");
+    assert.equal(events(r.store, "l.stuck").filter((e) => e === "resend-refused").length, 3);
+    assert.equal(r.chain.minedCount(r.wallet.address), 1, "mined once on the ordering node");
+    // a resumed run while the reads still lag: its re-send is refused too, and it waits instead of failing
+    const timer = later(300, () => r.chain.catchUp());
+    const before = broadcasts(r.chain);
+    const done = await r.tx.send(transfer("l.stuck"));
+    clearTimeout(timer);
+    assert.equal(r.store.get("l.stuck")!.status, "confirmed");
+    assert.equal(done.txHash, r.store.journalEntries().find((j) => j.event === "sent")!.detail!.txHash, "the first transaction's receipt");
+    assert.ok(broadcasts(r.chain) >= before, "re-sends are the same payload or refused; nothing else was sent");
+    assert.equal(r.chain.minedCount(r.wallet.address), 1);
+  } finally {
+    r.close();
+  }
+});
+
+test("reads that lag do not hide a nonce consumed by something else: once they catch up the operation is ambiguous, never confirmed", async () => {
+  const r = await rig({ maxReplacements: 3 });
+  r.chain.autoMine = false;
+  r.chain.readLag = true;
+  try {
+    // the transaction never makes it into a block: the pool forgets it and a foreign transaction takes its nonce
+    const timer = later(60, () => {
+      r.chain.dropPool();
+      r.chain.consumeNonce(r.wallet.address);
+    });
+    const caught = later(700, () => r.chain.catchUp());
+    await assert.rejects(r.tx.send(transfer("l.amb")), (e: Error) => e instanceof OperationAmbiguous && /consumed by another transaction/.test(e.message));
+    clearTimeout(timer);
+    clearTimeout(caught);
+    const ev = events(r.store, "l.amb");
+    assert.ok(ev.includes("resend-refused"), ev.join(","));
+    assert.equal(ev.at(-1), "ambiguous");
+    assert.equal(r.store.get("l.amb")!.status, "sent", "left for a human to decide");
+  } finally {
+    r.close();
+  }
+});
+
+test("a fresh send the node refuses is the operation's answer; only a transaction it accepted before is waited out", async () => {
+  assert.equal(nonceHeld(Object.assign(new Error("nonce has already been used"), { code: "NONCE_EXPIRED" })), true);
+  assert.equal(nonceHeld({ shortMessage: "could not coalesce error", info: { error: { message: "already known" } } }), true);
+  assert.equal(nonceHeld({ message: "replacement transaction underpriced" }), true);
+  assert.equal(nonceHeld(Object.assign(new Error("insufficient funds for gas * price + value"), { code: "INSUFFICIENT_FUNDS" })), false);
+  const r = await rig();
+  r.chain.readLag = true;
+  try {
+    // a foreign transaction took nonce 0 and the reads do not show it: the fresh send is refused, and that is its answer
+    r.chain.consumeNonce(r.wallet.address);
+    await assert.rejects(r.tx.send(transfer("l.fresh")), (e: Error) => /nonce/.test(e.message));
+    assert.ok(!events(r.store, "l.fresh").includes("resend-refused"), "a refusal of a first send is not waited out");
   } finally {
     r.close();
   }

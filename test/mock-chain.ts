@@ -42,6 +42,13 @@ export class MockChain {
   revertEstimates = 0;
   /** Answer block 0 with another hash (a chain that was reset since the store was written). */
   resetGenesis = false;
+  /**
+   * Reads lag the node that orders transactions (an L2 replica in front of its sequencer): while on, what is mined is
+   * held back from receipts, transaction lookups, nonces and the block number until `catchUp()`, pooled transactions
+   * are not shown at all (the replica forwards sends and keeps none), and a send is still judged on the real state.
+   */
+  readLag = false;
+  private readonly hidden = new Set<string>();
   readonly pool = new Map<string, Pooled>();
   readonly mined = new Map<string, Mined>();
   readonly calls: { method: string; params: unknown[] }[] = [];
@@ -84,6 +91,25 @@ export class MockChain {
     this.block++;
     const hash = keccak256(zeroPadValue(toBeHex(this.block * 1_000_003 + n), 32));
     this.mined.set(hash, { raw: "0x", tx, from, hash, block: this.block, status: 1, gasUsed: 21_000n, effectiveGasPrice: this.baseFee + this.priorityFee });
+    if (this.readLag) this.hidden.add(hash);
+  }
+
+  /** The lagging reads catch up with everything mined so far. */
+  catchUp(): void {
+    this.hidden.clear();
+  }
+
+  /** What the reads show: everything mined, less what they have not caught up with. */
+  private visibleCount(from: string): number {
+    let n = 0;
+    for (const m of this.mined.values()) if (m.from.toLowerCase() === from.toLowerCase() && !this.hidden.has(m.hash)) n++;
+    return n;
+  }
+
+  private visibleBlock(): number {
+    let first = Infinity;
+    for (const h of this.hidden) first = Math.min(first, this.mined.get(h)!.block);
+    return first === Infinity ? this.block : first - 1;
   }
 
   minedCount(from: string): number {
@@ -117,6 +143,7 @@ export class MockChain {
       const price = (winner.tx.maxFeePerGas ?? winner.tx.gasPrice ?? 0n) < this.baseFee + this.priorityFee ? (winner.tx.maxFeePerGas ?? winner.tx.gasPrice ?? 0n) : this.baseFee + this.priorityFee;
       const m: Mined = { ...winner, block: this.block, status, gasUsed: 21_000n, effectiveGasPrice: price };
       this.mined.set(winner.hash, m);
+      if (this.readLag) this.hidden.add(winner.hash);
       out.push(m);
     }
     return out;
@@ -134,14 +161,14 @@ export class MockChain {
       case "net_version":
         return String(this.chainId);
       case "eth_blockNumber":
-        return toQuantity(this.block);
+        return toQuantity(this.visibleBlock());
       case "eth_gasPrice":
         return toQuantity(this.baseFee + this.priorityFee);
       case "eth_maxPriorityFeePerGas":
         return toQuantity(this.priorityFee);
       case "eth_getBlockByNumber":
       case "eth_getBlockByHash": {
-        const n = method === "eth_getBlockByNumber" && params[0] !== "latest" && params[0] !== "pending" ? parseInt(params[0], 16) : this.block;
+        const n = method === "eth_getBlockByNumber" && params[0] !== "latest" && params[0] !== "pending" ? parseInt(params[0], 16) : this.visibleBlock();
         const hash = n === 0 && this.resetGenesis ? blockHash(999_999) : blockHash(n);
         return { number: toQuantity(n), hash, parentHash: blockHash(n - 1), timestamp: toQuantity(1_700_000_000 + n * 12), baseFeePerGas: toQuantity(this.baseFee), gasLimit: toQuantity(30_000_000), gasUsed: "0x0", miner: "0x" + "00".repeat(20), nonce: "0x0000000000000000", difficulty: "0x0", extraData: "0x", transactions: [] };
       }
@@ -157,8 +184,8 @@ export class MockChain {
       }
       case "eth_getTransactionCount": {
         const from = String(params[0]).toLowerCase();
-        const mined = this.minedCount(from);
-        return toQuantity(params[1] === "pending" ? mined + this.poolCount(from) : mined);
+        const mined = this.visibleCount(from);
+        return toQuantity(params[1] === "pending" && !this.readLag ? mined + this.poolCount(from) : mined);
       }
       case "eth_sendRawTransaction": {
         const raw = String(params[0]);
@@ -167,7 +194,8 @@ export class MockChain {
         const from = tx.from!;
         const nonce = Number(tx.nonce);
         const minedNonce = this.minedCount(from);
-        if (nonce < minedNonce) throw Object.assign(new Error("nonce too low"), { code: -32000 });
+        if (nonce < minedNonce) throw Object.assign(new Error(`nonce too low: next nonce ${minedNonce}, tx nonce ${nonce}`), { code: -32000 });
+        if (this.pool.has(hash)) throw Object.assign(new Error("already known"), { code: -32000 });
         // a replacement must raise the fee by at least 10 %
         for (const p of this.pool.values()) {
           if (p.from.toLowerCase() === from.toLowerCase() && Number(p.tx.nonce) === nonce) {
@@ -183,9 +211,10 @@ export class MockChain {
       }
       case "eth_getTransactionByHash": {
         const h = String(params[0]);
+        if (this.hidden.has(h)) return null;
         const m = this.mined.get(h);
         if (m) return this.txObject(m, m.block);
-        const p = this.pool.get(h);
+        const p = this.readLag ? undefined : this.pool.get(h);
         return p ? this.txObject(p, null) : null;
       }
       case "eth_getTransactionReceipt": {
@@ -194,7 +223,7 @@ export class MockChain {
           throw Object.assign(new Error("internal error: receipt lookup failed"), { code: -32603 });
         }
         const m = this.mined.get(String(params[0]));
-        if (!m) return null;
+        if (!m || this.hidden.has(m.hash)) return null;
         return {
           transactionHash: m.hash,
           transactionIndex: "0x0",

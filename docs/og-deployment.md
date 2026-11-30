@@ -155,8 +155,9 @@ ERC-8523 enters the OG the way the covenants before it did: in place, no migrati
 
 ```
 node bin/foga.js world deploy --world worlds/sepolia.json --rpc "$SEPOLIA_RPC_URL" --out deployments/sepolia.json --resume --gas-multiplier 1.5   # W's key: the five added in place, nothing that was in the file changed (copy deployments/sepolia.example.json there first if the file is absent)
+sudo systemctl stop foga-og                                                          # the node and the owner sign with the same key on a one-key cell: one process at a time
 node bin/foga.js cell extend --covenants 8523 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the registries into the cell's world file, the profile (the owner's, the first time), the unit, the account's grant and claim, the self policy, the completeness scope; a one-key cell also assesses itself
-sudo systemctl restart foga-og
+sudo systemctl start foga-og
 node bin/foga.js accf status --config /home/ec2-user/foga-og/og.config.json      # the unit (the owner its controller), the manifest in step, the profile verified, the account inside the unit's boundary and granted, the statements and the self view
 node bin/foga.js node preflight --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the completeness area
 curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq .completeness
@@ -171,14 +172,15 @@ ERC-8507 and ERC-8501 enter the OG the same way (docs/admission.md, docs/geo.md)
 
 ```
 node bin/foga.js world deploy --world worlds/sepolia.json --rpc "$SEPOLIA_RPC_URL" --out deployments/sepolia.json --resume --gas-multiplier 1.5   # W's key: 8507/FogaIdentityEvaluator added in place (and whatever else the file lacks); nothing that was in the file changed
+sudo systemctl stop foga-og                                                          # the node and the owner sign with the same key on a one-key cell: one process at a time
 node bin/foga.js cell extend --covenants 8507,8501 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the criteria (the first cell of the world), the scope, the two lists, the binding; the discovery scope and, for a one-key cell, the first declaration
-sudo systemctl restart foga-og
+sudo systemctl start foga-og
 node bin/foga.js admission status --config /home/ec2-user/foga-og/og.config.json      # the binding in step, the two lists, the rule (unidentified: proceed)
 node bin/foga.js geo status --config /home/ec2-user/foga-og/og.config.json            # the record declared, current, cited by no process yet
 curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.admission, .geo'
 ```
 
-The admission sends nothing when the OG asks it: a tender from a denied demander is simply not taken. `foga admission deny --demander <address> --config … --wallet …` bars one (the owner's key), `foga admission lift` restores it; `admission.unidentified: refuse` in the configuration followed by `foga admission setup` takes identified demanders only. The record is declared again by the node's watcher whenever what it says changes (a skill offered, the public URL); its versions are served at `https://foga.finchip.ai/documents/geo/objects/<content hash>.json`. Each extension is a change of the covenants the cell uses, so the manifest is committed again (an upgrade transition) and what depended on it is reassessed. A cell not yet extended with ERC-8523 (the section above) takes all three in one run, in this order: `foga cell extend --covenants 8507,8501,8523 …` — the admission and, for a one-key cell, the first declaration come before the unit's registration, so the unit is registered with a manifest that already lists both and no transition follows (`test/admission-extend.test.ts`).
+The admission sends nothing when the OG asks it: a tender from a denied demander is simply not taken. `foga admission deny --demander <address> --config … --wallet …` bars one (the owner's key), `foga admission lift` restores it; `admission.unidentified: refuse` in the configuration followed by `foga admission setup` takes identified demanders only. The record is declared again by the node's watcher whenever what it says changes (a skill offered, the public URL); its versions are served at `https://foga.finchip.ai/documents/geo/objects/<content hash>.json`. The node is stopped while the owner extends the cell and started afterwards: on a one-key cell both sign with the same key, and two processes taking nonces from one address can collide. Each extension is a change of the covenants the cell uses, so the manifest is committed again (an upgrade transition) and what depended on it is reassessed. A cell not yet extended with ERC-8523 (the section above) takes all three in one run, in this order: `foga cell extend --covenants 8507,8501,8523 …` — the admission and, for a one-key cell, the first declaration come before the unit's registration, so the unit is registered with a manifest that already lists both and no transition follows (`test/admission-extend.test.ts`).
 
 ## The MCP registry listing
 

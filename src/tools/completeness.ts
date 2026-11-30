@@ -19,6 +19,7 @@ import {
   recordReconcile,
   recordRegistration,
   reconcilePlan,
+  recoverRegisteredUnit,
   registrationPlan,
   registrationSteps,
   thawPlan,
@@ -142,6 +143,8 @@ export const accf_register: ActCapability = {
     const version = await node.accountVersion();
     if (version < 2) gates.push(refused("policy", `the account is a revision-${version} FogaCellAccount (no operator allow-list); migrate first`));
     const { scope, missing } = version >= 2 ? await missingScope(node) : { scope: { targets: [], selectors: [], names: [] }, missing: [] as number[] };
+    // a unit an earlier run registered but did not keep (it stopped after the registration) is the cell's unit: never a second one
+    const recovered = unitIdOf(node) ? null : await recoverRegisteredUnit(node);
     const draft = await registrationPlan(node, { birth: false });
     const { steps: regSteps, notes } = await registrationSteps(node, draft);
     const stepNames = [...(missing.length ? ["scope"] : []), ...regSteps.map((s) => s.name)];
@@ -151,6 +154,7 @@ export const accf_register: ActCapability = {
     const plan = thawPlan<RegistrationPlan>(node, key) ?? draft;
     if (!thawPlan(node, key)) freezePlan(node, key, plan);
     const { steps: frozenSteps } = plan === draft ? { steps: regSteps } : await registrationSteps(node, plan);
+    if (recovered) notes.unshift(`unit ${recovered.slice(0, 10)}… recovered from an earlier registration of this cell that stopped before keeping it`);
     if (!stepNames.length && !gates.some((g) => !g.ok)) gates.push(refused("policy", `the cell's ERC-8523 setup is complete: ${notes.join("; ")}`));
     else if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `${stepNames.join(", ")}${notes.length ? `; ${notes.join("; ")}` : ""}`));
     const steps: ActStep[] = [];
