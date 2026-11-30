@@ -27,7 +27,7 @@ FOGA locks five things separately, because they drift separately:
 | 8490 (extension, 0.8.0) | agent-meditation-mechanism | `58499030e92a65e2a427c0faca98123b9947f7a7` | foundry, solc 0.8.28, runs 200, cancun, bytecode_hash none, cbor_metadata off | native |
 | 8489 (extension, 0.9.0) | aif-paradigm | `594c7eec637e554b8b584d48cd34440677bee9dd` | foundry, solc 0.8.28, runs 200, cancun | native |
 
-## Locked commits of the five covenants of 2.0 (2026-11-30, 2.0.0-alpha.1)
+## Locked commits of the five covenants of 2.0 (2026-11-30, 2.0.0)
 
 | ERC | Repository | Commit | Upstream toolchain | Bundle profile |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ FOGA locks five things separately, because they drift separately:
 | 8523 | ai-cell-completeness | `6bd1892dc11757c55552603502b33d56f141d7f0` (v0.1.2) | foundry, solc 0.8.28, runs 200, via-IR, cancun, bytecode_hash none, cbor_metadata off; two external libraries | native |
 | 8525 | fhe-interaction-framework | `64a15b92aef00414614c9824218efc8d31495087` (0.1.5; contracts unchanged since 0.1.0) | foundry, solc 0.8.28, runs 200, via-IR, cancun, bytecode_hash none, cbor_metadata off | native |
 
-A source's `libs` in `vendor/LOCK.json` is the one extension of the lock in 2.0.0-alpha.1: a library the contracts import that the upstream repository does not carry in its tree (its setup script clones it), pinned by commit and materialized under `vendor/<repo>/<path>` by `foga vendor sync`, verified by `foga vendor verify` and before every build. Nothing else about the lock changed; the twelve repositories of 1.0 rebuild byte for byte beside the five.
+A source's `libs` in `vendor/LOCK.json` is the one extension of the lock in 2.0.0: a library the contracts import that the upstream repository does not carry in its tree (its setup script clones it), pinned by commit and materialized under `vendor/<repo>/<path>` by `foga vendor sync`, verified by `foga vendor verify` and before every build. Nothing else about the lock changed; the twelve repositories of 1.0 rebuild byte for byte beside the five.
 
 "Staged" means the contract tree is copied into a throw-away Foundry project whose settings mirror the upstream solc-js script (same compiler version and commit — `0.8.28+commit.7893614a`, the version recorded in the upstream Sepolia deployments — same optimizer, runs, EVM version and metadata settings). Only the orchestration changes; the compiler input does not. Source paths in the staged project equal the upstream script's source names, so even the metadata hash is expected to match.
 

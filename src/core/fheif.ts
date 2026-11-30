@@ -1,7 +1,7 @@
 /**
  * ERC-8525 FHE Interaction Framework (FHE-IF): a registry of evaluation profiles and keys, a ledger of interactions
  * whose inputs, evaluations and disclosures are committed, and a grant authorizer that says who may evaluate what.
- * 2.0.0-alpha.1 carries the world layer (registry, ledger, authorizer deployed, attached, checked). Which backend a
+ * 2.0.0 carries the world layer (registry, ledger, authorizer deployed, attached, checked). Which backend a
  * cell declares (a homomorphic one, or `test-only`, which is plain bits under a banner), and the one paradigm that
  * runs under it, are the FHE-IF batch (docs/world.md, "The seventeen").
  */

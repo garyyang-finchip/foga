@@ -96,6 +96,6 @@ test("the five covenants are plan steps and in-place extensions over the same co
       }
     }
   }
-  // the seventeen deployables of 2.0.0-alpha.1 (docs/world.md)
+  // the seventeen deployables of 2.0.0 (docs/world.md)
   assert.equal(DEPLOY_PLAN.filter((s) => /^(8501|8506|8507|8523|8525)\//.test(s.id)).length, 17);
 });

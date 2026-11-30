@@ -1,6 +1,6 @@
 /**
  * ERC-8506 AI Inference Token Onchain (AITO): series of inference units issued against a supplier's records, held as
- * ERC-1155 balances in a ledger, consumed per request under holds, claims, acceptance and release. 2.0.0-alpha.1
+ * ERC-1155 balances in a ledger, consumed per request under holds, claims, acceptance and release. 2.0.0
  * carries the world layer (the records and the ledger deployed, attached, checked); a wrapper (ERC-20 over one
  * series) is constructed per series by whoever wraps it, so it is not a world contract. Metering per logical request,
  * the signer roles and the economics report are the AITO batch (docs/world.md, "The seventeen").

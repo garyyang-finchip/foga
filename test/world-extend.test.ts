@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { anvilPath, foga, startAnvil } from "./helpers/anvil-cell.js";
 
 /**
- * A world written by an earlier build is extended in place (2.0.0-alpha.1, docs/world.md "Extending a world in place"):
+ * A world written by an earlier build is extended in place (2.0.0, docs/world.md "Extending a world in place"):
  * `foga world deploy --resume` on its file deploys the plan steps the file lacks and changes nothing the file holds —
  * the worldId (which keys every cell's store), the addresses, the wiring, the flows, the steps already recorded. A
  * second resume adds nothing. A world file of a public chain is never written over without --resume.

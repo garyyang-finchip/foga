@@ -381,7 +381,7 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           results[c] = { world: ext, channel, anchored, admitted, status: st.ok ? st.output : st.reason };
         }
         if (!["8490", "8489"].includes(c)) {
-          // 2.0.0-alpha: the five covenants enter the cell's address book; the acts under each (the record, the admission policy,
+          // 2.0.0: the five covenants enter the cell's address book; the acts under each (the record, the admission policy,
           // the declaration, the metering, the backend) come with that covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
           results[c] = { world: ext };
