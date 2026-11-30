@@ -28,7 +28,7 @@ import {
 } from "../src/core/aaf.ts";
 import { abi } from "../src/core/canonical.ts";
 
-const VECTORS = resolve("vendor/agent-allowlist-framework/assets/erc-8507/vectors");
+const VECTORS = resolve("test/fixtures/aaf/vectors"); // the upstream vectors at the locked commit (test/fixtures/aaf/SOURCE.md)
 const read = (name: string) => JSON.parse(readFileSync(join(VECTORS, name), "utf8"));
 const ids = read("identifiers.json");
 const constants = read("constants.json");

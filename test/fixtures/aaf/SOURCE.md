@@ -1,0 +1,3 @@
+# Upstream ERC-8507 vectors
+
+Copied from `garyyang-finchip/agent-allowlist-framework` (CC0-1.0) at commit `95179d5636f100348a1da236127e99ea5d5f8647`, the commit `vendor/LOCK.json` pins: `assets/erc-8507/vectors/identifiers.json` (subject keys, scope, criteria, list and binding ids, the binding configuration hash and the state digest), `constants.json` (tags, subject kinds, actions, reason codes), `outcomes.json` (the outcome combinations and the threshold table) and `interfaces.json` (the interface ids). `test/aaf.test.ts` holds `src/core/aaf.ts` to them; the vendored tree is not committed (CI materializes it after the unit tests), so the test carries its own copy.

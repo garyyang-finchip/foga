@@ -1,0 +1,3 @@
+# Upstream ERC-8501 vectors and schemas
+
+Copied from `garyyang-finchip/geo-framework` (CC0-1.0) at commit `de76636f52154bb2df242ae5841232aff5dceca0`, the commit `vendor/LOCK.json` pins: `assets/erc-8501/vectors/vectors.json` (subject, content and declaration ids), `assets/erc-8501/schemas/geof-object.schema.json` with the definitions it refers to, `geof-defs.schema.json`, and `assets/erc-8501/examples/case-b-agentic-skill/case.json` (an agent's object record, validated beside the cell's). `test/geof.test.ts` holds `src/core/geof.ts` to the vectors and validates the cell's object record against the schema; the vendored tree is not committed (CI materializes it after the unit tests), so the test carries its own copy.

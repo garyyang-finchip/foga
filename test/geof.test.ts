@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { accountCanonicalSubject, cellObjectRecord, contentHashOf, declarationIdOf, objectMaterial, objectProblems, subjectIdOf } from "../src/core/geof.ts";
 import { registerSchema, validate } from "./helpers/json-schema.ts";
 
-const ASSETS = resolve("vendor/geo-framework/assets/erc-8501");
+const ASSETS = resolve("test/fixtures/geof"); // the upstream vectors and schemas at the locked commit (test/fixtures/geof/SOURCE.md)
 const read = (rel: string) => JSON.parse(readFileSync(join(ASSETS, rel), "utf8"));
 const vectors = read("vectors/vectors.json");
 const objectSchema = read("schemas/geof-object.schema.json");

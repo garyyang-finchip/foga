@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- (nothing yet)
+- Tests: the ERC-8507 and ERC-8501 vector tests (`test/aaf.test.ts`, `test/geof.test.ts`) carry their own copies of the upstream vectors and schemas at the locked commits (`test/fixtures/aaf/`, `test/fixtures/geof/`, each with its SOURCE.md), as the ERC-8523 tests do since 2.0.1: CI runs the unit tests before it materializes the vendored tree, so the two files failed there on 2.0.3 and 2.0.4. Nothing in the package changes.
 
 ## 2.0.4 — 2026-12-01 (an endpoint whose reads lag its sequencer is waited out; a registration that stopped is recovered)
 
