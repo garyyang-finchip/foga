@@ -5,6 +5,12 @@ import { loadBundle } from "../src/bundle/load.js";
 import { defaultBundlePath } from "../src/bundle/load.js";
 import { DEPLOY_PLAN } from "../src/world/plan.js";
 import { bundleHash } from "../src/build/bundle.js";
+import { EXTENSIONS } from "../src/node/extend.js";
+import { AAF, AAF_INTERFACE_IDS } from "../src/core/aaf.js";
+import { ACCF, ACCF_INTERFACE_IDS } from "../src/core/accf.js";
+import { AITO, AITO_INTERFACE_IDS } from "../src/core/aito.js";
+import { FHEIF, FHEIF_INTERFACE_IDS } from "../src/core/fheif.js";
+import { GEOF, GEOF_INTERFACE_IDS } from "../src/core/geof.js";
 
 const present = existsSync(defaultBundlePath());
 
@@ -37,11 +43,59 @@ test("the committed hash is the hash of the committed content", { skip: !present
   assert.equal(bundleHash(bundle.contracts, bundle.sources), bundle.hash);
 });
 
-test("the ten ERCs and the local stub are all represented", { skip: !present && "no bundle built" }, () => {
+test("the seventeen covenants and the local stub are all represented", { skip: !present && "no bundle built" }, () => {
   const bundle = loadBundle();
   const ercs = new Set(bundle.sources.map((s) => String(s.erc)));
-  for (const erc of ["8338", "8414", "8419", "8434", "8436", "8444", "8447", "8454", "8468", "8471", "foga"]) {
+  for (const erc of ["8338", "8414", "8419", "8434", "8436", "8444", "8447", "8454", "8468", "8471", "8489", "8490", "8501", "8506", "8507", "8523", "8525", "foga"]) {
     assert.ok(ercs.has(erc), `missing ${erc}`);
   }
   assert.ok(bundle.contracts["foga:Identity8004Stub"]?.deployable);
+  // the five of 2.0.0: compiled with upstream's toolchain, the libraries the unit registry links present and deployable
+  assert.equal(bundle.sources.find((s) => s.repo === "ai-inference-token")?.solc, "0.8.28");
+  const units = bundle.contracts["ai-cell-completeness:ACCFUnitRegistry"];
+  const linked = Object.values(units.linkReferences).flatMap((f) => Object.keys(f)).sort();
+  assert.deepEqual(linked, ["ACCFGrantLib", "ACCFManifestLib"], "the unit registry links the two external libraries");
+  for (const lib of linked) assert.ok(bundle.contracts[`ai-cell-completeness:${lib}`]?.deployable, `${lib} deployable`);
+});
+
+test("the interface ids the core modules state for the five covenants are the bundle's (computed from the sources; upstream-published where upstream publishes)", { skip: !present && "no bundle built" }, () => {
+  const bundle = loadBundle();
+  const expect = (repo: string, ids: Record<string, string>, published: boolean) => {
+    for (const [name, id] of Object.entries(ids)) {
+      const rec = bundle.interfaceIds[repo]?.[name];
+      assert.ok(rec, `${repo}:${name} has no interface-id record`);
+      assert.equal(rec.computed, id, `${repo}:${name}`);
+      if (published) assert.equal(rec.upstream, id, `${repo}:${name} as published upstream`);
+    }
+  };
+  expect("geo-framework", GEOF_INTERFACE_IDS, false);
+  expect("ai-inference-token", AITO_INTERFACE_IDS, true);
+  expect("agent-allowlist-framework", AAF_INTERFACE_IDS, true);
+  expect("ai-cell-completeness", ACCF_INTERFACE_IDS, true);
+  expect("fhe-interaction-framework", FHEIF_INTERFACE_IDS, true);
+});
+
+test("the five covenants are plan steps and in-place extensions over the same contracts", { skip: !present && "no bundle built" }, () => {
+  const bundle = loadBundle();
+  const planIds = new Set(DEPLOY_PLAN.map((s) => s.id));
+  for (const id of [GEOF.registry, AITO.records, AITO.ledger, AAF.registry, AAF.guard, AAF.boundAnchorRelation, ...Object.values(ACCF), FHEIF.registry, FHEIF.ledger, FHEIF.authorizer]) {
+    assert.ok(planIds.has(id), `${id} is a plan step`);
+  }
+  for (const erc of ["8501", "8506", "8507", "8523", "8525"]) {
+    const ext = EXTENSIONS[erc];
+    assert.ok(ext, `extension ${erc}`);
+    for (const c of ext.contracts) {
+      const step = DEPLOY_PLAN.find((s) => s.id === c.id);
+      assert.ok(step, `${erc}: ${c.id} is a plan step`);
+      assert.equal(step!.bundleKey, c.bundleKey, `${erc}: ${c.id} names the plan's bundle key`);
+      assert.ok(bundle.contracts[c.bundleKey]?.deployable, `${erc}: ${c.bundleKey} deployable`);
+      if (c.interfaceId) {
+        const art = bundle.contracts[c.bundleKey];
+        const repoIds = Object.values(bundle.interfaceIds[art.repo] ?? {}).map((r) => r.computed);
+        assert.ok(repoIds.includes(c.interfaceId), `${erc}: ${c.id} answers for an interface of its repository (${c.interfaceId})`);
+      }
+    }
+  }
+  // the seventeen deployables of 2.0.0-alpha.1 (docs/world.md)
+  assert.equal(DEPLOY_PLAN.filter((s) => /^(8501|8506|8507|8523|8525)\//.test(s.id)).length, 17);
 });

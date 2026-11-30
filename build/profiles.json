@@ -1,6 +1,6 @@
 {
   "schema": "foga.build-profiles/1",
-  "note": "One entry per upstream repository. `native` runs `forge build` inside the vendored repository with its own foundry.toml (tests and scripts skipped). `staged` is used for repositories whose upstream toolchain is solc-js: the contract tree is copied into a throw-away Foundry project whose settings mirror the upstream compile script exactly (same solc version, optimizer, runs, EVM version, metadata). Compile conditions are never changed by FOGA; only the orchestration is.",
+  "note": "One entry per upstream repository. `native` runs `forge build` inside the vendored repository with its own foundry.toml (tests and scripts skipped). `staged` is used for repositories whose upstream toolchain is solc-js: the contract tree is copied into a throw-away Foundry project whose settings mirror the upstream compile script exactly (same solc version, optimizer, runs, EVM version, metadata). Compile conditions are never changed by FOGA; only the orchestration is. A repository's libraries declared in vendor/LOCK.json (`libs`) are materialized by `foga vendor sync` under its lib/ before a native build.",
   "foundry": {
     "skip": [
       "test",
@@ -179,6 +179,78 @@
         "assets/erc-aifp/vectors/interface-ids.json"
       ],
       "extras": {}
+    },
+    {
+      "repo": "geo-framework",
+      "erc": 8501,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "contracts",
+      "vectors": [],
+      "extras": {}
+    },
+    {
+      "repo": "ai-inference-token",
+      "erc": 8506,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8506/contracts",
+      "vectors": [
+        "assets/erc-8506/vectors/interfaces.json"
+      ],
+      "extras": {},
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "agent-allowlist-framework",
+      "erc": 8507,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8507/contracts",
+      "vectors": [
+        "assets/erc-8507/vectors/interfaces.json"
+      ],
+      "extras": {},
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "ai-cell-completeness",
+      "erc": 8523,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8523/contracts",
+      "vectors": [
+        "assets/erc-8523/vectors/interfaces.json"
+      ],
+      "extras": {
+        "baseline": "assets/erc-8523/vectors/baseline.json",
+        "constants": "assets/erc-8523/vectors/constants.json"
+      },
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "fhe-interaction-framework",
+      "erc": 8525,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8525/contracts",
+      "vectors": [
+        "assets/erc-8525/vectors/constants.json"
+      ],
+      "extras": {},
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
     }
   ],
   "local": {

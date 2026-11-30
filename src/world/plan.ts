@@ -1,8 +1,13 @@
 import type { Bundle } from "../bundle/types.js";
+import { AAF } from "../core/aaf.js";
+import { ACCF } from "../core/accf.js";
+import { AITO } from "../core/aito.js";
+import { FHEIF } from "../core/fheif.js";
+import { GEOF } from "../core/geof.js";
 import type { WorldConfig, WorldFile } from "./types.js";
 
 /**
- * The deployment plan of a FOGA world: every reference registry of the ten ERCs plus the pieces a
+ * The deployment plan of a FOGA world: every reference registry of the seventeen covenants plus the pieces a
  * world needs before any cell exists. Scenario-dependent components (policies, schemes, specifications,
  * eligibility modules that need a scheme id, adapters bound to a policy, per-cell accounts) are NOT part
  * of the world; the genesis runner creates them in T0/T1.
@@ -32,6 +37,11 @@ export interface PlanContext {
   world: WorldFile;
   deployer: string;
   addr: (stepId: string) => string;
+}
+
+/** An attach-mode config that lists the contract linking a library has no use for a fresh copy of the library: the upstream deployment linked its own. */
+function librariesLinkedUpstream(c: PlanContext, linkedBy: string): string | null {
+  return c.config.mode === "attach" && c.config.contracts?.[linkedBy] ? `${linkedBy} is attached: its libraries were linked upstream` : null;
 }
 
 export const DEPLOY_PLAN: DeployStep[] = [
@@ -125,6 +135,35 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: "8489/AIFPObjectionWindow", bundleKey: "aif-paradigm:AIFPObjectionWindow", args: (c) => [c.addr("8489/AIFPChannelRegistry"), c.addr("8489/AIFPParticipationRegistry")], note: "companion (objection-window profile); not used by FOGA's paradigms in 0.9.0" },
   { id: "8489/AIFPSubjectSet", bundleKey: "aif-paradigm:AIFPSubjectSet", args: (c) => [c.deployer], note: "an allowlist subject set owned by the deployer; not used by FOGA's paradigms" },
   { id: "8489/FogaIdentityVerifier", bundleKey: "foga:FogaIdentityVerifier", args: (c) => [c.addr("identity8004"), c.addr("8434/AIDRegistry")], note: "FOGA's identity predicate verifier (ERC-8489 kind 7): the subject's account owns an ERC-8004 identity in the world's registry and its ERC-8434 anchor is ACTIVE" },
+
+  // The five covenants of 2.0.0 (docs/world.md, "The seventeen"). A world written before them is extended in place:
+  // `foga world deploy --resume` on its file adds what is missing and changes nothing that is there (worldId, addresses, wiring).
+  // ERC-8501: the declaration registry (a cell's object document and profiles)
+  { id: GEOF.registry, bundleKey: "geo-framework:GEOFRegistry", args: () => [], note: "Generative Engine Optimization Framework registry (no constructor arguments; clock mode=timestamp)" },
+
+  // ERC-8506: the supplier records and the ledger; a wrapper (ERC-20 over one series) is constructed per series and is no world contract
+  { id: AITO.records, bundleKey: "ai-inference-token:AITORecords", args: () => [], note: "AITO supplier records (no constructor arguments)" },
+  { id: AITO.ledger, bundleKey: "ai-inference-token:AITOLedger", args: () => [], note: "AITO reference ledger: series, issuance, holds and claims (stock-quota shape; EIP-712 domain AITO/1)" },
+
+  // ERC-8507: the registry, the guard, and the bound-anchor relation over the world's AID registry; the credential-history evaluator takes a scheme and a ledger (genesis)
+  { id: AAF.registry, bundleKey: "agent-allowlist-framework:AAFRegistry", args: () => [], note: "AAF list registry (no constructor arguments)" },
+  { id: AAF.guard, bundleKey: "agent-allowlist-framework:AAFGuard", args: () => [], note: "AAF guard: adopt, amend, assess, enforce, admissionOf (no constructor arguments)" },
+  { id: AAF.boundAnchorRelation, bundleKey: "agent-allowlist-framework:AAFBoundAnchorRelation", args: (c) => [c.addr("8434/AIDRegistry")], note: "relation source: the anchor bound to an agent identity, over the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to AAF's own fixture registry)" },
+
+  // ERC-8523: the two external libraries, the three registries, the three evidence adapters (stateless: the source is named per probe); the interaction gate takes a policy id (genesis T10)
+  { id: ACCF.manifestLib, bundleKey: "ai-cell-completeness:ACCFManifestLib", args: () => [], skip: (c) => librariesLinkedUpstream(c, ACCF.units), note: "external library (manifest roots, dependency closures, digests)" },
+  { id: ACCF.grantLib, bundleKey: "ai-cell-completeness:ACCFGrantLib", args: () => [], skip: (c) => librariesLinkedUpstream(c, ACCF.units), note: "external library (operator grants)" },
+  { id: ACCF.units, bundleKey: "ai-cell-completeness:ACCFUnitRegistry", args: () => [], note: "ACCF unit registry: descriptors, manifests, membership, control, succession; links ACCFManifestLib and ACCFGrantLib; clock mode=timestamp" },
+  { id: ACCF.profiles, bundleKey: "ai-cell-completeness:ACCFProfileRegistry", args: () => [], note: "ACCF profile registry (no constructor arguments)" },
+  { id: ACCF.statements, bundleKey: "ai-cell-completeness:ACCFStatementRegistry", args: (c) => [c.addr(ACCF.units), c.addr(ACCF.profiles)], note: "ACCF statement registry over the world's unit and profile registries; clock mode=timestamp" },
+  { id: ACCF.adapter8419, bundleKey: "ai-cell-completeness:ACCFAdapter8419", args: () => [], note: "evidence adapter: one ERC-8419 assertion" },
+  { id: ACCF.adapter8468, bundleKey: "ai-cell-completeness:ACCFAdapter8468", args: () => [], note: "evidence adapter: one ERC-8468 binding" },
+  { id: ACCF.adapter8490, bundleKey: "ai-cell-completeness:ACCFAdapter8490", args: () => [], note: "evidence adapter: an ERC-8490 maintenance state" },
+
+  // ERC-8525: the registry, the ledger and the grant authorizer, the two bound to the registry
+  { id: FHEIF.registry, bundleKey: "fhe-interaction-framework:FHEIFRegistry", args: () => [], note: "FHE-IF registry: evaluation profiles and keys (no constructor arguments)" },
+  { id: FHEIF.ledger, bundleKey: "fhe-interaction-framework:FHEIFLedger", args: (c) => [c.addr(FHEIF.registry)], note: "FHE-IF ledger of interactions, bound to the world's registry" },
+  { id: FHEIF.authorizer, bundleKey: "fhe-interaction-framework:FHEIFGrantAuthorizer", args: (c) => [c.addr(FHEIF.registry)], note: "FHE-IF grant authorizer, bound to the world's registry" },
 ];
 
 export const WIRE_PLAN: WireStep[] = [

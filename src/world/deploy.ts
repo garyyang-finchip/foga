@@ -11,6 +11,7 @@ import { DEPLOY_PLAN, WIRE_PLAN, type PlanContext } from "./plan.js";
 import type { WorldConfig, WorldContract, WorldFile } from "./types.js";
 import { envMnemonic, mnemonicKeys } from "../genesis/roles.js";
 import { feeFloor, quotePriceOf } from "../genesis/funding.js";
+import { version } from "../util/version.js";
 
 /**
  * Gas the deployer is asked to hold per contract it still has to deploy, as a budget priced at the chain's quote
@@ -116,6 +117,13 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
   const bundle = loadBundle(opts.bundlePath);
   const outPath = opts.outPath ?? join(root, "deployments", `${cfg.name}.json`);
 
+  // A world file of a public chain is what its cells read (the worldId keys their stores); a second run never writes a
+  // new world over it. It is extended in place with --resume — the plan steps it lacks are deployed or attached, nothing
+  // it holds changes — or the run names another file. A local chain's file is rewritten freely (the chain is ephemeral).
+  if (exists(outPath) && !opts.resume && cfg.network !== "anvil") {
+    throw new Error(`${relative(root, outPath)} exists: a world file of a public chain is extended in place with --resume (what the plan has and the file lacks is deployed or attached; worldId, addresses and wiring stay), or another file is named with --out`);
+  }
+
   // An attach-mode config lists what exists upstream. Plan steps it does not list are deployed from the bundle by
   // the deployer (W): a reference instance upstream never deployed, or one deployed at another revision than the
   // locked source. A config that lists everything needs no RPC and no key.
@@ -146,10 +154,32 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
   say.info(`world ${cfg.name} on chain ${net.chainId} via ${rpc}; deployer ${deployer} (balance ${Number(balance) / 1e18} ETH)`);
 
   let world: WorldFile;
+  let extending: string[] = [];
   if (opts.resume && exists(outPath)) {
     world = readJson<WorldFile>(outPath);
+    if (world.schema !== "foga.world/1") throw new Error(`cannot resume ${outPath}: not a world file (foga.world/1)`);
     if (world.chainId !== Number(net.chainId) && !opts.allowChainMismatch) throw new Error(`cannot resume ${outPath}: it belongs to chain ${world.chainId}`);
-    say.info(`resuming world ${world.worldId} from ${relative(root, outPath)}`);
+    if (world.network !== cfg.network || world.name !== cfg.name) throw new Error(`cannot resume ${outPath}: it is the world ${world.name} of ${world.network}, the config is ${cfg.name} of ${cfg.network}`);
+    // the steps the file lacks that this build's plan has (and the config does not skip): an in-place extension of a world
+    // written by an earlier build; a resume after an interrupted run finds the same list and is told nothing special
+    const ctx0 = configOnlyContext(cfg);
+    extending = DEPLOY_PLAN.filter((s) => !world.contracts[s.id] && !skippedByConfig(s, ctx0)).map((s) => s.id);
+    const held = Object.keys(world.contracts).length;
+    // an attach-mode config that gained entries since the file was written: they enter the file as attached, before the
+    // plan deploys anything (what the config lists is never deployed), with the expectations the config records for them
+    if (cfg.mode === "attach") {
+      for (const [id, c] of Object.entries(cfg.contracts ?? {})) {
+        if (world.contracts[id]) continue;
+        world.contracts[id] = { ...c, address: normalizeAddress(c.address, id) };
+        world.steps.push({ id, status: "attached", note: c.note });
+      }
+      for (const [k, v] of Object.entries(cfg.expectations ?? {})) {
+        const ex = (world.wiring.expectations ?? {}) as Record<string, string>;
+        if (ex[k] === undefined) world.wiring.expectations = { ...ex, [k]: /^0x[0-9a-fA-F]{40}$/.test(v) ? normalizeAddress(v, k) : v };
+      }
+      if (cfg.flows && !world.flows) world.flows = cfg.flows;
+    }
+    say.info(`resuming world ${world.worldId} from ${relative(root, outPath)}${extending.length ? `: ${extending.length} plan step(s) the file lacks (${extending.join(", ")}) are added in place; the ${held} contracts it holds, its worldId and its wiring stay` : ""}`);
   } else if (cfg.mode === "attach") {
     world = attachWorld(cfg, bundle);
     world.notes.push(`${toDeploy.length} reference contracts the upstream records do not provide at the locked revision are deployed from the bundle by ${deployer}: ${toDeploy.join(", ")}`);
@@ -161,7 +191,8 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
   if (cfg.mode === "attach") say.info(`attach-mode world: ${Object.keys(cfg.contracts ?? {}).length} contracts attached; deploying ${toDeploy.length} from the bundle (${toDeploy.join(", ")})`);
 
   // What the deployer must hold for the contracts not yet in the world file, before the first one is sent.
-  const remaining = DEPLOY_PLAN.filter((s) => !world.contracts[s.id] && !(s.id === "identity8004" && cfg.identity8004.mode === "address")).length;
+  const ctxCfg = configOnlyContext(cfg);
+  const remaining = DEPLOY_PLAN.filter((s) => !world.contracts[s.id] && !skippedByConfig(s, ctxCfg)).length;
   if (remaining > 0) {
     const price = await quotePriceOf(provider);
     const need = BigInt(remaining) * DEPLOY_GAS_PER_STEP * price;
@@ -200,7 +231,8 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
         world.contracts[step.id] = { address: cfg.identity8004.address, note: cfg.identity8004.note ?? "existing ERC-8004 Identity Registry" };
         world.identity8004 = { mode: "address", address: cfg.identity8004.address, note: cfg.identity8004.note };
       }
-      world.steps.push({ id: step.id, status: "skipped", note: skip });
+      // a resumed file already carries the skip from the run that recorded it
+      if (!world.steps.some((s) => s.id === step.id && s.status === "skipped")) world.steps.push({ id: step.id, status: "skipped", note: skip });
       writeJson(outPath, world);
       say.step(`${step.id}: skipped (${skip})`);
       continue;
@@ -247,7 +279,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
     }
     const skip = wire.skip?.(ctx);
     if (skip) {
-      world.steps.push({ id: wire.id, status: "skipped", note: skip });
+      if (!world.steps.some((s) => s.id === wire.id && s.status === "skipped")) world.steps.push({ id: wire.id, status: "skipped", note: skip });
       continue;
     }
     const hashes: string[] = [];
@@ -269,6 +301,8 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
 
   const kinds = bundle.extras["ard-onchain-framework"]?.kindIds?.kinds;
   if (kinds) world.wiring["8444/kindIds"] = kinds;
+  const added = extending.filter((id) => world.steps.some((s) => s.id === id && (s.status === "deployed" || s.status === "attached")));
+  if (added.length) world.notes.push(`extended in place on ${new Date().toISOString()} by foga ${version}: ${added.join(", ")} added; nothing that was in the file changed`);
   writeJson(outPath, world);
 
   // ERC-8489 (0.9.0): the maintainer's bootstrap — FOGA's paradigms registered in the family `foga`, the market channel
@@ -303,8 +337,36 @@ export function deployerKey(cfg: WorldConfig): string | undefined {
   return cfg.deployer?.defaultPrivateKey;
 }
 
+/** A plan context that knows the config alone: what a `skip` can decide before anything is deployed (the rest throws). */
+function configOnlyContext(cfg: WorldConfig): PlanContext {
+  const notYet = (what: string) => {
+    throw new Error(`${what} is not known before the deployment`);
+  };
+  return {
+    config: cfg,
+    get bundle(): Bundle {
+      return notYet("the bundle");
+    },
+    get world(): WorldFile {
+      return notYet("the world");
+    },
+    deployer: "",
+    addr: (id) => notYet(`the address of ${id}`),
+  };
+}
+
+/** Whether the config alone makes a step skip (an attached identity registry, a library linked upstream); a skip that needs the world is "not decided", so false. */
+function skippedByConfig(step: { skip?: (ctx: PlanContext) => string | null }, ctx: PlanContext): boolean {
+  try {
+    return Boolean(step.skip?.(ctx));
+  } catch {
+    return false;
+  }
+}
+
 /** Plan steps an attach-mode config does not list and does not skip: what `foga world deploy` adds from the bundle. */
 export function missingPlanSteps(cfg: WorldConfig): string[] {
   const listed = cfg.contracts ?? {};
-  return DEPLOY_PLAN.filter((s) => !listed[s.id] && !(s.id === "identity8004" && cfg.identity8004.mode === "address")).map((s) => s.id);
+  const ctx = configOnlyContext(cfg);
+  return DEPLOY_PLAN.filter((s) => !listed[s.id] && !skippedByConfig(s, ctx)).map((s) => s.id);
 }

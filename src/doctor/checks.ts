@@ -1,3 +1,7 @@
+import { AAF } from "../core/aaf.js";
+import { ACCF } from "../core/accf.js";
+import { FHEIF } from "../core/fheif.js";
+import { GEOF } from "../core/geof.js";
 import type { WorldFile } from "../world/types.js";
 
 /**
@@ -75,6 +79,13 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: "8489/AIFPEventAnchor", fn: "participationRegistry", expectRef: "8489/AIFPParticipationRegistry" },
   { subject: "8489/FogaIdentityVerifier", fn: "identityRegistry", expectRef: "identity8004" },
   { subject: "8489/FogaIdentityVerifier", fn: "aidRegistry", expectRef: "8434/AIDRegistry" },
+
+  // The five covenants of 2.0.0: what is bound at construction points at the world's own registries
+  { subject: AAF.boundAnchorRelation, fn: "anchors", expectRef: "8434/AIDRegistry" },
+  { subject: ACCF.statements, fn: "units", expectRef: ACCF.units },
+  { subject: ACCF.statements, fn: "profiles", expectRef: ACCF.profiles },
+  { subject: FHEIF.ledger, fn: "registry", expectRef: FHEIF.registry },
+  { subject: FHEIF.authorizer, fn: "registry", expectRef: FHEIF.registry },
 ];
 
 /** Layer-4 readouts: authority slots worth seeing even when nothing is expected of them. */
@@ -90,4 +101,8 @@ export const READOUTS: { subject: string; fn: string }[] = [
   // ERC-8489 (an extension): the clock domain of the channel registry, and the gas bound of one predicate leaf
   { subject: "8489/AIFPChannelRegistry", fn: "CLOCK_MODE" },
   { subject: "8489/AIFPCompositeVerifier", fn: "LEAF_GAS_LIMIT" },
+  // 2.0.0: the clock domains of the declaration registry and of the two ACCF registries that keep time
+  { subject: GEOF.registry, fn: "CLOCK_MODE" },
+  { subject: ACCF.units, fn: "CLOCK_MODE" },
+  { subject: ACCF.statements, fn: "CLOCK_MODE" },
 ];

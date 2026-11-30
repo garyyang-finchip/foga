@@ -54,9 +54,11 @@ test("propagation: a free manifest from the configuration, served live and read 
     assert.deepEqual(m.skills.sort(), ["finch-extract-verify", "foga-probe"]);
     assert.equal(m.discovery.onchain.optional, true, "on-chain discoverability is opt-in");
     assert.ok(m.discovery.free.length >= 2, "there are free discovery routes");
-    // the covenants the world actually has, read off its contract keys — the local world carries the whole base set (twelve plus ERC-8004, 1.0.0), nothing beyond it, nothing missing
-    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the twelve covenants and ERC-8004");
-    assert.deepEqual(m.world.extensions, [], "no covenant beyond the base set yet: the slot for the thirteenth is open");
+    // the covenants the world actually has, read off its contract keys — the local world carries the whole base set (twelve plus ERC-8004, 1.0.0)
+    // and, since 2.0.0-alpha.1, the five covenants of 2.0.0 beyond it (extensions until FOGA-Cell-v3 makes them part of the base set); nothing missing
+    const five = ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"];
+    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS, ...five], "the deployed local world attaches the twelve covenants, ERC-8004 and the five of 2.0.0");
+    assert.deepEqual(m.world.extensions, five, "the five are extensions of the base set until FOGA-Cell-v3");
     assert.deepEqual(m.world.missing, [], "and none of the base set missing");
     assert.ok(m.maintenance && m.maintenance.registry, "the manifest points at the maintenance registry");
     assert.ok(m.flows && m.flows.registries.channels, "the manifest points at the flow registries");

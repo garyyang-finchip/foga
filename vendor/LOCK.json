@@ -1,7 +1,7 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-10-30",
-  "note": "Reference implementations of the ten ERCs and of the covenants attached after them (ERC-8490 from 0.8.0, ERC-8489 from 0.9.0), pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit; the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-11-30",
+  "note": "Reference implementations of the ten ERCs and of the covenants attached after them (ERC-8490 from 0.8.0, ERC-8489 from 0.9.0, ERC-8501, ERC-8506, ERC-8507, ERC-8523 and ERC-8525 from 2.0.0), pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
   "sources": [
     {
       "erc": 8338,
@@ -169,6 +169,84 @@
         "status": "Draft",
         "where": "ERCS/erc-aifp.md in this repository; ethereum/ERCs PR #2152",
         "discussion": "https://ethereum-magicians.org/t/30300"
+      }
+    },
+    {
+      "erc": 8501,
+      "title": "Generative Engine Optimization Framework (GEOF)",
+      "repo": "geo-framework",
+      "url": "https://github.com/garyyang-finchip/geo-framework.git",
+      "commit": "de76636f52154bb2df242ae5841232aff5dceca0",
+      "contractsRoot": "contracts",
+      "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, evm cancun)",
+      "spec": {
+        "status": "Draft",
+        "where": "ERCS/erc-8501.md in this repository; ethereum/ERCs PR #2176 (merged as Draft 2026-11-17)",
+        "discussion": "https://ethereum-magicians.org/t/30396"
+      }
+    },
+    {
+      "erc": 8506,
+      "title": "AI Inference Token Onchain (AITO)",
+      "repo": "ai-inference-token",
+      "url": "https://github.com/garyyang-finchip/ai-inference-token.git",
+      "commit": "fb166345a748dbada8b2c3cea1722869332f931b",
+      "contractsRoot": "assets/erc-8506/contracts",
+      "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off; OpenZeppelin Contracts 5.3.0)",
+      "spec": {
+        "status": "Draft",
+        "where": "ERCS/erc-8506.md in this repository; ethereum/ERCs PR #2188 (merged as Draft 2026-11-25), revision 2 PR #2225",
+        "discussion": "https://ethereum-magicians.org/t/30453"
+      },
+      "libs": [
+        {
+          "path": "lib/openzeppelin-contracts",
+          "url": "https://github.com/OpenZeppelin/openzeppelin-contracts.git",
+          "commit": "e4f70216d759d8e6a64144a9e1f7bbeed78e7079",
+          "note": "v5.3.0, the version scripts/setup.sh clones upstream"
+        }
+      ]
+    },
+    {
+      "erc": 8507,
+      "title": "Agent Allowlist Framework (AAF)",
+      "repo": "agent-allowlist-framework",
+      "url": "https://github.com/garyyang-finchip/agent-allowlist-framework.git",
+      "commit": "95179d5636f100348a1da236127e99ea5d5f8647",
+      "contractsRoot": "assets/erc-8507/contracts",
+      "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off)",
+      "spec": {
+        "status": "Draft",
+        "where": "ERCS/erc-8507.md in this repository; ethereum/ERCs PR #2192",
+        "discussion": "https://ethereum-magicians.org/t/30456"
+      }
+    },
+    {
+      "erc": 8523,
+      "title": "AI Cell Completeness Framework (ACCF)",
+      "repo": "ai-cell-completeness",
+      "url": "https://github.com/garyyang-finchip/ai-cell-completeness.git",
+      "commit": "6bd1892dc11757c55552603502b33d56f141d7f0",
+      "contractsRoot": "assets/erc-8523/contracts",
+      "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off)",
+      "spec": {
+        "status": "Draft",
+        "where": "ERCS/erc-8523.md in this repository; ethereum/ERCs PR #2237",
+        "discussion": "https://ethereum-magicians.org/t/30539"
+      }
+    },
+    {
+      "erc": 8525,
+      "title": "FHE Interaction Framework (FHE-IF)",
+      "repo": "fhe-interaction-framework",
+      "url": "https://github.com/garyyang-finchip/fhe-interaction-framework.git",
+      "commit": "64a15b92aef00414614c9824218efc8d31495087",
+      "contractsRoot": "assets/erc-8525/contracts",
+      "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off)",
+      "spec": {
+        "status": "Draft",
+        "where": "ERCS/erc-8525.md in this repository; ethereum/ERCs PR #2239",
+        "discussion": "https://ethereum-magicians.org/t/30542"
       }
     }
   ]

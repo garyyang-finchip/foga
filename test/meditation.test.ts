@@ -246,7 +246,7 @@ test("ERC-8490: enrollment at birth, commanded cycles, version semantics, demand
         try {
           await waitForHttp(`${running.url}/healthz`);
           const manifest = (await (await fetch(`${running.url}/.well-known/foga-cell.json`)).json()) as any;
-          assert.deepEqual(manifest.world.extensions, [], "since 1.0.0 the registries are part of the base set, not extensions");
+          assert.deepEqual(manifest.world.extensions, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"], "since 1.0.0 the registry is part of the base set, not an extension; the five covenants of 2.0 are the extensions until FOGA-Cell-v3");
           assert.ok(manifest.covenants.includes("ERC-8490"));
           assert.equal(manifest.maintenance.registry, registry);
           assert.equal(manifest.maintenance.disclosure, "full");

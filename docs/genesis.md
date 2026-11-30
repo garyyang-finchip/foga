@@ -23,7 +23,7 @@ The cells are contract accounts (`FogaCellAccount`, docs/cell-account.md), not t
 
 ## T0 — world
 
-Pre-condition: a deployed world (`foga world deploy`, 56 contracts since 1.0.0 — the ten reference stacks, ERC-8490's registry, ERC-8489's seven and FOGA's identity verifier — four ARD kinds, and the ERC-8489 flows the deployer bootstrapped: FOGA's two paradigms in the family `foga` and the default market channel). The genesis then registers, as `W`:
+Pre-condition: a deployed world (`foga world deploy`, 73 contracts since 2.0.0-alpha.1 — the ten reference stacks, ERC-8490's registry, ERC-8489's seven and FOGA's identity verifier, and the seventeen of the five covenants of 2.0, which the genesis T0–T9 does not touch yet — four ARD kinds, and the ERC-8489 flows the deployer bootstrapped: FOGA's two paradigms in the family `foga` and the default market channel). The genesis then registers, as `W`:
 
 | Operation key | Call | Result fact |
 |---|---|---|

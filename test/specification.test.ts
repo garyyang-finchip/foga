@@ -84,7 +84,7 @@ test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, 
       assert.equal(card.specification.operatesUnder, 2);
       assert.match(formatCard(card), /spec {6}FOGA-Cell-v2\n/);
       const manifest = buildPropagationManifest(nodeD, { version: "test" });
-      assert.deepEqual(manifest.world.extensions, []);
+      assert.deepEqual(manifest.world.extensions, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"], "the five covenants of 2.0 are extensions until FOGA-Cell-v3");
       assert.deepEqual(manifest.world.missing, []);
       assert.deepEqual(manifest.specification, { operatesUnder: 2, account: 2, adopted: null, program: 2 });
     } finally {

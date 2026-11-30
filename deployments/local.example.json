@@ -1,12 +1,12 @@
 {
   "schema": "foga.world/1",
-  "worldId": "anvil-31337-20261110T095112Z",
+  "worldId": "anvil-31337-20261129T190036Z",
   "name": "local",
   "network": "anvil",
   "chainId": 31337,
   "mode": "deployed",
-  "bundleHash": "0xc01f2099206e968ac207672b375b6bc30f205fe3fdc668dd1e163a659b0d89e8",
-  "batch": "2026-11-10T09:51:12.351Z",
+  "bundleHash": "0xee3113bef0461d3137733f91ca1687257ebe2ef48e56da23104a520b96bc8d83",
+  "batch": "2026-11-29T19:00:36.527Z",
   "forkSourceBlock": null,
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "identity8004": {
@@ -552,20 +552,169 @@
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
       ],
       "note": "FOGA's identity predicate verifier (ERC-8489 kind 7): the subject's account owns an ERC-8004 identity in the world's registry and its ERC-8434 anchor is ACTIVE"
+    },
+    "8501/GEOFRegistry": {
+      "address": "0x7969c5eD335650692Bc04293B07F5BF2e7A673C0",
+      "bundleKey": "geo-framework:GEOFRegistry",
+      "txHash": "0x464dddff35575ebc8b59ab00f3315e0ca029300348b380fa47da45ad6a86524c",
+      "block": 57,
+      "args": [],
+      "note": "Generative Engine Optimization Framework registry (no constructor arguments; clock mode=timestamp)"
+    },
+    "8506/AITORecords": {
+      "address": "0x7bc06c482DEAd17c0e297aFbC32f6e63d3846650",
+      "bundleKey": "ai-inference-token:AITORecords",
+      "txHash": "0xd3a1739d6979a91361b25d895d2df39227885bcd21b2b4914bb7fcfb2dd675a6",
+      "block": 58,
+      "args": [],
+      "note": "AITO supplier records (no constructor arguments)"
+    },
+    "8506/AITOLedger": {
+      "address": "0xc351628EB244ec633d5f21fBD6621e1a683B1181",
+      "bundleKey": "ai-inference-token:AITOLedger",
+      "txHash": "0xbde82633f66112be58a3a65ddfaec2097942db2959f3cfd9175dc9fede01a8fe",
+      "block": 59,
+      "args": [],
+      "note": "AITO reference ledger: series, issuance, holds and claims (stock-quota shape; EIP-712 domain AITO/1)"
+    },
+    "8507/AAFRegistry": {
+      "address": "0xFD471836031dc5108809D173A067e8486B9047A3",
+      "bundleKey": "agent-allowlist-framework:AAFRegistry",
+      "txHash": "0x39400fbd2805756f5795ab62bd3d5abf7a4e2334d03846d5776baf0563238d97",
+      "block": 60,
+      "args": [],
+      "note": "AAF list registry (no constructor arguments)"
+    },
+    "8507/AAFGuard": {
+      "address": "0xcbEAF3BDe82155F56486Fb5a1072cb8baAf547cc",
+      "bundleKey": "agent-allowlist-framework:AAFGuard",
+      "txHash": "0xc09fa356e4aa1d1f75d2988e29e9142de15fc75cd4bc3ee5e0773f76f5469774",
+      "block": 61,
+      "args": [],
+      "note": "AAF guard: adopt, amend, assess, enforce, admissionOf (no constructor arguments)"
+    },
+    "8507/AAFBoundAnchorRelation": {
+      "address": "0x1429859428C0aBc9C2C47C8Ee9FBaf82cFA0F20f",
+      "bundleKey": "agent-allowlist-framework:AAFBoundAnchorRelation",
+      "txHash": "0xf0963d7bf19683cf9504f59c62200b71a0cdee00911222a5c0b1980de4b09b5f",
+      "block": 62,
+      "args": [
+        "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
+      ],
+      "note": "relation source: the anchor bound to an agent identity, over the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to AAF's own fixture registry)"
+    },
+    "8523/ACCFManifestLib": {
+      "address": "0xB0D4afd8879eD9F52b28595d31B441D079B2Ca07",
+      "bundleKey": "ai-cell-completeness:ACCFManifestLib",
+      "txHash": "0xc7b5c9f0eb641060b273d3b03a100f3142ed5ebf806513798e13ed59b01cd550",
+      "block": 63,
+      "args": [],
+      "note": "external library (manifest roots, dependency closures, digests)"
+    },
+    "8523/ACCFGrantLib": {
+      "address": "0x162A433068F51e18b7d13932F27e66a3f99E6890",
+      "bundleKey": "ai-cell-completeness:ACCFGrantLib",
+      "txHash": "0xbd1bbb7515d1407cd728c76f9a7f6c828d355a7e72cbd7edfa82d20c5159cff0",
+      "block": 64,
+      "args": [],
+      "note": "external library (operator grants)"
+    },
+    "8523/ACCFUnitRegistry": {
+      "address": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
+      "bundleKey": "ai-cell-completeness:ACCFUnitRegistry",
+      "txHash": "0x9b9a5c349cbc6538bd4292c7821495776d00e4c1ae28bcda49f052046e5bf781",
+      "block": 65,
+      "args": [],
+      "libraries": {
+        "ACCFGrantLib": "0x162A433068F51e18b7d13932F27e66a3f99E6890",
+        "ACCFManifestLib": "0xB0D4afd8879eD9F52b28595d31B441D079B2Ca07"
+      },
+      "note": "ACCF unit registry: descriptors, manifests, membership, control, succession; links ACCFManifestLib and ACCFGrantLib; clock mode=timestamp"
+    },
+    "8523/ACCFProfileRegistry": {
+      "address": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
+      "bundleKey": "ai-cell-completeness:ACCFProfileRegistry",
+      "txHash": "0x7cc94c8ddabe6fd4a5cf08f0743e798f911306c4b56d41d14d8df4e275311cf7",
+      "block": 66,
+      "args": [],
+      "note": "ACCF profile registry (no constructor arguments)"
+    },
+    "8523/ACCFStatementRegistry": {
+      "address": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d",
+      "bundleKey": "ai-cell-completeness:ACCFStatementRegistry",
+      "txHash": "0x69a395d47f5657267b4f998ed800be44e188f50c69de7f22dc85fd2d61daf6b8",
+      "block": 67,
+      "args": [
+        "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
+        "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f"
+      ],
+      "note": "ACCF statement registry over the world's unit and profile registries; clock mode=timestamp"
+    },
+    "8523/ACCFAdapter8419": {
+      "address": "0xdbC43Ba45381e02825b14322cDdd15eC4B3164E6",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8419",
+      "txHash": "0xa56e93b3cf43096889ab57e24006f41e6c9936f1ce98697d48df5470f201be5c",
+      "block": 68,
+      "args": [],
+      "note": "evidence adapter: one ERC-8419 assertion"
+    },
+    "8523/ACCFAdapter8468": {
+      "address": "0x04C89607413713Ec9775E14b954286519d836FEf",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8468",
+      "txHash": "0xb435a63b65ababeef9326a76517f617e92bfcb3a1a9bf22d30b0610d6a673484",
+      "block": 69,
+      "args": [],
+      "note": "evidence adapter: one ERC-8468 binding"
+    },
+    "8523/ACCFAdapter8490": {
+      "address": "0x4C4a2f8c81640e47606d3fd77B353E87Ba015584",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8490",
+      "txHash": "0x5b02441cb7049982c181762f23d8edd119002955f053999114d7194836346c84",
+      "block": 70,
+      "args": [],
+      "note": "evidence adapter: an ERC-8490 maintenance state"
+    },
+    "8525/FHEIFRegistry": {
+      "address": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823",
+      "bundleKey": "fhe-interaction-framework:FHEIFRegistry",
+      "txHash": "0x3570d149eb824628af70a30499609c791ae33698ce38ecbc662dab1d3ce0706b",
+      "block": 71,
+      "args": [],
+      "note": "FHE-IF registry: evaluation profiles and keys (no constructor arguments)"
+    },
+    "8525/FHEIFLedger": {
+      "address": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
+      "bundleKey": "fhe-interaction-framework:FHEIFLedger",
+      "txHash": "0xaac4ba99fb0723d78e43923d5583190c43a8ff71a9d8f67bd5064f9dd1c109ea",
+      "block": 72,
+      "args": [
+        "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823"
+      ],
+      "note": "FHE-IF ledger of interactions, bound to the world's registry"
+    },
+    "8525/FHEIFGrantAuthorizer": {
+      "address": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
+      "bundleKey": "fhe-interaction-framework:FHEIFGrantAuthorizer",
+      "txHash": "0xc8048629502644b0bcdfcb1813114d59ee854edf0be2786e58cbd00401f20c87",
+      "block": 73,
+      "args": [
+        "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823"
+      ],
+      "note": "FHE-IF grant authorizer, bound to the world's registry"
     }
   },
   "wiring": {
     "8489/setParticipationRegistry": {
       "txHashes": [
-        "0xbe6c33cc71ffddb47b66ac204545bc43f65b4e0fb62a53c676551512552087fe"
+        "0x6c7691798f75e7d83240d104274f5b368defa6f733598bb45fed486b96621e4b"
       ]
     },
     "8444/registerKinds": {
       "txHashes": [
-        "0xdb9aefed170abf925d40971f86c341a483efd6b0cfcad28530e2ba4e258b6713",
-        "0xfe3ddb19f3d1cb4e6559a1d80b14499e8a496def9cd68cbbfd69ccf3ae8e3494",
-        "0xab358d269b7b8d736143fc82c7c5a2aa6307186a301efc3d13e9c3b9871fec6c",
-        "0xb7f84c1441792c6d0bc6a13c3c25167920f7e620a09bda647e1cccab97aca3ce"
+        "0xc44785668b4b33f9fe43d8d4665db867fe954e9501fee19a9436c0b70dc97e9b",
+        "0x0106bffd367d178b51655acd134051b4162f9689796345159023c7776ccdb2ac",
+        "0xb9e0f5e857a5ec868781502d4e6173f4feb69456b13654643d8f171faf5bba14",
+        "0x67a68712c7b4a282f249e93e579f61a0be98f4712abac3dcc1e708dae0a25e3d"
       ]
     },
     "8444/kindIds": {
@@ -857,19 +1006,104 @@
       "txHash": "0xdbe2bca9b12a9a002c4db35a6b8d9cf7f6f93e785af053fce7a229bbb7bc3cd2"
     },
     {
+      "id": "8501/GEOFRegistry",
+      "status": "deployed",
+      "txHash": "0x464dddff35575ebc8b59ab00f3315e0ca029300348b380fa47da45ad6a86524c"
+    },
+    {
+      "id": "8506/AITORecords",
+      "status": "deployed",
+      "txHash": "0xd3a1739d6979a91361b25d895d2df39227885bcd21b2b4914bb7fcfb2dd675a6"
+    },
+    {
+      "id": "8506/AITOLedger",
+      "status": "deployed",
+      "txHash": "0xbde82633f66112be58a3a65ddfaec2097942db2959f3cfd9175dc9fede01a8fe"
+    },
+    {
+      "id": "8507/AAFRegistry",
+      "status": "deployed",
+      "txHash": "0x39400fbd2805756f5795ab62bd3d5abf7a4e2334d03846d5776baf0563238d97"
+    },
+    {
+      "id": "8507/AAFGuard",
+      "status": "deployed",
+      "txHash": "0xc09fa356e4aa1d1f75d2988e29e9142de15fc75cd4bc3ee5e0773f76f5469774"
+    },
+    {
+      "id": "8507/AAFBoundAnchorRelation",
+      "status": "deployed",
+      "txHash": "0xf0963d7bf19683cf9504f59c62200b71a0cdee00911222a5c0b1980de4b09b5f"
+    },
+    {
+      "id": "8523/ACCFManifestLib",
+      "status": "deployed",
+      "txHash": "0xc7b5c9f0eb641060b273d3b03a100f3142ed5ebf806513798e13ed59b01cd550"
+    },
+    {
+      "id": "8523/ACCFGrantLib",
+      "status": "deployed",
+      "txHash": "0xbd1bbb7515d1407cd728c76f9a7f6c828d355a7e72cbd7edfa82d20c5159cff0"
+    },
+    {
+      "id": "8523/ACCFUnitRegistry",
+      "status": "deployed",
+      "txHash": "0x9b9a5c349cbc6538bd4292c7821495776d00e4c1ae28bcda49f052046e5bf781"
+    },
+    {
+      "id": "8523/ACCFProfileRegistry",
+      "status": "deployed",
+      "txHash": "0x7cc94c8ddabe6fd4a5cf08f0743e798f911306c4b56d41d14d8df4e275311cf7"
+    },
+    {
+      "id": "8523/ACCFStatementRegistry",
+      "status": "deployed",
+      "txHash": "0x69a395d47f5657267b4f998ed800be44e188f50c69de7f22dc85fd2d61daf6b8"
+    },
+    {
+      "id": "8523/ACCFAdapter8419",
+      "status": "deployed",
+      "txHash": "0xa56e93b3cf43096889ab57e24006f41e6c9936f1ce98697d48df5470f201be5c"
+    },
+    {
+      "id": "8523/ACCFAdapter8468",
+      "status": "deployed",
+      "txHash": "0xb435a63b65ababeef9326a76517f617e92bfcb3a1a9bf22d30b0610d6a673484"
+    },
+    {
+      "id": "8523/ACCFAdapter8490",
+      "status": "deployed",
+      "txHash": "0x5b02441cb7049982c181762f23d8edd119002955f053999114d7194836346c84"
+    },
+    {
+      "id": "8525/FHEIFRegistry",
+      "status": "deployed",
+      "txHash": "0x3570d149eb824628af70a30499609c791ae33698ce38ecbc662dab1d3ce0706b"
+    },
+    {
+      "id": "8525/FHEIFLedger",
+      "status": "deployed",
+      "txHash": "0xaac4ba99fb0723d78e43923d5583190c43a8ff71a9d8f67bd5064f9dd1c109ea"
+    },
+    {
+      "id": "8525/FHEIFGrantAuthorizer",
+      "status": "deployed",
+      "txHash": "0xc8048629502644b0bcdfcb1813114d59ee854edf0be2786e58cbd00401f20c87"
+    },
+    {
       "id": "8489/setParticipationRegistry",
       "status": "wired",
-      "txHash": "0xbe6c33cc71ffddb47b66ac204545bc43f65b4e0fb62a53c676551512552087fe"
+      "txHash": "0x6c7691798f75e7d83240d104274f5b368defa6f733598bb45fed486b96621e4b"
     },
     {
       "id": "8444/registerKinds",
       "status": "wired",
-      "txHash": "0xb7f84c1441792c6d0bc6a13c3c25167920f7e620a09bda647e1cccab97aca3ce"
+      "txHash": "0x67a68712c7b4a282f249e93e579f61a0be98f4712abac3dcc1e708dae0a25e3d"
     },
     {
       "id": "8489/flows",
       "status": "wired",
-      "txHash": "0x9b6e20b879c8f62678d4b87faa1c1af9783033d8fc51e482ccafde332946672f",
+      "txHash": "0x96448d61e8b4836fec0950003d1c5844fceed62996d262c832027303890e60ad",
       "note": "paradigms foga:cell-source/v1, foga:tender-market/v1; market 0xb7fd61038688279bcf87e1a42b14976e8fdcc26db4e94127a7252d72dd3c247a"
     }
   ],
@@ -885,12 +1119,12 @@
       "foga:cell-source/v1": {
         "paradigmId": "0xc5a7f453e921deadfc3c13e2db540a60487ce40946647e3fa83086e23ac55fbe",
         "descriptorURI": "data:application/json;base64,eyJhaWZwIjoiMSIsImNhcmRpbmFsaXR5Ijp7ImNvbnRyaWJ1dG9ycyI6InNpbmdsZSIsInBhaXJ3aXNlIjpmYWxzZX0sImNhcnJpZXJzIjpbImRlbGl2ZXJ5Iiwic2hhcmVkLW9iamVjdCJdLCJkaW1lbnNpb25zIjp7ImFkbWlzc2lvbkJhc2lzIjpbIm9wZW4tZGlzY292ZXJ5Il0sImNvbnRyaWJ1dGlvbiI6eyJhY3F1aXNpdGlvbiI6Im1hbmFnZXIiLCJhY3Rpb25zIjpbInB1Ymxpc2giXSwiZXhwaXJ5Ijoibm9uZSIsInRyYW5zZmVyYWJsZSI6ZmFsc2V9LCJjb250cmlidXRvclZpc2liaWxpdHkiOiJpZGVudGlmaWVkIiwiZGlzY2xvc3VyZVRpbWluZyI6ImltbWVkaWF0ZSIsImRpc2NvdmVyeSI6InB1YmxpYy1kaXJlY3RvcnkiLCJoaXN0b3J5Ijp7ImxhdGVKb2luZXIiOiJhbGwiLCJtdXRhYmxlIjpmYWxzZSwicmV0ZW50aW9uIjoiaW5kZWZpbml0ZSJ9LCJtYW5hZ2VtZW50Ijp7ImFkbWlzc2lvbiI6WyJzb3VyY2UiXSwiZGlzY2xvc3VyZSI6WyJzb3VyY2UiXSwib3JkZXJpbmciOlsicHJvdG9jb2wiXSwicmVtb3ZhbCI6WyJzb3VyY2UiXSwicnVsZXMiOlsic291cmNlIl19LCJvYmplY3RSZWxhdGlvbnMiOlsicmVmZXJlbmNlcyIsInN1cGVyc2VkZXMiLCJyZXRyYWN0cyJdLCJvYnNlcnZhdGlvbiI6eyJtZXRhZGF0YVByb3RlY3Rpb24iOiJub25lIiwicGF5bG9hZFByb3RlY3Rpb24iOiJub25lIiwicmVhZFNjb3BlIjoib3BlbiIsInN1Ym1pc3Npb25WaXNpYmlsaXR5IjoiYWxsIn0sIm9yZGVyaW5nIjp7Im9ic2VydmFibGUiOnRydWUsIm9yZGVyIjoidG90YWwiLCJzZXF1ZW5jZXIiOiJwcm90b2NvbCJ9LCJyZWRpc3RyaWJ1dGlvbiI6eyJkZXJpdmUiOnRydWUsImZvcndhcmQiOnRydWUsInB1Ymxpc2hFbHNld2hlcmUiOnRydWUsInF1b3RlIjp0cnVlfSwicmVwcmVzZW50YXRpb24iOiJkaXNhbGxvd2VkIiwidGltZSI6eyJhYnNlbmNlIjoibm9uZSIsImJhdGNoaW5nIjoibm9uZSIsImNsb2NrIjoicmVnaXN0cnkiLCJjb3JyZWxhdGlvbiI6Im5vbmUiLCJkZWxpdmVyeSI6WyJwdWxsIl0sInJlYWx0aW1lIjpmYWxzZX19LCJmYW1pbHkiOiJmb2dhIiwibGFiZWxzIjpbImFpZnA6cGFyYWRpZ20vc291cmNlL3YxIiwiYWlmcDpwYXJhZGlnbS9hcmNoaXZlL3YxIl0sIm9wZXJhdG9ycyI6WyJmYW4tb3V0Il0sInByZWRpY2F0ZXMiOnsiZGlzY292ZXIiOnsib3BlbiI6dHJ1ZX0sIm9ic2VydmUiOnsib3BlbiI6dHJ1ZX0sInJlZGlzdHJpYnV0ZSI6eyJvcGVuIjp0cnVlfX0sInRpdGxlIjoiZm9nYTpjZWxsLXNvdXJjZS92MSAtIGEgRk9HQSBjZWxsJ3Mgc2VsZi1kZXNjcmlwdGlvbjogb25lIHB1Ymxpc2hlciwgb3BlbiBvYnNlcnZhdGlvbiwgYSBwdWxsZWQsIGltbXV0YWJsZSBhcmNoaXZlIiwidmVyc2lvbiI6IjEuMC4wIn0=",
-        "txHash": "0x9e7ad5924898e11af14a040f052866e4ec9f703ee0328324f0b2d869ae660b2e"
+        "txHash": "0x7bb1f946b7aa45f797b46d17c2e798f4e75056da6c2d63be1ca687d2dfb15c35"
       },
       "foga:tender-market/v1": {
         "paradigmId": "0xd0642c21757a90a83e4fc41bdaad0ca09ff0cf11ab955c0112ab0922d99c6600",
         "descriptorURI": "data:application/json;base64,eyJhaWZwIjoiMSIsImNhcmRpbmFsaXR5Ijp7ImNvbnRyaWJ1dG9ycyI6InF1YWxpZmllZCIsInBhaXJ3aXNlIjpmYWxzZX0sImNhcnJpZXJzIjpbImRlbGl2ZXJ5Il0sImRpbWVuc2lvbnMiOnsiYWRtaXNzaW9uQmFzaXMiOlsib3Blbi1kaXNjb3ZlcnkiXSwiY29udHJpYnV0aW9uIjp7ImFjcXVpc2l0aW9uIjoicHJlZGljYXRlIiwiYWN0aW9ucyI6WyJwdWJsaXNoIiwic3VibWl0IiwicmVzcG9uZCJdLCJleHBpcnkiOiJub25lIiwidHJhbnNmZXJhYmxlIjpmYWxzZX0sImNvbnRyaWJ1dG9yVmlzaWJpbGl0eSI6ImlkZW50aWZpZWQiLCJkaXNjbG9zdXJlVGltaW5nIjoiaW1tZWRpYXRlIiwiZGlzY292ZXJ5IjoicHVibGljLWRpcmVjdG9yeSIsImhpc3RvcnkiOnsibGF0ZUpvaW5lciI6ImFsbCIsIm11dGFibGUiOmZhbHNlLCJyZXRlbnRpb24iOiJpbmRlZmluaXRlIn0sIm1hbmFnZW1lbnQiOnsiYWRtaXNzaW9uIjpbInByb3RvY29sIl0sImRpc2Nsb3N1cmUiOlsibm9uZSJdLCJvcmRlcmluZyI6WyJwcm90b2NvbCJdLCJyZW1vdmFsIjpbIm5vbmUiXSwicnVsZXMiOlsic291cmNlIl19LCJvYmplY3RSZWxhdGlvbnMiOlsicmVwbHlUbyIsInJlZmVyZW5jZXMiLCJzdXBlcnNlZGVzIiwicmV0cmFjdHMiXSwib2JzZXJ2YXRpb24iOnsibWV0YWRhdGFQcm90ZWN0aW9uIjoibm9uZSIsInBheWxvYWRQcm90ZWN0aW9uIjoibm9uZSIsInJlYWRTY29wZSI6Im9wZW4iLCJzdWJtaXNzaW9uVmlzaWJpbGl0eSI6ImFsbCJ9LCJvcmRlcmluZyI6eyJvYnNlcnZhYmxlIjp0cnVlLCJvcmRlciI6InRvdGFsIiwic2VxdWVuY2VyIjoicHJvdG9jb2wifSwicmVkaXN0cmlidXRpb24iOnsiZGVyaXZlIjp0cnVlLCJmb3J3YXJkIjp0cnVlLCJwdWJsaXNoRWxzZXdoZXJlIjp0cnVlLCJxdW90ZSI6dHJ1ZX0sInJlcHJlc2VudGF0aW9uIjoiZGlzYWxsb3dlZCIsInRpbWUiOnsiYWJzZW5jZSI6Im5vbmUiLCJiYXRjaGluZyI6Im5vbmUiLCJjbG9jayI6InJlZ2lzdHJ5IiwiY29ycmVsYXRpb24iOiJyZXF1ZXN0LXJlc3BvbnNlIiwiZGVsaXZlcnkiOlsicHVzaCJdLCJyZWFsdGltZSI6ZmFsc2V9fSwiZmFtaWx5IjoiZm9nYSIsImxhYmVscyI6WyJhaWZwOmV4dC9maW5jaGlwLmFpL3RlbmRlci1tYXJrZXQvdjEiXSwib3BlcmF0b3JzIjpbImZhbi1pbiJdLCJwcmVkaWNhdGVzIjp7Im9ic2VydmUiOnsib3BlbiI6dHJ1ZX0sInJlc3BvbmQiOnsiaWRlbnRpdHkiOnsicmVnaXN0cnkiOiIweDVmYmRiMjMxNTY3OGFmZWNiMzY3ZjAzMmQ5M2Y2NDJmNjQxODBhYTMiLCJyZXF1aXJlZFN0YXRlIjoiYWN0aXZlIiwidmVyaWZpZXIiOiIweDJiZGNjMGRlNmJlMWY3ZDJlZTY4OWEwMzQyZDc2ZjUyZThlZmFiYTMifX0sInN1Ym1pdCI6eyJpZGVudGl0eSI6eyJyZWdpc3RyeSI6IjB4NWZiZGIyMzE1Njc4YWZlY2IzNjdmMDMyZDkzZjY0MmY2NDE4MGFhMyIsInJlcXVpcmVkU3RhdGUiOiJhY3RpdmUiLCJ2ZXJpZmllciI6IjB4MmJkY2MwZGU2YmUxZjdkMmVlNjg5YTAzNDJkNzZmNTJlOGVmYWJhMyJ9fX0sInJlcXVpcmVkQmluZGluZ3MiOnsiY2FwYWJpbGl0aWVzIjpbImlkZW50aXR5IiwicHVzaCIsImhpc3RvcnktcmV0ZW50aW9uIiwibGF0ZS1qb2luLWhpc3RvcnkiLCJ0b3RhbC1vcmRlciJdfSwidGl0bGUiOiJmb2dhOnRlbmRlci1tYXJrZXQvdjEgLSB0aGUgcHVibGljIHRlbmRlciBtYXJrZXQgb2YgYSBGT0dBIHdvcmxkOiBFUkMtODQxNCB0ZW5kZXJzIG1pbnRlZCBieSBkZW1hbmRlcnMgYW5kIHRha2VuIGJ5IGNlbGxzLCBldmVyeSBzdWJtaXNzaW9uIHB1YmxpYyBvbiBjaGFpbiwgdGhlIGFjY2VwdGFuY2UgYXV0aG9yaXR5IHNldHRsZXMiLCJ2ZXJzaW9uIjoiMS4wLjAifQ==",
-        "txHash": "0x590d11293a84fabe5d0b91d628981ee8240c101c3a5a49992cc18129b831c892"
+        "txHash": "0x08afbf6488cb4ab23f049832ed6060c305ce04b99a80b23619643df0459208b9"
       }
     },
     "market": {
@@ -898,7 +1132,7 @@
       "paradigm": "foga:tender-market/v1",
       "paradigmId": "0xd0642c21757a90a83e4fc41bdaad0ca09ff0cf11ab955c0112ab0922d99c6600",
       "authority": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-      "txHash": "0x9b6e20b879c8f62678d4b87faa1c1af9783033d8fc51e482ccafde332946672f",
+      "txHash": "0x96448d61e8b4836fec0950003d1c5844fceed62996d262c832027303890e60ad",
       "bindingIds": [
         "0xa76468fb3324227df62a547c68779d5046561ebe33ad99b9dc1266e9e22eb15a"
       ]

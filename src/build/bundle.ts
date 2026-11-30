@@ -25,6 +25,8 @@ interface RepoProfile {
   };
   vectors: string[];
   extras: Record<string, string>;
+  /** Native mode: `--skip` filters added to the global ones (forge's `test` and `script` cover `.t.sol`/`.s.sol` only; a test helper named otherwise that imports forge-std is skipped by a glob such as `test/**`). */
+  skip?: string[];
 }
 interface Profiles {
   schema: string;
@@ -260,12 +262,19 @@ function extractArtifacts(opts: {
   return { contracts, solcVersions };
 }
 
-/** Search a vectors JSON tree for `<InterfaceName>: 0x????????` pairs. */
+/**
+ * Search a vectors JSON tree for `<InterfaceName>: 0x????????` pairs, and for the record form
+ * `<InterfaceName>: { interfaceId: 0x???????? , … }` some repositories publish (ERC-8507, ERC-8523).
+ */
 function scanInterfaceIds(tree: any, names: Set<string>, out: Map<string, string>): void {
   if (!tree || typeof tree !== "object") return;
   for (const [k, v] of Object.entries(tree)) {
     if (typeof v === "string" && names.has(k) && /^0x[0-9a-fA-F]{8}$/.test(v)) out.set(k, v.toLowerCase());
-    else if (v && typeof v === "object") scanInterfaceIds(v, names, out);
+    else if (v && typeof v === "object") {
+      const id = (v as any).interfaceId;
+      if (names.has(k) && typeof id === "string" && /^0x[0-9a-fA-F]{8}$/.test(id)) out.set(k, id.toLowerCase());
+      scanInterfaceIds(v, names, out);
+    }
   }
 }
 
@@ -326,7 +335,7 @@ export async function buildBundle(opts: BuildOptions = {}): Promise<{ bundle: Bu
       writeStagedProject(profile, repoDir, projectDir);
       forgeBuild(projectDir, outDir, [], solcPath);
     } else {
-      forgeBuild(projectDir, outDir, profiles.foundry.skip, solcPath);
+      forgeBuild(projectDir, outDir, [...profiles.foundry.skip, ...(profile.skip ?? [])], solcPath);
     }
     const ex = extractArtifacts({
       outDir,

@@ -28,7 +28,7 @@ export const CELL_USAGE = `
                                                  the cell's birth (the owner's key: the wallet's, or FOGA_OWNER_KEY[_FILE]); writes the account, agent id, binding, record and unit into the config
   foga cell migrate --config <cell.config.json> --to <new.config.json> [--store <new ops.sqlite>] [--operator <addr>] [--capital-wei <n>] [--no-sweep]
                                                  move the cell to a new revision-2 account (the owner's key); the new config and store are written beside
-  foga cell extend --covenants 8490|8489 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
+  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
                                                  extend a running cell in place with a covenant the program gained: the contracts enter the cell's world
                                                  file (from the packaged world of its chain, a world file given, or --registry for a one-registry covenant), the owner opens the
                                                  operator's scope and — 8490 — enrolls the cell, or — 8489 — opens its channel and grants it SUBMIT (a
@@ -300,7 +300,7 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
   }
 
   if (cmd === "extend") {
-    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
+    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489|8501|8506|8507|8523|8525 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
     const { extendWorld, EXTENSIONS } = await import("./node/extend.js");
     const { loadCellConfig, configPath: cfgPath } = await import("./node/config.js");
     for (const c of covenants) if (!EXTENSIONS[c]) fail(`unknown covenant ${c}; this build extends with ${Object.keys(EXTENSIONS).join(", ")}`);
@@ -379,6 +379,12 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           } else log(`extend ${c}: the roles are separated; the node's watcher anchors the publication and joins the market with the operator's key`);
           const st = await catalog.invoke(node, "flow_status", {}, OPERATOR_CALLER);
           results[c] = { world: ext, channel, anchored, admitted, status: st.ok ? st.output : st.reason };
+        }
+        if (!["8490", "8489"].includes(c)) {
+          // 2.0.0-alpha: the five covenants enter the cell's address book; the acts under each (the record, the admission policy,
+          // the declaration, the metering, the backend) come with that covenant's batch and are not sent here
+          log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
+          results[c] = { world: ext };
         }
       } finally {
         node.close();

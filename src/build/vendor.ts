@@ -3,6 +3,18 @@ import { join } from "node:path";
 import { ensureDir, exists, readJson, repoRoot, rmrf } from "../util/fs.js";
 import { log } from "../util/log.js";
 
+/**
+ * A dependency an upstream repository compiles against but does not carry in its tree (a Foundry library its
+ * setup script clones into lib/): pinned by commit like the repository itself, materialized under vendor/<repo>/<path>.
+ */
+export interface LockLib {
+  path: string;
+  url: string;
+  commit: string;
+  /** How upstream names the version it builds with (a tag, a setup script line). */
+  note?: string;
+}
+
 export interface LockSource {
   erc: number;
   title: string;
@@ -12,6 +24,8 @@ export interface LockSource {
   contractsRoot: string;
   upstreamToolchain: string;
   spec: { status: string; where: string; discussion: string };
+  /** Libraries the contracts import that upstream fetches at build time (2.0.0: OpenZeppelin for ERC-8506). */
+  libs?: LockLib[];
 }
 
 export interface VendorLock {
@@ -40,9 +54,32 @@ export function headCommit(dir: string): string | null {
   }
 }
 
+/** One-commit shallow checkout of `url` at `commit` into `dir` (GitHub serves fetches by commit id). */
+function checkoutAt(label: string, dir: string, url: string, commit: string): void {
+  const have = exists(dir) ? headCommit(dir) : null;
+  if (have === commit) {
+    log.step(`${label} already at ${commit.slice(0, 7)}`);
+    return;
+  }
+  if (exists(dir)) {
+    log.step(`${label}: replacing ${have ? have.slice(0, 7) : "non-git directory"} with ${commit.slice(0, 7)}`);
+    rmrf(dir);
+  } else {
+    log.step(`${label}: fetching ${commit.slice(0, 7)}`);
+  }
+  ensureDir(dir);
+  git(dir, ["init", "-q"]);
+  git(dir, ["remote", "add", "origin", url]);
+  git(dir, ["-c", "advice.detachedHead=false", "fetch", "-q", "--depth", "1", "origin", commit]);
+  git(dir, ["-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"]);
+  const now = headCommit(dir);
+  if (now !== commit) throw new Error(`${label}: expected ${commit}, got ${now}`);
+}
+
 /**
- * Materialize every locked source under vendor/<repo>/ at exactly the locked commit.
- * Existing directories already at the right commit are left untouched; anything else is replaced.
+ * Materialize every locked source under vendor/<repo>/ at exactly the locked commit, and the libraries a source
+ * declares under vendor/<repo>/<lib path>/ at theirs (a repository whose own tree is replaced loses its libraries
+ * with it and gets them again). Existing directories already at the right commit are left untouched.
  */
 export function syncVendor(opts: { lockPath?: string; vendorDir?: string; only?: string[] } = {}): void {
   const lock = loadLock(opts.lockPath);
@@ -51,29 +88,12 @@ export function syncVendor(opts: { lockPath?: string; vendorDir?: string; only?:
   for (const src of lock.sources) {
     if (opts.only && !opts.only.includes(src.repo)) continue;
     const dir = join(vendorDir, src.repo);
-    const have = exists(dir) ? headCommit(dir) : null;
-    if (have === src.commit) {
-      log.step(`${src.repo} already at ${src.commit.slice(0, 7)}`);
-      continue;
-    }
-    if (exists(dir)) {
-      log.step(`${src.repo}: replacing ${have ? have.slice(0, 7) : "non-git directory"} with ${src.commit.slice(0, 7)}`);
-      rmrf(dir);
-    } else {
-      log.step(`${src.repo}: fetching ${src.commit.slice(0, 7)}`);
-    }
-    ensureDir(dir);
-    git(dir, ["init", "-q"]);
-    git(dir, ["remote", "add", "origin", src.url]);
-    // GitHub serves fetches by commit id, so this is a one-commit shallow fetch of exactly the lock.
-    git(dir, ["-c", "advice.detachedHead=false", "fetch", "-q", "--depth", "1", "origin", src.commit]);
-    git(dir, ["-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"]);
-    const now = headCommit(dir);
-    if (now !== src.commit) throw new Error(`${src.repo}: expected ${src.commit}, got ${now}`);
+    checkoutAt(src.repo, dir, src.url, src.commit);
+    for (const lib of src.libs ?? []) checkoutAt(`${src.repo}/${lib.path}`, join(dir, lib.path), lib.url, lib.commit);
   }
 }
 
-/** Verify that every vendored tree is present and at the locked commit; returns the problems found. */
+/** Verify that every vendored tree (and every declared library) is present and at the locked commit; returns the problems found. */
 export function verifyVendor(opts: { lockPath?: string; vendorDir?: string } = {}): string[] {
   const lock = loadLock(opts.lockPath);
   const vendorDir = opts.vendorDir ?? join(repoRoot(), "vendor");
@@ -86,6 +106,15 @@ export function verifyVendor(opts: { lockPath?: string; vendorDir?: string } = {
     }
     const have = headCommit(dir);
     if (have !== src.commit) problems.push(`${src.repo}: at ${have ?? "unknown"}, lock says ${src.commit}`);
+    for (const lib of src.libs ?? []) {
+      const libDir = join(dir, lib.path);
+      if (!exists(libDir)) {
+        problems.push(`${src.repo}/${lib.path}: missing (run \`foga vendor sync\`)`);
+        continue;
+      }
+      const libHave = headCommit(libDir);
+      if (libHave !== lib.commit) problems.push(`${src.repo}/${lib.path}: at ${libHave ?? "unknown"}, lock says ${lib.commit}`);
+    }
   }
   return problems;
 }

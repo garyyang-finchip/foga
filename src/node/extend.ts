@@ -1,7 +1,12 @@
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { getAddress } from "ethers";
+import { AAF, AAF_INTERFACE_IDS } from "../core/aaf.js";
+import { ACCF, ACCF_INTERFACE_IDS } from "../core/accf.js";
 import { AIFP, AIFP_INTERFACE_IDS } from "../core/aifp.js";
+import { AITO, AITO_INTERFACE_IDS } from "../core/aito.js";
 import { AMM_CONTRACT, AMM_INTERFACE_ID } from "../core/amm.js";
+import { FHEIF, FHEIF_INTERFACE_IDS } from "../core/fheif.js";
+import { GEOF, GEOF_INTERFACE_IDS } from "../core/geof.js";
 import { chainById, packagedWorld } from "../core/chains.js";
 import { PinnedProvider } from "../kernel/provider.js";
 import { readJson, writeJson } from "../util/fs.js";
@@ -49,6 +54,56 @@ export const EXTENSIONS: Record<string, Extension> = {
       { id: AIFP.subjectSet, bundleKey: "aif-paradigm:AIFPSubjectSet", interfaceId: AIFP_INTERFACE_IDS.IAIFPSubjectSet, optional: true },
       { id: AIFP.objectionWindow, bundleKey: "aif-paradigm:AIFPObjectionWindow", interfaceId: null, optional: true },
       { id: AIFP.identityVerifier, bundleKey: "foga:FogaIdentityVerifier", interfaceId: AIFP_INTERFACE_IDS.IAIFPPredicateVerifier, optional: true },
+    ],
+  },
+  // The five covenants of 2.0.0 (docs/world.md, "The seventeen"): a cell born on a world written before them gains their
+  // contracts from the extended book of its chain (the packaged world, or --from the maintainer's file). What the cell then
+  // does under each covenant comes with that covenant's batch; the contracts a batch has not reached yet are an address book only.
+  "8501": { title: "ERC-8501 Generative Engine Optimization Framework", single: GEOF.registry, flows: false, contracts: [{ id: GEOF.registry, bundleKey: "geo-framework:GEOFRegistry", interfaceId: GEOF_INTERFACE_IDS.IGEOFRegistry }] },
+  "8506": {
+    title: "ERC-8506 AI Inference Token Onchain",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: AITO.records, bundleKey: "ai-inference-token:AITORecords", interfaceId: AITO_INTERFACE_IDS.IAITORecords },
+      { id: AITO.ledger, bundleKey: "ai-inference-token:AITOLedger", interfaceId: AITO_INTERFACE_IDS.IAITOInstrument },
+    ],
+  },
+  "8507": {
+    title: "ERC-8507 Agent Allowlist Framework",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: AAF.registry, bundleKey: "agent-allowlist-framework:AAFRegistry", interfaceId: AAF_INTERFACE_IDS.IAAFRegistry },
+      { id: AAF.guard, bundleKey: "agent-allowlist-framework:AAFGuard", interfaceId: AAF_INTERFACE_IDS.IAAFGuard },
+      // the relation source does not answer ERC-165; a world may run without it (admission policies that name no relation)
+      { id: AAF.boundAnchorRelation, bundleKey: "agent-allowlist-framework:AAFBoundAnchorRelation", interfaceId: null, optional: true },
+    ],
+  },
+  "8523": {
+    title: "ERC-8523 AI Cell Completeness Framework",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: ACCF.units, bundleKey: "ai-cell-completeness:ACCFUnitRegistry", interfaceId: ACCF_INTERFACE_IDS.IACCFUnits },
+      { id: ACCF.profiles, bundleKey: "ai-cell-completeness:ACCFProfileRegistry", interfaceId: ACCF_INTERFACE_IDS.IACCFProfiles },
+      { id: ACCF.statements, bundleKey: "ai-cell-completeness:ACCFStatementRegistry", interfaceId: ACCF_INTERFACE_IDS.IACCFStatements },
+      // the adapters are stateless and answer no ERC-165; the libraries are linked into the unit registry
+      { id: ACCF.adapter8419, bundleKey: "ai-cell-completeness:ACCFAdapter8419", interfaceId: null },
+      { id: ACCF.adapter8468, bundleKey: "ai-cell-completeness:ACCFAdapter8468", interfaceId: null },
+      { id: ACCF.adapter8490, bundleKey: "ai-cell-completeness:ACCFAdapter8490", interfaceId: null },
+      { id: ACCF.manifestLib, bundleKey: "ai-cell-completeness:ACCFManifestLib", interfaceId: null, optional: true },
+      { id: ACCF.grantLib, bundleKey: "ai-cell-completeness:ACCFGrantLib", interfaceId: null, optional: true },
+    ],
+  },
+  "8525": {
+    title: "ERC-8525 FHE Interaction Framework",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: FHEIF.registry, bundleKey: "fhe-interaction-framework:FHEIFRegistry", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFRegistry },
+      { id: FHEIF.ledger, bundleKey: "fhe-interaction-framework:FHEIFLedger", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFLedger },
+      { id: FHEIF.authorizer, bundleKey: "fhe-interaction-framework:FHEIFGrantAuthorizer", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFAuthorizer },
     ],
   },
 };
@@ -164,7 +219,7 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
   };
 }
 
-/** The covenants a world file carries that this build knows as extensions in place, by number (every non-optional contract present); since 1.0.0 both are part of the base set, so this says which of them an older world file has gained. */
+/** The covenants a world file carries that this build knows as extensions in place, by number (every non-optional contract present); ERC-8489 and ERC-8490 are part of the base set since 1.0.0, so for them this says which an older world file has gained; the five of 2.0.0 join the base set with FOGA-Cell-v3. */
 export function worldExtensions(worldPath: string): string[] {
   const world = JSON.parse(readFileSync(worldPath, "utf8")) as WorldFile;
   return Object.keys(EXTENSIONS).filter((c) => EXTENSIONS[c].contracts.filter((x) => !x.optional).every((x) => Boolean(world.contracts[x.id])));
