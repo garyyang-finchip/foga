@@ -91,11 +91,13 @@ test("the five covenants are plan steps and in-place extensions over the same co
       assert.ok(bundle.contracts[c.bundleKey]?.deployable, `${erc}: ${c.bundleKey} deployable`);
       if (c.interfaceId) {
         const art = bundle.contracts[c.bundleKey];
-        const repoIds = Object.values(bundle.interfaceIds[art.repo] ?? {}).map((r) => r.computed);
-        assert.ok(repoIds.includes(c.interfaceId), `${erc}: ${c.id} answers for an interface of its repository (${c.interfaceId})`);
+        // FOGA's own contracts answer for an interface the covenant publishes (the evaluator: IAAFEvaluator)
+        const repoIds = art.repo === "foga" ? Object.values(AAF_INTERFACE_IDS) : Object.values(bundle.interfaceIds[art.repo] ?? {}).map((r) => r.computed);
+        assert.ok((repoIds as string[]).includes(c.interfaceId), `${erc}: ${c.id} answers for an interface of its repository (${c.interfaceId})`);
       }
     }
   }
-  // the seventeen deployables of 2.0.0 (docs/world.md)
-  assert.equal(DEPLOY_PLAN.filter((s) => /^(8501|8506|8507|8523|8525)\//.test(s.id)).length, 17);
+  // the seventeen deployables of 2.0.0 (docs/world.md) and FOGA's identity evaluator of 2.0.3
+  assert.equal(DEPLOY_PLAN.filter((s) => /^(8501|8506|8507|8523|8525)\//.test(s.id)).length, 18);
+  assert.ok(planIds.has(AAF.identityEvaluator), "FOGA's evaluator is a plan step");
 });

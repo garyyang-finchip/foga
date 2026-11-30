@@ -139,7 +139,7 @@ try {
   send({ jsonrpc: "2.0", method: "notifications/initialized" });
   const tools = await request("tools/list", {});
   const names = tools.tools.map((t) => t.name);
-  for (const n of ["cell_status", "spec_read", "evidence_export", "tender_precheck_simulate", "tender_submit_simulate", "tender_submit_build"]) if (!names.includes(n)) throw new Error(`tool ${n} missing from ${names.join(",")}`);
+  for (const n of ["cell_status", "spec_read", "evidence_export", "tender_precheck_simulate", "tender_submit_simulate", "tender_submit_build", "admission_check", "geo_status"]) if (!names.includes(n)) throw new Error(`tool ${n} missing from ${names.join(",")}`);
   for (const n of ["tender_submit", "tender_precheck", "skill_mint", "operator_rotate"]) if (names.includes(n)) throw new Error(`tool ${n} offered without the operator key`);
   console.log(`${names.length} tools; no act without the key`);
   const cellStatus = await request("tools/call", { name: "cell_status", arguments: {} });

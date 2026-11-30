@@ -4,7 +4,22 @@
  * pattern, minimum, maximum, if/then/else. Enough to validate documents against the upstream schemas without a
  * schema library in the package; a keyword outside this list fails loudly so a newer schema is not half-checked.
  */
-const KNOWN = new Set(["$schema", "$id", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "pattern", "minimum", "maximum", "if", "then", "else"]);
+const KNOWN = new Set(["$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "pattern", "minimum", "maximum", "if", "then", "else", "oneOf"]);
+
+/** Schemas a `$ref` may name (`file.json#/$defs/name`, or `#/$defs/name` within the schema being validated), registered by the caller. */
+const REFS = new Map<string, any>();
+export function registerSchema(id: string, schema: any): void {
+  REFS.set(id, schema);
+}
+function resolveRef(ref: string, root: any): any {
+  const [file, pointer = ""] = ref.split("#");
+  let node = file ? REFS.get(file) : root;
+  if (node === undefined) throw new Error(`json-schema helper: unknown schema ${file}`);
+  const doc = node;
+  for (const part of pointer.split("/").filter(Boolean)) node = node?.[part];
+  if (node === undefined) throw new Error(`json-schema helper: ${ref} does not resolve`);
+  return { schema: node, root: doc };
+}
 
 function typeOf(v: unknown): string {
   if (v === null) return "null";
@@ -18,11 +33,19 @@ function typeMatches(v: unknown, t: string): boolean {
   return actual === t || (t === "number" && actual === "integer");
 }
 
-export function validate(schema: any, value: unknown, path = "$"): string[] {
+export function validate(schema: any, value: unknown, path = "$", root: any = schema): string[] {
   const errors: string[] = [];
   if (schema === true || schema === undefined) return errors;
   if (schema === false) return [`${path}: not allowed`];
   for (const k of Object.keys(schema)) if (!KNOWN.has(k)) throw new Error(`json-schema helper: keyword ${k} at ${path} is not supported`);
+  if (schema.$ref !== undefined) {
+    const r = resolveRef(schema.$ref, root);
+    errors.push(...validate(r.schema, value, path, r.root));
+  }
+  if (schema.oneOf !== undefined) {
+    const passing = (schema.oneOf as any[]).filter((s) => validate(s, value, path, root).length === 0).length;
+    if (passing !== 1) errors.push(`${path}: matches ${passing} of the oneOf alternatives, not exactly one`);
+  }
   if (schema.type !== undefined) {
     const types: string[] = Array.isArray(schema.type) ? schema.type : [schema.type];
     if (!types.some((t) => typeMatches(value, t))) return [`${path}: expected ${types.join("|")}, got ${typeOf(value)}`];
@@ -41,7 +64,7 @@ export function validate(schema: any, value: unknown, path = "$"): string[] {
     if (schema.minItems !== undefined && value.length < schema.minItems) errors.push(`${path}: fewer than ${schema.minItems} items`);
     if (schema.maxItems !== undefined && value.length > schema.maxItems) errors.push(`${path}: more than ${schema.maxItems} items`);
     if (schema.uniqueItems && new Set(value.map((v) => JSON.stringify(v))).size !== value.length) errors.push(`${path}: items are not unique`);
-    if (schema.items !== undefined) value.forEach((v, i) => errors.push(...validate(schema.items, v, `${path}[${i}]`)));
+    if (schema.items !== undefined) value.forEach((v, i) => errors.push(...validate(schema.items, v, `${path}[${i}]`, root)));
   }
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     const obj = value as Record<string, unknown>;
@@ -49,15 +72,15 @@ export function validate(schema: any, value: unknown, path = "$"): string[] {
     if (schema.minProperties !== undefined && Object.keys(obj).length < schema.minProperties) errors.push(`${path}: fewer than ${schema.minProperties} members`);
     const props = schema.properties ?? {};
     for (const [k, v] of Object.entries(obj)) {
-      if (k in props) errors.push(...validate(props[k], v, `${path}.${k}`));
-      else if (schema.additionalProperties !== undefined) errors.push(...validate(schema.additionalProperties, v, `${path}.${k}`));
-      if (schema.propertyNames !== undefined) errors.push(...validate(schema.propertyNames, k, `${path}{${k}}`));
+      if (k in props) errors.push(...validate(props[k], v, `${path}.${k}`, root));
+      else if (schema.additionalProperties !== undefined) errors.push(...validate(schema.additionalProperties, v, `${path}.${k}`, root));
+      if (schema.propertyNames !== undefined) errors.push(...validate(schema.propertyNames, k, `${path}{${k}}`, root));
     }
   }
   if (schema.if !== undefined) {
-    const holds = validate(schema.if, value, path).length === 0;
-    if (holds && schema.then !== undefined) errors.push(...validate(schema.then, value, path));
-    if (!holds && schema.else !== undefined) errors.push(...validate(schema.else, value, path));
+    const holds = validate(schema.if, value, path, root).length === 0;
+    if (holds && schema.then !== undefined) errors.push(...validate(schema.then, value, path, root));
+    if (!holds && schema.else !== undefined) errors.push(...validate(schema.else, value, path, root));
   }
   return errors;
 }

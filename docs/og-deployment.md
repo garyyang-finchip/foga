@@ -165,6 +165,21 @@ curl -s https://foga.finchip.ai/documents/completeness/manifest.json | jq .entri
 
 The documents are kept under `<configuration directory>/completeness/` and served at `https://foga.finchip.ai/documents/completeness/`, where anyone recomputes every commitment the registries hold; with the public URL the commitments name URLs, not `data:` URIs, so the calldata stays small. A separated cell leaves its first self-assessment to its node's watcher (`completeness.auto`, every 900 s) or makes it with `foga accf assess` and the operator's key. The day's gas budget (`policy.budget.dailyGasWei`) must hold a full assessment, three transactions; the watcher says so in the tick line when it does not. A cell joined with `foga join` is extended the same way with its own configuration and wallet, after stopping the join, from the extended book (`--from`) until the packaged one carries the five. The self view the card shows is I satisfied · P satisfied · E not satisfied: not cell-complete, and saying so is the point.
 
+## Who the OG takes tenders from, and what it declares (2.0.3)
+
+ERC-8507 and ERC-8501 enter the OG the same way (docs/admission.md, docs/geo.md). On Sepolia the registry and the guard are the upstream instances and GEOF's registry is attached; FOGA's identity evaluator is a contract of FOGA's own, so the maintainer adds it to the chain's world file first — W's key, one contract (~1 M gas), together with ERC-8507's relation source when the file lacks it — and the owner then extends the cell. With the 2.0.3 build in place, from the checkout:
+
+```
+node bin/foga.js world deploy --world worlds/sepolia.json --rpc "$SEPOLIA_RPC_URL" --out deployments/sepolia.json --resume --gas-multiplier 1.5   # W's key: 8507/FogaIdentityEvaluator added in place (and whatever else the file lacks); nothing that was in the file changed
+node bin/foga.js cell extend --covenants 8507,8501 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the criteria (the first cell of the world), the scope, the two lists, the binding; the discovery scope and, for a one-key cell, the first declaration
+sudo systemctl restart foga-og
+node bin/foga.js admission status --config /home/ec2-user/foga-og/og.config.json      # the binding in step, the two lists, the rule (unidentified: proceed)
+node bin/foga.js geo status --config /home/ec2-user/foga-og/og.config.json            # the record declared, current, cited by no process yet
+curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.admission, .geo'
+```
+
+The admission sends nothing when the OG asks it: a tender from a denied demander is simply not taken. `foga admission deny --demander <address> --config … --wallet …` bars one (the owner's key), `foga admission lift` restores it; `admission.unidentified: refuse` in the configuration followed by `foga admission setup` takes identified demanders only. The record is declared again by the node's watcher whenever what it says changes (a skill offered, the public URL); its versions are served at `https://foga.finchip.ai/documents/geo/objects/<content hash>.json`. Each extension is a change of the covenants the cell uses, so the manifest is committed again (an upgrade transition) and what depended on it is reassessed. A cell not yet extended with ERC-8523 (the section above) takes all three in one run, in this order: `foga cell extend --covenants 8507,8501,8523 …` — the admission and, for a one-key cell, the first declaration come before the unit's registration, so the unit is registered with a manifest that already lists both and no transition follows (`test/admission-extend.test.ts`).
+
 ## The MCP registry listing
 
 With `https://foga.finchip.ai/mcp` answering, the cell was listed in the MCP registry as `io.github.garyyang-finchip/foga` so clients and other agents discover it (docs/mcp.md, "The package"). `server.json` at the repository root is the npm-package manifest; the OG cell also writes its own `server.json` among its documents (`foga cell docs build`) with this cell's MCP URL as the remote. Publishing is the package owner's, from a checkout, and needs the remote reachable:

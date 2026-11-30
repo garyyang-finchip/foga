@@ -13,7 +13,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -106,27 +106,33 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8523/ACCFStatementRegistry", fn: "revoke(bytes32,bytes32)" },
     { contract: "8523/ACCFStatementRegistry", fn: "registerPolicy((bytes32,(address,uint8)[],bytes32[],uint48,uint8,uint8,uint8,bool,bytes32,string))" },
   ],
+  // ERC-8501 (2.0.3): the cell's object record, declared again through the account when what it says changes (the account is
+  // the declarant; a declaration confers no control over anything)
+  discovery: [{ contract: "8501/GEOFRegistry", fn: "declareObject(bytes32,bytes32,bytes32,string)" }],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
  * as provider, and its own maintenance where the world has the registry (`operatorScope` leaves the group out otherwise).
+ * `discovery` (ERC-8501, 2.0.3) joins a node's groups when the cell declares its object record (node/geo.ts,
+ * `nodeScopeGroups`), so a cell that does not declare neither holds nor names the pair.
  */
 export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-provider", "labour", "demander", "service-provider", "maintenance", "flows", "completeness"];
 
 /**
  * The groups each genesis cell plays. A-prime (T9) takes the successor's groups: identity and what it inherits by
  * adoption. Since 1.0.0 every cell also keeps its own maintenance (ERC-8490) and takes part in the flows (ERC-8489),
- * where the world has the registries (`operatorScope` leaves a group out otherwise).
+ * where the world has the registries (`operatorScope` leaves a group out otherwise); since 2.0.3 A and A-prime, the
+ * cells that offer services, keep their object record (ERC-8501).
  */
 export const CELL_GROUPS: Record<CellName | "A-prime", ScopeGroup[]> = {
-  A: ["identity", "standing", "skills-provider", "labour", "organization-member", "service-provider", "maintenance", "flows", "completeness"],
+  A: ["identity", "standing", "skills-provider", "labour", "organization-member", "service-provider", "maintenance", "flows", "completeness", "discovery"],
   B: ["identity", "demander", "organization-coordinator", "organization-member", "maintenance", "flows", "completeness"],
   C: ["identity", "organization-member", "service-client", "maintenance", "flows", "completeness"],
-  "A-prime": ["identity", "skills-provider", "labour", "service-provider", "maintenance", "flows", "completeness"],
+  "A-prime": ["identity", "skills-provider", "labour", "service-provider", "maintenance", "flows", "completeness", "discovery"],
 };
 
 export interface ScopeList {
@@ -177,6 +183,15 @@ export const OWNER_EXECUTE_SCOPE: ScopeEntry[] = [
   // 2.0.1: the account's own claim into its unit's boundary (ERC-8523); the unit's other acts are the owner's own, as its
   // controller, and need no pair
   { contract: "8523/ACCFUnitRegistry", fn: "claimAccount(bytes32)" },
+  // 2.0.3: the cell's admission (ERC-8507): the account is the consumer of its binding and the manager of its lists, so the
+  // owner's setup and its deny list are calls through the account
+  { contract: "8507/AAFRegistry", fn: "registerCriteria(bytes32,address,bytes32,uint8,string)" },
+  { contract: "8507/AAFRegistry", fn: "declareScope((address,bytes32,bytes32),string)" },
+  { contract: "8507/AAFRegistry", fn: "createList((uint8,uint8,bytes32,bytes32,uint32,bytes32,bytes32,bytes32),string)" },
+  { contract: "8507/AAFRegistry", fn: "addEntry(bytes32,(bytes32,uint256,address,bytes32),(uint64,uint64,uint8,bytes32,bytes32,address,bytes32),string)" },
+  { contract: "8507/AAFRegistry", fn: "revokeEntry(bytes32,bytes32,bytes32)" },
+  { contract: "8507/AAFGuard", fn: "adopt(((address,bytes32,bytes32),uint8,(bytes32,uint8)[],(address,bytes32,bytes32)[],uint8,(address,bytes32,bytes32)[],uint8,uint8,uint8,uint8,uint8,address,bytes32),bytes32,string)" },
+  { contract: "8507/AAFGuard", fn: "amend(bytes32,((address,bytes32,bytes32),uint8,(bytes32,uint8)[],(address,bytes32,bytes32)[],uint8,(address,bytes32,bytes32)[],uint8,uint8,uint8,uint8,uint8,address,bytes32),string)" },
 ];
 
 /** The owner-through-operator pairs on this world: the entries whose registry the world has (empty without any extension). */

@@ -82,6 +82,8 @@ export const WIRING_CHECKS: WiringCheck[] = [
 
   // The five covenants of 2.0.0: what is bound at construction points at the world's own registries
   { subject: AAF.boundAnchorRelation, fn: "anchors", expectRef: "8434/AIDRegistry" },
+  { subject: AAF.identityEvaluator, fn: "identityRegistry", expectRef: "identity8004" },
+  { subject: AAF.identityEvaluator, fn: "aidRegistry", expectRef: "8434/AIDRegistry" },
   { subject: ACCF.statements, fn: "units", expectRef: ACCF.units },
   { subject: ACCF.statements, fn: "profiles", expectRef: ACCF.profiles },
   { subject: FHEIF.ledger, fn: "registry", expectRef: FHEIF.registry },

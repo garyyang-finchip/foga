@@ -204,6 +204,27 @@ export async function t9(g: Genesis): Promise<void> {
     g.check("T9", "A.channel.closed", aState2 === "Closed", `A's channel ${aChannel.channelId.slice(0, 10)}… is ${aState2}: the archive stays readable, nothing more is anchored there`);
   }
 
+  // --- ERC-8507 and ERC-8501 at A-prime's birth (2.0.3): its own admission (criteria found registered, its scope, its two lists,
+  //     its binding — by its owner through the account) and its own object record, naming the skill it took over; before its
+  //     completeness record, so its manifest names both covenants
+  let primeAaf: { bindingId: string } | null = null;
+  let primeGeo: { declarationId: string } | null = null;
+  {
+    const { genesisAdmissionAvailable, setUpGenesisAdmission, genesisAdmissionHolds, declareGenesisObject } = await import("./aaf.js");
+    if (genesisAdmissionAvailable(g)) {
+      const r = await setUpGenesisAdmission(g, "A-prime", prime, "T9.Aprime");
+      primeAaf = { bindingId: r.design.bindingId };
+      const holds = await genesisAdmissionHolds(g, r.design);
+      g.check("T9", "Aprime.aaf.set", holds.ok && !r.sent.includes("criteria"), `${holds.detail}; the identity criteria were found registered (one record per world)${r.sent.length ? `; sent: ${r.sent.join(", ")}` : ""}`);
+    }
+    if (k.geo.available) {
+      const o = await declareGenesisObject(g, "A-prime", prime, "T9.Aprime.geo.declare", [{ tokenId: skill.tokenId }], "owner");
+      primeGeo = { declarationId: o.declarationId };
+      const held = await k.geo.declarationOf(o.declarationId);
+      g.check("T9", "Aprime.geo.declared", Boolean(held) && getAddress(held!.declarant) === getAddress(prime.address) && o.supersedes === "0x" + "00".repeat(32) && o.problems.length === 0, held ? `A-prime declared its own record ${o.declarationId.slice(0, 10)}… (subject ${o.record.canonicalSubject}; it supersedes nothing: A's records are A's)` : `no declaration ${o.declarationId}`);
+    }
+  }
+
   // --- ERC-8523 across the succession (2.0.1): A-prime's owner registers its unit (its own descriptor, manifest, claim and
   //     grant, no statement); A's old body leaves A's boundary (the owner releases its claim: a retired unit leaves nothing
   //     without a bearer), the owner, controller of both units, offers the succession on A's and accepts it on A-prime's,
@@ -278,6 +299,8 @@ export async function t9(g: Genesis): Promise<void> {
     skill: { tokenId: skill.tokenId, recordId: skill.recordId, owner: skillOwner, adopted: adoptedAfter },
     notInherited: ["KYA assertions (S_att level of A)", "swarm seat", "AUF unit", "ASF binding", "AID document facets", "the maintenance registration (ERC-8490)", "the channel and its anchors (ERC-8489; the successor's channel names the predecessor's as parent)", "the completeness statements (ERC-8523: about A's unit, which the succession retired; A-prime's unit has its own record)"],
     accf,
+    aaf: primeAaf,
+    geo: primeGeo,
     upkeep: primeUpkeep,
     flows: primeChannel ? { channel: primeChannel.channelId, parent: aChannel?.channelId ?? null, predecessorClosed: true } : null,
     keyLoss: "documented in docs/genesis.md (9d): guarded profile rotates the operator under the same anchor; a lost anchor key under a lite profile cannot retire and stays STALE",

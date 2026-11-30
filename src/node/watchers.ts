@@ -2,6 +2,7 @@ import type { Catalog } from "../tools/catalog.js";
 import type { Caller } from "../tools/types.js";
 import { completenessTick, formatCompletenessWatch, type CompletenessWatch } from "./completeness-watch.js";
 import { flowsTick, formatFlowsWatch, type FlowsWatch } from "./flows-watch.js";
+import { formatGeoWatch, geoTick, type GeoWatch } from "./geo.js";
 import { formatMaintenanceWatch, maintenanceTick, type MaintenanceWatch } from "./meditation-watch.js";
 import type { Node } from "./node.js";
 import { settlementDead } from "./runner.js";
@@ -24,13 +25,15 @@ export interface TickReport {
   flows: FlowsWatch;
   /** The cell's record and self-assessment (ERC-8523, 2.0.1): the manifest committed again, statements issued anew, or nothing to do. */
   completeness: CompletenessWatch;
+  /** The cell's object record (ERC-8501, 2.0.3): a new version declared when what the cell is changed, or nothing to do. */
+  geo: GeoWatch;
 }
 
 /** One line for the log, the same at every entrance. */
 export function formatTick(r: TickReport): string {
   const settled = r.settled.filter((x) => x.outcome === "settled").length;
   const refusals = r.settled.filter((x) => x.outcome !== "settled");
-  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}`;
+  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}${formatGeoWatch(r.geo)}`;
 }
 
 /**
@@ -41,7 +44,8 @@ export function formatTick(r: TickReport): string {
  * every duty once; the serve loop (3b) calls it on the poll interval. Since 0.8.2 the duties include the cell's own
  * upkeep: a maintenance cycle when a layer is due or a document drifted (meditation-watch.ts), on its own pace; since
  * 0.9.0 its channels: a publication anchored, a market joined once eligible (flows-watch.ts); since 2.0.1 its completeness
- * record: the manifest kept in step and the self-assessment kept current (completeness-watch.ts).
+ * record: the manifest kept in step and the self-assessment kept current (completeness-watch.ts); since 2.0.3 its object
+ * record (ERC-8501): declared again when what the cell is changed (geo.ts).
  */
 export class Watchers {
   constructor(
@@ -148,6 +152,15 @@ export class Watchers {
       k.store.journal("completeness-watch", { action: "failed", reason: (e as Error).message });
     }
 
-    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness };
+    // 8. the object record (ERC-8501): declared again when what the cell is changed (on its pace)
+    let geo: GeoWatch;
+    try {
+      geo = await geoTick(node, this.catalog, WATCHER_CALLER);
+    } catch (e) {
+      geo = { checked: true, action: "refused", reason: `the geo watcher failed: ${(e as Error).message}`, nextCheckAt: null };
+      k.store.journal("geo-watch", { action: "failed", reason: (e as Error).message });
+    }
+
+    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness, geo };
   }
 }

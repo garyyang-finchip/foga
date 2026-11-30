@@ -1,6 +1,8 @@
 import { endpointsOf } from "../a2a/card.js";
 import { chainById, packagedWorldId } from "../core/chains.js";
 import { COMPLETENESS_FACTS, formatEvaluation, profileChoice, type EvaluationFact, type ManifestFact, type PolicyFact, type UnitFact } from "./completeness.js";
+import { admissionAvailable, admissionFact } from "./admission.js";
+import { geoAvailable, geoFact } from "./geo.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
@@ -51,6 +53,18 @@ export interface CellCard {
    * self view is the cell's own statements under its own policy, not an independent assessment.
    */
   completeness: { registries: { units: string; profiles: string; statements: string }; unitId: string | null; profileId: string | null; profileSource: string | null; policyId: string | null; manifestVersion: number | null; self: EvaluationFact | null; status: string } | null;
+  /**
+   * Who the cell takes tenders from (ERC-8507, 2.0.3), from what the node keeps — its binding in the world's guard, the two
+   * lists and the unidentified rule — with no chain call; null on a world without the registry, the guard and FOGA's
+   * evaluator. What the guard decides for a given demander is a live read: admission_check.
+   */
+  admission: { registry: string; guard: string; bindingId: string | null; allowListId: string | null; denyListId: string | null; unidentified: string; status: string } | null;
+  /**
+   * The cell's object record (ERC-8501, 2.0.3), from what the node keeps — the version declared and when — with no chain call;
+   * null on a world without the registry. Declared is not cited: the processes engines opened over the record are a live read
+   * (geo_status).
+   */
+  geo: { registry: string; declarationId: string | null; contentHash: string | null; declaredAt: number | null; version: number | null; status: string } | null;
   program: { package: string; version: string; join: string };
 }
 
@@ -95,7 +109,38 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     maintenance: maintenanceOf(node),
     flows: flowsOf(node),
     completeness: completenessOf(node),
+    admission: admissionOf(node),
+    geo: geoOf(node),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
+  };
+}
+
+function geoOf(node: Node): CellCard["geo"] {
+  if (!geoAvailable(node)) return null;
+  const f = geoFact(node);
+  return {
+    registry: node.kernel.geo.address,
+    declarationId: f?.declarationId ?? null,
+    contentHash: f?.contentHash ?? null,
+    declaredAt: f?.declaredAt ?? null,
+    version: f?.version ?? null,
+    status: f ? `declared (version ${f.version}${f.supersedes !== "0x" + "00".repeat(32) ? `, superseding ${f.supersedes.slice(0, 10)}…` : ""}); cited: the processes engines opened over it are a live read (geo_status)` : "no object record declared as far as this node knows (foga cell extend --covenants 8501)",
+  };
+}
+
+function admissionOf(node: Node): CellCard["admission"] {
+  if (!admissionAvailable(node)) return null;
+  const k = node.kernel;
+  const fact = admissionFact(node);
+  const rule = node.config.admission.unidentified;
+  return {
+    registry: k.admission.registryAddress,
+    guard: k.admission.guardAddress,
+    bindingId: fact?.bindingId ?? null,
+    allowListId: fact?.allowListId ?? null,
+    denyListId: fact?.denyListId ?? null,
+    unidentified: rule,
+    status: fact ? `binding v${fact.version}: denied demanders refused, identified ones proceed, unidentified ones ${rule === "refuse" ? "refused" : "proceed"}; ask admission_check before tendering` : "no admission binding as far as this node knows: the cell takes tenders without one (foga cell extend --covenants 8507)",
   };
 }
 

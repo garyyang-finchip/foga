@@ -361,6 +361,8 @@ const COVENANT_ROLES: Record<string, { function: string; role: string; scope: st
   "ERC-8471": { function: "disputes", role: "party", scope: "service calls and tasks" },
   "ERC-8489": { function: "information flows", role: "channel authority and participant", scope: "its publications and the market" },
   "ERC-8490": { function: "self-maintenance", role: "subject", scope: "runtime, memory and skills, tasks and roles, cognition" },
+  "ERC-8501": { function: "discovery", role: "declarant", scope: "its object record" },
+  "ERC-8507": { function: "admission", role: "consumer and list manager", scope: "the demanders of its tenders" },
   "ERC-8523": { function: "completeness", role: "unit and self-assessor", scope: "the three completenesses" },
 };
 

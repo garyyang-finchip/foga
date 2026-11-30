@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Interface, Wallet, getAddress, parseEther } from "ethers";
+import { Interface, JsonRpcProvider, Wallet, getAddress, parseEther } from "ethers";
 import { AIFP, KINDS, OUTCOME, ROLES, ZERO32, compilePredicate, encodePredicateNodes, outcomeName, subjectOfAddress } from "../src/core/aifp.js";
 import { dataUri, keccakJcs, sha256Hex } from "../src/core/canonical.js";
 import { CELL_SOURCE, TENDER_MARKET, fogaParadigm } from "../src/core/paradigms.js";
@@ -53,6 +53,9 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
     assert.ok(k.flows.available, "the local world deploys the ERC-8489 registries");
     assert.ok(k.flows.identityVerifierAvailable, "and FOGA's identity verifier");
     const W = cell.keys.W;
+    // the test's own transactions (W's and a stranger's) go through a plain provider at the chain's head: the kernel's provider
+    // reads at the head it last saw, and a gas estimate made there before the previous transaction's block can fall short
+    const direct = new JsonRpcProvider(RPC, undefined, { staticNetwork: true, cacheTimeout: -1 });
 
     // --- the world's flows: the deployer registered the two paradigms and opened the market with the TaskToken's events as transport
     const world = JSON.parse(readFileSync(cell.worldPath, "utf8"));
@@ -207,7 +210,7 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
       assert.equal(outcomeName(await (await fresh()).evaluatePredicate(marketId, subject, ROLES.submit, anyOfOpen.encoding, [])), "SATISFIED", "anyOf keeps the fault inside its leaf");
       // the stranger's own transaction reverts naming the outcome
       await k.transfer("fund.stranger", "W", stranger.address, parseEther("0.01"));
-      const strangerSigner = stranger.connect(k.world.provider);
+      const strangerSigner = stranger.connect(direct);
       const participation = k.flows.participation(strangerSigner);
       let reverted: string | null = null;
       try {
@@ -242,19 +245,21 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
         assert.equal((pre1 as { gate: string }).gate, "flow");
         assert.match((pre1 as { reason: string }).reason, /NOT_SATISFIED/);
         // the demander becomes eligible — an ERC-8004 identity of its own, an ACTIVE anchor — and admits itself
-        const idReg = k.identity.contract(W.connect(k.world.provider));
+        const idReg = k.identity.contract(W.connect(direct));
         const regTx = await idReg["register()"]();
         const regReceipt = await regTx.wait();
         const wAgent = k.identity.agentIdFromReceipt(regReceipt);
+        await k.blockNumber();
         assert.equal(getAddress(await k.identity.ownerOf(wAgent)), W.address);
-        const aid = k.aid.contract(W.connect(k.world.provider));
+        const aid = k.aid.contract(W.connect(direct));
         await (await aid.bind(k.identity.address, wAgent)).wait();
         await (await aid.heartbeat()).wait();
+        await k.blockNumber();
         assert.equal(await k.aid.stateName(W.address), "ACTIVE");
         const wSubject = subjectOfAddress(cell.chainId, W.address);
         const wEvidence = k.flows.identityEvidence(W.address, wAgent);
         assert.equal(outcomeName(await (await fresh()).previewAdmission(marketId, wSubject, ROLES.submit, submitPredicate, [wEvidence])), "SATISFIED");
-        await (await k.flows.participation(W.connect(k.world.provider)).admit(marketId, ROLES.submit, ZERO32, submitPredicate, [wEvidence], 0)).wait();
+        await (await k.flows.participation(W.connect(direct)).admit(marketId, ROLES.submit, ZERO32, submitPredicate, [wEvidence], 0)).wait();
         await strictNode.kernel.blockNumber();
         const pre2 = await catalog.invoke(strictNode, "tender_precheck", { tokenId: tender.toString() }, OPERATOR_CALLER, { mode: "act" });
         assert.equal(pre2.ok, true, JSON.stringify(pre2));
@@ -524,6 +529,7 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
     } finally {
       k2.close();
     }
+    direct.destroy();
   } finally {
     anvil.kill();
     rmSync(dir, { recursive: true, force: true });

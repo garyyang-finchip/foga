@@ -111,7 +111,8 @@ export function genesisPicture(g: Genesis, X: string, cell: Cell, o: { model?: P
     skills: o.skills ?? [],
     offered: (o.skills ?? []).map((s) => s.name),
     maintenance: k.meditation.available ? { registry: k.meditation.address, policyHash: policyStruct(genesisPolicy(X)).policyHash, requiredLayers: 15, controller: "guardian" } : { registry: null, policyHash: null, requiredLayers: null, controller: "guardian" },
-    covenants: [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), "ERC-8523"],
+    // the covenants the cell uses: since 2.0.3 also ERC-8501 once it declared its object record and ERC-8507 once its admission is set up
+    covenants: [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), ...(k.fact(`geo.${X}`) ? ["ERC-8501"] : []), ...(k.fact(`admission.${X}`) ? ["ERC-8507"] : []), "ERC-8523"],
     specification: { specId: spec.specId, version: spec.version, contentHash: spec.contentHash, bindingId: o.bindingId ?? k.fact<string>(`T1.${X}.bindingId`) ?? null, adopted: null },
     budget: { dailyValueWei: "10000000000000000", perOperationValueWei: "1000000000000000", dailyGasWei: "5000000000000000" },
     scopeGroups: groups,

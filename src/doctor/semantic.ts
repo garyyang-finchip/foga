@@ -59,6 +59,9 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   { test: tok("meditation", "maintenance", "cycle", "amm", "pulse", "enrolled", "stateRoot", "checkpoint", "layerStatus", "controller", "floor", "demand"), ercs: ["8490"] },
   { test: tok("flow", "flows", "aifp", "paradigm", "channel", "admit", "admission", "anchored", "superseded", "disclosure", "disclosed", "redistribute", "market"), ercs: ["8489"] },
   { test: tok("accf"), ercs: ["8523"] },
+  // 2.0.3: the admission (ERC-8507) and the object record (ERC-8501)
+  { test: tok("aaf"), ercs: ["8507"] },
+  { test: tok("geo"), ercs: ["8501"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */

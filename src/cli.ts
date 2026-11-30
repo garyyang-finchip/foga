@@ -88,6 +88,12 @@ usage:
                                                  the cell's completeness record (ERC-8523, 2.0.1): its unit and the views under its own and any policy, the
                                                  registration, the manifest committed again, the self-assessment, a policy; foga cell extend --covenants 8523
                                                  brings a running cell onto it
+  foga admission status | check | setup | deny | lift --config <cell.config.json>
+                                                 who the cell takes tenders from (ERC-8507, 2.0.3): its binding, a demander's assessment, the owner's setup and
+                                                 deny list; foga cell extend --covenants 8507 brings a running cell onto it
+  foga geo status | declare --config <cell.config.json>
+                                                 the cell's object record (ERC-8501, 2.0.3): the version declared and how often engines cited it, a new version
+                                                 when what the cell is changed; foga cell extend --covenants 8501 brings a running cell onto it
 
 environment:
   FOGA_SOLC_DIR   directory with solc-<version> static binaries (offline builds; otherwise forge downloads solc)
@@ -167,6 +173,16 @@ async function main(): Promise<void> {
   if (group === "accf") {
     const { accfCommand } = await import("./cli-cell.js");
     await accfCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "admission") {
+    const { admissionCommand } = await import("./cli-cell.js");
+    await admissionCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "geo") {
+    const { geoCommand } = await import("./cli-cell.js");
+    await geoCommand(cmd, positional.slice(2), flags);
     return;
   }
 

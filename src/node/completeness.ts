@@ -66,6 +66,8 @@ import type { Confirmed } from "../kernel/tx.js";
 import type { ActStep } from "../tools/types.js";
 import { ensureDir, writeJson } from "../util/fs.js";
 import { PACKAGE_NAME, version as programVersion } from "../util/version.js";
+import { admissionFact } from "./admission.js";
+import { geoFact, nodeScopeGroups } from "./geo.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
 import type { Node } from "./node.js";
@@ -218,7 +220,9 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   const account = node.cell?.address ?? id.account;
   if (!account) throw new Error(`cell ${cfg.name} has no account yet`);
   const inWorld = node.world.covenants();
-  const covenants = [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), "ERC-8523"];
+  // the covenants the cell uses: the base set its world carries, ERC-8501 once it declared its object record and ERC-8507 once
+  // its admission binding is adopted (2.0.3), ERC-8523
+  const covenants = [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523"];
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);
   return {
@@ -239,7 +243,7 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     covenants,
     specification: { specId: id.safety.specId ?? null, version: id.safety.version, contentHash: id.safety.contentHash ?? null, bindingId: id.bindingId ?? null, adopted: id.adopted ? { version: id.adopted.version, bindingId: id.adopted.bindingId } : null },
     budget: { dailyValueWei: String(cfg.policy.budget.dailyValueWei), perOperationValueWei: String(cfg.policy.budget.perOperationValueWei), dailyGasWei: String(cfg.policy.budget.dailyGasWei) },
-    scopeGroups: applicableGroups(k, NODE_SCOPE_GROUPS),
+    scopeGroups: nodeScopeGroups(node),
     grant: { scopes: ACCOUNT_GRANT_SCOPES, days: cfg.completeness.grantDays },
     identity: { agentId: id.agentId ?? null, identityRegistry: node.world.has("identity8004") ? k.identity.address : null, anchorRegistry: k.aid.address, recordId: id.recordId ?? null, economicUnit: id.unitId ?? null },
     endpoints: endpointsOf(node),
@@ -598,7 +602,7 @@ export async function gatherFacts(node: Node): Promise<SelfFacts> {
     }
   }
   // the operator's allow-list against the node's groups
-  const groups = applicableGroups(k, NODE_SCOPE_GROUPS);
+  const groups = nodeScopeGroups(node);
   const scope = operatorScope(k, groups);
   const missing: string[] = [];
   if ((await node.accountVersion()) >= 2) for (let i = 0; i < scope.targets.length; i++) if (!(await cell.contract().operatorAllowed(scope.targets[i], scope.selectors[i]))) missing.push(scope.names[i]);

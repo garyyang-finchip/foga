@@ -116,6 +116,18 @@ export const CELL_USAGE = `
                                                  FOGA's two paradigms in the family foga and open the default market channel through the cell's account; writes
                                                  the world file's flows block. A world file without the registries gains them first (from the packaged world of
                                                  the chain, or --from), and FOGA's identity verifier is deployed from the bundle when the world lacks it
+  foga admission status --config <cell.config.json> [--rpc <url>]   the ERC-8507 admission: the binding (version, whether it is the configuration the cell
+                                                 computes now), the two lists and their revisions, the rules, the documents
+  foga admission check --demander <addr> --config … [--rpc <url>]   what the guard decides for a demander, as the cell asks before taking its tender
+                                                 (outcome, disposition, reason, each list's finding); a view: nothing is sent
+  foga admission setup --config … [--wallet <dir>]   the owner's act through the account: the identity criteria (once per world), the scope, the two lists and the
+                                                 binding — or the binding amended when admission.unidentified changed; what is in place is not sent again
+  foga admission deny --demander <addr> [--until <unix>] [--note <text>] | lift --demander <addr> --config … [--wallet <dir>]   the owner writes the
+                                                 cell's deny list through the account: a denied demander is refused from that block, identified or not
+  foga geo status [--no-cited] --config … [--rpc <url>]   the ERC-8501 object record: the version declared, whether it says what the cell is now,
+                                                 the record, and the observation processes engines opened over it (declared and cited kept apart)
+  foga geo declare --config … [--wallet <dir>] [--dry-run]   the operator declares the record through the account, superseding the last; refused
+                                                 when the registry holds the record the cell would declare now
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -419,9 +431,43 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           const st = await catalog.invoke(node, "accf_status", {}, OPERATOR_CALLER);
           results[c] = { world: ext, registration, assessment, status: st.ok ? st.output : st.reason };
         }
-        if (!["8490", "8489", "8523"].includes(c)) {
-          // 2.0.0: the covenants enter the cell's address book; the acts under each (the admission policy, the declaration, the
-          // metering, the backend) come with that covenant's batch and are not sent here
+        if (c === "8507") {
+          // 2.0.3: the owner sets the admission up through the account (criteria once per world, scope, the two lists, the binding)
+          let setup: unknown;
+          const r = await catalog.invoke(node, "admission_setup", {}, OPERATOR_CALLER, { mode: "act" });
+          if (r.ok) {
+            setup = r.output;
+            const o = r.output as { steps: string[]; bindingId: string; unidentified: string };
+            log(`extend ${c}: ${o.steps.join(", ")} — binding ${o.bindingId} (unidentified demanders ${o.unidentified === "refuse" ? "refused" : "proceed"}) (job ${r.jobId})`);
+          } else if (/admission is in place/.test(r.reason)) {
+            setup = { complete: r.reason };
+            log(`extend ${c}: ${r.reason}; nothing sent`);
+          } else {
+            print({ ...results, [c]: { world: ext, setup: r } });
+            process.exitCode = 2;
+            return;
+          }
+          const st = await catalog.invoke(node, "admission_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, setup, status: st.ok ? st.output : st.reason };
+        }
+        if (c === "8501") {
+          // 2.0.3: the operator's discovery scope (the owner opens it), then the first declaration — in the same run for a one-key
+          // cell; a separated one leaves it to its node's watcher, which declares with the operator's key
+          const sc = await catalog.invoke(node, "scope_complete", { groups: ["discovery"] }, OPERATOR_CALLER, { mode: "act" });
+          if (sc.ok) log(`extend ${c}: allow-list completed: ${(sc.output as { added: string[] }).added.join(", ")}`);
+          else if (!/allowed already/.test(sc.reason)) log(`extend ${c}: scope: ${sc.reason}`);
+          let declared: unknown = null;
+          if (oneKeyCell) {
+            const d = await catalog.invoke(node, "geo_declare", {}, OPERATOR_CALLER, { mode: "act" });
+            declared = d.ok ? d.output : { skipped: `${d.gate}: ${d.reason}` };
+            log(`extend ${c}: ${d.ok ? `object record ${(d.output as { declarationId: string }).declarationId} declared` : `declaration ${d.gate}: ${d.reason}`}`);
+          } else log(`extend ${c}: the roles are separated; the node's watcher declares the object record with the operator's key`);
+          const st = await catalog.invoke(node, "geo_status", { cited: false }, OPERATOR_CALLER);
+          results[c] = { world: ext, declared, status: st.ok ? st.output : st.reason };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501"].includes(c)) {
+          // 2.0.0: the covenants enter the cell's address book; the acts under each (the metering, the backend) come with that
+          // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
           results[c] = { world: ext };
         }
@@ -613,6 +659,85 @@ export async function meditateCommand(verb: string | undefined, _rest: string[],
  * `foga accf <verb> …`: the ERC-8523 capabilities said in the completeness vocabulary. Each verb is one capability with the
  * key its signer needs: register the owner's; reconcile, assess and policy the operator's; status none (docs/completeness.md).
  */
+/**
+ * `foga admission <verb> …`: the ERC-8507 capabilities (docs/admission.md). The status and the check are reads; the setup and
+ * the deny list are the owner's acts through the account.
+ */
+export async function admissionCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "owner" | "none" }> = {
+    status: { capability: "admission_status", role: "none" },
+    check: { capability: "admission_check", role: "none" },
+    setup: { capability: "admission_setup", role: "owner" },
+    deny: { capability: "admission_deny", role: "owner" },
+    lift: { capability: "admission_lift", role: "owner" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga admission status/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 8).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of [["demander", "demander"], ["note", "note"], ["job-id", "jobId"]] as const) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  if (str(flags, "until") !== undefined) input.until = Number(str(flags, "until"));
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** `foga geo <verb> …`: the ERC-8501 capabilities (docs/geo.md): the status is a read; the declaration is the operator's act through the account. */
+export async function geoCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "operator" | "none" }> = {
+    status: { capability: "geo_status", role: "none" },
+    declare: { capability: "geo_declare", role: "operator" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga geo status/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 4).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  if (flags["no-cited"]) input.cited = false;
+  if (str(flags, "job-id") !== undefined) input.jobId = str(flags, "job-id");
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
 export async function accfCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
   const catalog = defaultCatalog();
   const verbs: Record<string, { capability: string; role: "operator" | "owner" | "none" }> = {

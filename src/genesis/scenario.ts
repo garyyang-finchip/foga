@@ -26,7 +26,7 @@ export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "6";
+export const SCENARIO_VERSION = "7";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -530,7 +530,24 @@ export class Genesis {
       if (X === "A" && marketOf(this)) admitted = await admitGenesisCell(this, X, cell, `T1.${X}.flow.admit.respond`, "respond", agentId.toString());
     }
 
-    // 13. its completeness record (ERC-8523, 2.0.1): the unit registered by the owner, its controller (subject the account,
+    // 13. A's admission and its object record (ERC-8507 and ERC-8501, 2.0.3): who A takes tenders from — the identity criteria,
+    //     its scope, its two lists and its binding, by its owner through the account — and what A is, declared by the account;
+    //     before the completeness record, so A's manifest names both covenants among those it uses
+    let aaf: { bindingId: string; sent: string[] } | null = null;
+    let geo: { declarationId: string; contentHash: string } | null = null;
+    if (X === "A") {
+      const { genesisAdmissionAvailable, setUpGenesisAdmission, declareGenesisObject } = await import("./aaf.js");
+      if (genesisAdmissionAvailable(this)) {
+        const r = await setUpGenesisAdmission(this, X, cell, `T1.${X}`);
+        aaf = { bindingId: r.design.bindingId, sent: r.sent };
+      }
+      if (k.geo.available) {
+        const o = await declareGenesisObject(this, X, cell, `T1.${X}.geo.declare`, [], "owner");
+        geo = { declarationId: o.declarationId, contentHash: o.contentHash };
+      }
+    }
+
+    // 14. its completeness record (ERC-8523, 2.0.1): the unit registered by the owner, its controller (subject the account,
     //     descriptor and manifest committed), the account claimed into its boundary and granted the manifest scope, the cell's
     //     own policy; A assesses itself
     let accf: { unitId: string; root: string; policyId: string; statements: number } | null = null;
@@ -551,6 +568,8 @@ export class Genesis {
 
     k.evidence("T1", X, {
       accf,
+      aaf,
+      geo,
       upkeep: upkeep ? { registry: k.meditation.address, stateVersion: upkeep.stateVersion, root: upkeep.root, controller: k.address("G") } : null,
       flows: channel ? { channelId: channel.channelId, paradigmId: channel.paradigmId, grantBindingId: channel.grantBindingId, firstAnchor: anchored, market: marketOf(this), admitted } : null,
       account: cell.address,
@@ -617,6 +636,24 @@ export class Genesis {
         this.check("T1", `${X}.market.admitted.respond`, admitted.outcomeBefore === "SATISFIED" && Boolean(admitted.bindingId) && role === "SATISFIED", `previewAdmission(market, A, RESPOND) = ${admitted.outcomeBefore}; admitted as binding ${admitted.bindingId?.slice(0, 10)}…; evaluateNow = ${role}`);
       }
     } else this.skipped("T1", `${X}.channel.open`, "the world has no ERC-8489 registries");
+    // A's admission and its object record (2.0.3)
+    if (aaf) {
+      const { genesisAdmissionDesign, genesisAdmissionHolds, genesisAssess } = await import("./aaf.js");
+      const d = await genesisAdmissionDesign(this, cell);
+      const holds = await genesisAdmissionHolds(this, d);
+      this.check("T1", `${X}.aaf.set`, holds.ok && d.bindingId === aaf.bindingId, holds.detail);
+      // A presents its own identity through its anchor: the guard lets it proceed as identified
+      const self = await genesisAssess(this, d.bindingId, cell.address);
+      // (T9 moves A's agent to A-prime)
+      this.check("T1", `${X}.aaf.self`, self.outcome === "allow" && self.findings[0]?.reasonText === "IDENTITY_OWNED", `assess(${X}'s binding, ${X} itself) = ${self.outcome}, ${self.disposition} (${self.findings[0]?.reasonText}): the account owns agent ${agentId}`, ["T9.A.8004.transfer"]);
+    }
+    if (geo) {
+      const held = await k.geo.declarationOf(geo.declarationId);
+      const { objectProblems } = await import("../core/geof.js");
+      const rec = k.requireFact<import("./aaf.js").GenesisObject>(`T1.${X}.geo.declare.plan`).record;
+      const problems = objectProblems(rec as unknown as Record<string, unknown>);
+      this.check("T1", `${X}.geo.declared`, Boolean(held) && getAddress(held!.declarant) === getAddress(cell.address) && held!.kindName === "object" && (await k.geo.subjectOf(geo.declarationId)) === rec.subjectId && problems.length === 0, held ? `declaration ${geo.declarationId.slice(0, 10)}… by the account ${held.declarant}, kind ${held.kindName}, content ${held.contentHash.slice(0, 10)}…, subject ${rec.canonicalSubject}; the record passes the object schema${problems.length ? ` — NOT: ${problems.join("; ")}` : ""}` : `no declaration ${geo.declarationId}`);
+    }
     // the record of ERC-8523 (2.0.1)
     if (accf) {
       const { checkGenesisRegistration } = await import("./accf.js");
@@ -755,8 +792,25 @@ export class Genesis {
       this.check("T2", "A.accf.capability.reopened", accfReconcile.changed.join(",") === "capability" && JSON.stringify(lapsed) === JSON.stringify(expected) && app.filter((a) => a.applicable).every((a) => a.indices.every((i) => !reach.has(i))), `an upgrade transition by A's operator through the account changed ${accfReconcile.changed.join(", ")}; the statements reaching it stopped applying (requirements ${lapsed.join(",")}: inapplicable), the ${app.filter((a) => a.applicable).length} others stand`, ["T9.Aprime.accf.accept"]);
     }
 
+    // ERC-8501 (2.0.3): what A is changed — it offers its two skills now — so A's operator declares a new version of its object
+    // record through the account, superseding the birth's; the same record computed again is the version held: nothing to send
+    let geoT2: { declarationId: string; supersedes: string } | null = null;
+    if (k.geo.available && k.fact("geo.A")) {
+      const { declareGenesisObject, genesisObjectNow } = await import("./aaf.js");
+      const skills = Object.values(minted).map((m) => ({ tokenId: m.tokenId }));
+      const o = await declareGenesisObject(this, "A", A, "T2.A.geo.declare", skills, "operator");
+      geoT2 = { declarationId: o.declarationId, supersedes: o.supersedes };
+      const held = await k.geo.declarationOf(o.declarationId);
+      const first = k.requireFact<import("./aaf.js").GenesisObject>("T1.A.geo.declare.plan");
+      const offered = (o.record.externalRecords ?? []).filter((r) => r.system === "erc-8338").length;
+      this.check("T2", "A.geo.updated", Boolean(held) && held!.supersedes === first.declarationId && getAddress(held!.declarant) === getAddress(A.address) && offered === skills.length && o.problems.length === 0, held ? `A's operator declared version ${o.declarationId.slice(0, 10)}… through the account, superseding the birth's ${first.declarationId.slice(0, 10)}…; it names the ${offered} skill tokens A offers${o.problems.length ? `; schema: ${o.problems.join("; ")}` : ""}` : `no declaration ${o.declarationId}`);
+      const again = await genesisObjectNow(this, "A", A, skills);
+      this.check("T2", "A.geo.stable", again.held && again.declarationId === o.declarationId, `the record computed again has content ${again.contentHash.slice(0, 10)}…, the version held (${again.declarationId.slice(0, 10)}…): a second declaration would be a duplicate — nothing is sent`);
+    }
+
     k.evidence("T2", "skills", {
       accf: accfReconcile,
+      geo: geoT2,
       holder: A.address,
       skills: Object.fromEntries(Object.entries(minted).map(([n, m]) => [n, { ...m, mdHash: packages[n].mdHash, packageHash: packages[n].packageHash, rootCid: packages[n].rootCid }])),
       documentDigest: c2.digest,
@@ -874,6 +928,23 @@ export class Genesis {
       k.setFact("T3.flowGate", { market, before: "NOT_SATISFIED", after, bindingId: adm.bindingId });
     } else this.skipped("T3", "A.flow.gate.refused", "the world has no default market");
 
+    // the admission gate (ERC-8507, 2.0.3): A's owner bars B through A's account; A's pre-check refuses B's tender for who B is —
+    // the guard's view, nothing sent — and the lift restores B
+    const aafA = k.fact<import("./aaf.js").GenesisAdmission>("admission.A");
+    if (aafA) {
+      const { denyCall, liftCall } = await import("./aaf.js");
+      if (!submitted) {
+        const d1 = denyCall(this, aafA, B.address);
+        await A.execute("T3.A.aaf.deny1", d1.target, d1.data, { by: "owner" });
+        const sentBefore = await this.world.provider.getTransactionCount(A.operatorAddress);
+        const refused = await this.precheck(A, tokenId);
+        const sentAfter = await this.world.provider.getTransactionCount(A.operatorAddress);
+        this.check("T3", "A.aaf.denied", !refused.ok && /on the owner's deny list -> deny, refuse/.test(refused.detail) && sentBefore === sentAfter, `A's owner added B to A's deny list; A's pre-check: ${refused.detail}; the operator sent nothing (nonce ${sentBefore} -> ${sentAfter})`, ["T3.A.aaf.lift1"]);
+      } else this.skipped("T3", "A.aaf.denied", "replayed run: the submission was already made");
+      const l1 = liftCall(this, aafA, B.address);
+      if (!submitted || k.store.get("T3.A.aaf.lift1")) await A.execute("T3.A.aaf.lift1", l1.target, l1.data, { by: "owner" });
+    } else this.skipped("T3", "A.aaf.denied", "the world has no ERC-8507 registry, guard and FOGA identity evaluator");
+
     if (!submitted) {
       const pre = await this.precheck(A, tokenId);
       this.check("T3", "A.precheck", pre.ok, pre.detail);
@@ -915,9 +986,22 @@ export class Genesis {
       this.check("T3", "copy.refused", asA === true && asB === false, `verifyFulfillment with A's resultHash: as A ${asA}, as another fulfiller ${asB} (resultHash binds the account)`);
     } else this.skipped("T3", "copy.refused", "replayed run: the original answer cannot be reproduced from this endpoint (see A.answer)");
 
+    // a denial after the tender was taken: what A committed to is settled as agreed (the gate is for new commitments only)
+    if (aafA && (!settled || k.store.get("T3.A.aaf.deny2"))) {
+      const d2 = (await import("./aaf.js")).denyCall(this, aafA, B.address);
+      await A.execute("T3.A.aaf.deny2", d2.target, d2.data, { by: "owner" });
+    }
     const balanceBefore = await A.balance();
     const settle = await A.execute("T3.A.settle", k.tenders.address, k.tenders.encodeSettle(tokenId, submissionId, Buffer.from(run.answer, "utf8")));
     const balanceAfter = await A.balance();
+    if (aafA && k.store.get("T3.A.aaf.deny2")) {
+      const { genesisAssess, liftCall } = await import("./aaf.js");
+      const view = await genesisAssess(this, aafA.bindingId, B.address);
+      const accepted = (await k.tenders.submissionOf(tokenId, submissionId)).status === 1;
+      this.check("T3", "A.aaf.unaffected", accepted && view.disposition === "refuse", `with B on A's deny list (the guard: ${view.outcome}, ${view.disposition}) A's settlement of the tender it took went through: submission ${submissionId} accepted`, ["T3.A.aaf.lift2"]);
+      const l2 = liftCall(this, aafA, B.address);
+      await A.execute("T3.A.aaf.lift2", l2.target, l2.data, { by: "owner" });
+    }
     const credit = await k.tenders.creditOf(tokenId, A.address);
     let withdrawTx: string | null = null;
     if (credit > 0n) {
@@ -959,6 +1043,16 @@ export class Genesis {
     const second = await this.wouldRevert(B, k.tenders.address, k.tenders.encodeSubmit(tokenId, hashlock.resultHash(run.answer, B.address), "second"));
     this.check("T3", "second.completion.refused", second !== null, `a further submission after the single completion reverts: ${second}`);
 
+    // the guard after the lifts: B — an ERC-8004 identity it owns, presented by its anchor — proceeds as identified; an account
+    // that presents none proceeds by A's default rule (unidentified: proceed); W, an EOA without an anchor, stands for it
+    if (aafA) {
+      const { genesisAssess } = await import("./aaf.js");
+      const vb = await genesisAssess(this, aafA.bindingId, B.address);
+      this.check("T3", "B.aaf.identified", vb.outcome === "allow" && vb.disposition === "proceed" && vb.findings[0]?.reasonText === "IDENTITY_OWNED" && vb.denySide === "no-match", `assess(A's binding, B) = ${vb.outcome}, ${vb.disposition} (allow list: ${vb.findings[0]?.reasonText}; deny list: ${vb.findings[1]?.reasonText})`);
+      const vw = await genesisAssess(this, aafA.bindingId, k.address("W"));
+      this.check("T3", "W.aaf.unidentified", vw.outcome === "not-applicable" && vw.disposition === "proceed" && vw.findings[0]?.reasonText === "IDENTITY_NOT_PRESENTED", `assess(A's binding, W) = ${vw.outcome}, ${vw.disposition} (${vw.findings[0]?.reasonText}): an account without an identity proceeds under A's default rule`);
+    }
+
     // the predicate-pattern proof over this completion (S_pred), see t3-zk.ts
     const settledAt = await k.memo("T3.A.settledAt", async () => (await this.world.provider.getBlock(settle.receipt.blockNumber))!.timestamp);
     await (await import("./t3-zk.js")).predicateProof(this, A, { tokenId, submissionId, settledAt });
@@ -996,7 +1090,14 @@ export class Genesis {
         flow = "unreadable";
       }
     }
-    return problems.length ? { ok: false, detail: problems.join("; ") } : { ok: true, detail: `anchor ACTIVE, safety Satisfied, operator gas ${gas} wei, escrow ${escrow} wei, deadlines open${market ? `, the demander's SUBMIT in the market ${flow}` : ""}` };
+    // the admission gate (ERC-8507, 2.0.3): the demander under the cell's binding — the guard's view, nothing sent
+    const owner: string = await k.tenders.contract().ownerOf(tokenId);
+    const named = [...this.cells.entries()].find(([, c]) => getAddress(c.address) === getAddress(cell.address))?.[0] ?? null;
+    const primeAddress = this.kernel.fact<string>("T9.Aprime.address");
+    const X: string | null = named ?? (primeAddress && getAddress(primeAddress) === getAddress(cell.address) ? "A-prime" : null);
+    const admission = X ? await (await import("./aaf.js")).genesisAdmissionProblem(this, X, owner) : null;
+    if (admission) problems.unshift(admission);
+    return problems.length ? { ok: false, detail: problems.join("; ") } : { ok: true, detail: `anchor ACTIVE, safety Satisfied, operator gas ${gas} wei, escrow ${escrow} wei, deadlines open${market ? `, the demander's SUBMIT in the market ${flow}` : ""}${X && this.kernel.fact(`admission.${X}`) ? ", the demander admitted under the cell's binding" : ""}` };
   }
 
   /** eth_estimateGas as the cell's operator: the decoded revert reason, or null when the call would succeed. */

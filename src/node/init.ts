@@ -9,6 +9,8 @@ import { Cell } from "../kernel/cell.js";
 import { AIFP, ROLES, ZERO32 } from "../core/aifp.js";
 import { CELL_SOURCE } from "../core/paradigms.js";
 import { cellSourceParadigmId, cellTransportBindings, channelMetadataUri, recordChannel } from "./flows.js";
+import { admissionAvailable, setUpAdmission } from "./admission.js";
+import { declareAtBirth, geoAvailable, nodeScopeGroups } from "./geo.js";
 import { freezePlan, recordRegistration, registrationPlan, registrationSteps, runSteps, thawPlan, type RegistrationPlan } from "./completeness.js";
 import { enrollmentPlan, recordEnrollment } from "./meditation.js";
 import type { Node } from "./node.js";
@@ -65,6 +67,8 @@ export interface InitResult {
   /** The ERC-8489 channel, on a world whose maintainer registered the cell-source paradigm; null otherwise (and why). */
   flows: { channelId: string; paradigmId: string; grantBindingId: string } | { skipped: string } | null;
   /** The ERC-8523 unit, on a world that has the registries (2.0.1); null otherwise. */
+  admission: { bindingId: string; allowListId: string; denyListId: string; unidentified: string } | null;
+  geo: { declarationId: string; contentHash: string; subjectId: string } | null;
   completeness: { unitId: string; profileId: string; profileSource: string; policyId: string | null } | null;
 }
 
@@ -140,7 +144,7 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
   // 3. owner administration: the operator's key, scope and daily cap, the AID registry, the selector classes
   await cell.admin("init.setOperator", "setOperator", [operator, 0, BigInt(cfg.policy.budget.dailyValueWei)]);
   done("init.setOperator");
-  const groups = applicableGroups(k, NODE_SCOPE_GROUPS);
+  const groups = nodeScopeGroups(node, { birth: true });
   // a one-key cell's owner is its operator, and the account scope-checks that address: the owner's acts through
   // `execute` (the ERC-8490 enrollment, policy and controller) are opened for such a cell alone (operator-scope.ts)
   const oneKey = getAddress(owner) === getAddress(operator);
@@ -289,7 +293,30 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     }
   }
 
-  // 12. completeness (ERC-8523, 2.0.1; docs/completeness.md): on a world that has the registries, the owner registers the cell's
+  // 12. admission (ERC-8507, 2.0.3; docs/admission.md): on a world that has the registry, the guard and FOGA's identity
+  // evaluator, the owner sets up who the cell takes tenders from, through the account — the identity criteria (once per world),
+  // the scope, the two lists (the identified; the owner's deny list) and the binding. Before the completeness record, so the
+  // manifest the cell is born with lists the covenant among those it uses.
+  let admission: InitResult["admission"] = null;
+  if (admissionAvailable(node) && cfg.admission.auto) {
+    const r = await setUpAdmission(node, "init", done, cell);
+    admission = { bindingId: r.fact.bindingId, allowListId: r.fact.allowListId, denyListId: r.fact.denyListId, unidentified: r.fact.unidentified };
+    log(`  admission: binding ${r.fact.bindingId.slice(0, 10)}… adopted by the account (allow: the identified; deny: the owner's list; unidentified demanders ${r.fact.unidentified === "refuse" ? "refused" : "proceed"})${r.notes.length ? `; ${r.notes.join("; ")}` : ""}`);
+  }
+
+  // 13. discovery (ERC-8501, 2.0.3; docs/geo.md): on a world that has the GEOF registry, the owner declares the cell's Object
+  // record through the account (the account is the declarant): what the cell is, where it is reached, the records that back
+  // it. Later versions are the operator's, through the account, when that changes (the first after the first skill is minted).
+  let geo: InitResult["geo"] = null;
+  if (geoAvailable(node) && cfg.geo.auto) {
+    const f = await declareAtBirth(node, "init", done, cell);
+    if (f) {
+      geo = { declarationId: f.declarationId, contentHash: f.contentHash, subjectId: f.subjectId };
+      log(`  discovery: object record ${f.declarationId.slice(0, 10)}… declared by the account (content ${f.contentHash.slice(0, 10)}…, subject ${f.subjectId.slice(0, 10)}…)`);
+    }
+  }
+
+  // 14. completeness (ERC-8523, 2.0.1; docs/completeness.md): on a world that has the registries, the owner registers the cell's
   // unit — the owner is its controller, the subject is the account, its descriptor and manifest are committed — grants the
   // account the manifest scope, approves it, has it claim itself into the unit's boundary (through execute) and registers the
   // cell's own evaluation policy; the profile is the world's when its maintainer published one, the owner's otherwise
@@ -307,14 +334,14 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     log(`  completeness: unit ${r.unitId.slice(0, 10)}… registered by the owner (manifest root ${plan.manifest.root.slice(0, 10)}…), the account inside its boundary and granted the manifest scope, profile ${r.profileId.slice(0, 10)}… (${plan.profile.source === "world" ? "the world's" : "the owner's"}), self policy ${r.policyId?.slice(0, 10) ?? "?"}…; the first self-assessment is the node's`);
   }
 
-  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, completeness });
+  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, admission, geo, completeness });
   const state = await k.aid.stateName(address);
   const status = await cell.status();
   log(`  born: agent ${agentId}, anchor ${state}, binding ${status.verdictName}, record ${recordId.slice(0, 10)}…, unit ${unitId}`);
   if (state !== "ACTIVE" || status.verdictName !== "Satisfied") throw new Error(`the cell was born but is not ready: anchor ${state}, binding ${status.verdictName} [${status.reasonNames.join(",")}]`);
   // the end of the birth, on record: a join that finds the account later asks for this before it calls the cell born
   k.setFact(INIT_COMPLETE_FACT, { account: address, agentId: agentId.toString(), program: programVersion, at: new Date().toISOString() });
-  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, completeness };
+  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, admission, geo, completeness };
 }
 
 /**

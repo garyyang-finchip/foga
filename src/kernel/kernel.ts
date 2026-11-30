@@ -1,4 +1,5 @@
 import { Contract, Interface, Wallet, getCreateAddress, type ContractRunner, type TransactionReceipt } from "ethers";
+import { Admission } from "../core/aaf.js";
 import { Completeness } from "../core/accf.js";
 import { ACDF } from "../core/acdf.js";
 import { ADRF } from "../core/adrf.js";
@@ -8,6 +9,7 @@ import { Meditation } from "../core/amm.js";
 import { ARD } from "../core/ard.js";
 import { ASF } from "../core/asf.js";
 import { ERC8004_ABI, Identity8004 } from "../core/erc8004.js";
+import { Geo } from "../core/geof.js";
 import { KYA } from "../core/kya.js";
 import { Skills } from "../core/skills.js";
 import { Swarms } from "../core/swarm.js";
@@ -59,6 +61,10 @@ export class Kernel {
   readonly flows: Flows;
   /** ERC-8523 completeness (units, profiles, statements); an extension until FOGA-Cell-v3 — `completeness.available` says whether this world has the registries. */
   readonly completeness: Completeness;
+  /** ERC-8507 admission (the registry, the guard, FOGA's identity evaluator); an extension until FOGA-Cell-v3 — `admission.available` says whether this world has the registry and the guard. */
+  readonly admission: Admission;
+  /** ERC-8501 declarations (the GEOF registry); an extension until FOGA-Cell-v3 — `geo.available` says whether this world has the registry. */
+  readonly geo: Geo;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -90,6 +96,8 @@ export class Kernel {
     this.meditation = new Meditation(world);
     this.flows = new Flows(world);
     this.completeness = new Completeness(world);
+    this.admission = new Admission(world);
+    this.geo = new Geo(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;
       try {

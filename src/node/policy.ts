@@ -10,8 +10,9 @@ import type { CellConfig } from "./config.js";
  *
  * Gate names (the vocabulary the decision records and the Loop D acceptance use): `permission` (the caller's
  * level), `input` (the request), `skill`, `verifier`, `policy` (reward, deadlines, cancellation, escrow), `safety`
- * (anchor and binding), `budget`, `wallet` (the account's own scope, simulated), `conflict` (the same key under
- * another request), `execution` (the chain refused what every check allowed).
+ * (anchor and binding), `flow` (a counterparty's role in an ERC-8489 channel), `admission` (a demander under the cell's
+ * ERC-8507 binding), `budget`, `wallet` (the account's own scope, simulated), `conflict` (the same key under another
+ * request), `execution` (the chain refused what every check allowed).
  */
 export interface Gate {
   gate: string;

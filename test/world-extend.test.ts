@@ -29,7 +29,7 @@ test("world deploy --resume extends an older world file in place and keeps every
     assert.equal(deployed.code, 0, `world deploy failed:\n${deployed.stderr.slice(-1500)}`);
     const full = JSON.parse(readFileSync(worldPath, "utf8"));
     const fiveIds = Object.keys(full.contracts).filter((id) => FIVE.test(id));
-    assert.equal(fiveIds.length, 17, "the five covenants of 2.0.0 are seventeen contracts");
+    assert.equal(fiveIds.length, 18, "the five covenants of 2.0.0 are seventeen contracts, and FOGA's ERC-8507 evaluator of 2.0.3 one more");
 
     // the file as a 1.0.x build left it: the five covenants absent, everything else as deployed
     const older = JSON.parse(JSON.stringify(full));
@@ -37,21 +37,21 @@ test("world deploy --resume extends an older world file in place and keeps every
     older.steps = older.steps.filter((s: { id: string }) => !FIVE.test(s.id));
     older.notes = older.notes.filter((n: string) => !/extended in place/.test(n));
     writeFileSync(worldPath, JSON.stringify(older, null, 2));
-    assert.equal(Object.keys(older.contracts).length, Object.keys(full.contracts).length - 17);
+    assert.equal(Object.keys(older.contracts).length, Object.keys(full.contracts).length - 18);
 
     const extended = foga(RPC, ["world", "deploy", "--world", "worlds/local.json", "--rpc", RPC, "--out", worldPath, "--resume"]);
     assert.equal(extended.code, 0, `world deploy --resume failed:\n${extended.stderr.slice(-1500)}`);
-    assert.match(extended.stdout + extended.stderr, /17 plan step\(s\) the file lacks/);
+    assert.match(extended.stdout + extended.stderr, /18 plan step\(s\) the file lacks/);
     const after = JSON.parse(readFileSync(worldPath, "utf8"));
     assert.equal(after.worldId, older.worldId, "the worldId is kept");
     assert.equal(after.batch, older.batch, "the batch is kept");
     for (const [id, c] of Object.entries(older.contracts)) assert.deepEqual(after.contracts[id], c, `${id} unchanged`);
-    assert.deepEqual(Object.keys(after.contracts).filter((id) => FIVE.test(id)).sort(), fiveIds.sort(), "the seventeen are added");
+    assert.deepEqual(Object.keys(after.contracts).filter((id) => FIVE.test(id)).sort(), fiveIds.sort(), "the eighteen are added");
     for (const id of fiveIds) assert.notEqual(after.contracts[id].address, full.contracts[id].address, `${id} is a new deployment, not the stripped address`);
     assert.deepEqual(after.wiring, older.wiring, "the wiring is kept");
     assert.deepEqual(after.flows, older.flows, "the flows are kept");
     assert.deepEqual(after.steps.slice(0, older.steps.length), older.steps, "the recorded steps are kept, in order");
-    assert.equal(after.steps.length, older.steps.length + 17);
+    assert.equal(after.steps.length, older.steps.length + 18);
     assert.equal(after.contracts["8523/ACCFUnitRegistry"].libraries?.ACCFManifestLib, after.contracts["8523/ACCFManifestLib"].address, "the unit registry links the libraries this run deployed");
     assert.match(after.notes[after.notes.length - 1], /^extended in place on .* by foga .*: 8501\/GEOFRegistry, .*8525\/FHEIFGrantAuthorizer added; nothing that was in the file changed$/);
 
@@ -70,6 +70,18 @@ test("world deploy --resume extends an older world file in place and keeps every
     assert.deepEqual(twice.contracts, after.contracts);
     assert.deepEqual(twice.steps, after.steps);
     assert.deepEqual(twice.notes, after.notes);
+
+    // a world of 2.0.0-2.0.2 (the five covenants, not FOGA's evaluator): one step added, nothing else touched
+    const v202 = JSON.parse(JSON.stringify(twice));
+    delete v202.contracts["8507/FogaIdentityEvaluator"];
+    v202.steps = v202.steps.filter((s: { id: string }) => s.id !== "8507/FogaIdentityEvaluator");
+    writeFileSync(worldPath, JSON.stringify(v202, null, 2));
+    const one = foga(RPC, ["world", "deploy", "--world", "worlds/local.json", "--rpc", RPC, "--out", worldPath, "--resume"]);
+    assert.equal(one.code, 0, one.stderr.slice(-1500));
+    assert.match(one.stdout + one.stderr, /1 plan step\(s\) the file lacks \(8507\/FogaIdentityEvaluator\)/);
+    const withEvaluator = JSON.parse(readFileSync(worldPath, "utf8"));
+    for (const [id, c] of Object.entries(v202.contracts)) assert.deepEqual(withEvaluator.contracts[id], c, `${id} unchanged`);
+    assert.equal(String(withEvaluator.contracts["8507/FogaIdentityEvaluator"].args[0]).toLowerCase(), withEvaluator.contracts.identity8004.address.toLowerCase(), "the evaluator reads the world's identity registry");
 
     // an attach-mode world (the public-chain shape): the entries the config gained since the file was written are attached,
     // what the config leaves to the plan is deployed, a library whose registry is attached is skipped
@@ -98,7 +110,7 @@ test("world deploy --resume extends an older world file in place and keeps every
     assert.equal(afterAttached.worldId, olderAttached.worldId);
     for (const [id, c] of Object.entries(olderAttached.contracts)) assert.deepEqual(afterAttached.contracts[id], c, `${id} unchanged`);
     const newSteps = afterAttached.steps.slice(olderAttached.steps.length);
-    assert.deepEqual(newSteps.filter((s: { status: string }) => s.status === "attached").map((s: { id: string }) => s.id).sort(), fiveIds.filter((id) => !/ACCFManifestLib|ACCFGrantLib|AAFBoundAnchorRelation/.test(id)).sort(), "the thirteen the config lists are attached, not deployed");
+    assert.deepEqual(newSteps.filter((s: { status: string }) => s.status === "attached").map((s: { id: string }) => s.id).sort(), fiveIds.filter((id) => !/ACCFManifestLib|ACCFGrantLib|AAFBoundAnchorRelation/.test(id)).sort(), "the fourteen the config lists are attached, not deployed");
     assert.deepEqual(newSteps.filter((s: { status: string }) => s.status === "deployed").map((s: { id: string }) => s.id), ["8507/AAFBoundAnchorRelation"], "the one the config leaves to the plan is deployed");
     assert.deepEqual(
       newSteps.filter((s: { status: string }) => s.status === "skipped").map((s: { id: string; note?: string }) => [s.id, s.note]),

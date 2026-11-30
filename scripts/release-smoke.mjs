@@ -138,15 +138,18 @@ if (command === "pack") {
   ok(`evidence ${path}`);
   if (e.summary?.failed !== 0) fail(`checks failed: ${JSON.stringify((e.checks ?? []).filter((c) => !c.pass).map((c) => c.name))}`);
   ok(`${e.summary.passed}/${e.summary.checks} checks passed, ${e.summary.failed} failed`);
-  // 232 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
-  // what needs it and 217 remain — what a user's machine runs (2.0.1: T0-T10; 197 and 180 over T0-T9 before)
-  if (e.summary.checks < 210) fail(`only ${e.summary.checks} checks ran; T0-T10 run 210 at least`);
+  // 243 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
+  // what needs it and 228 remain — what a user's machine runs (2.0.3: ERC-8507 and ERC-8501 add 11; 2.0.1: 217 over T0-T10;
+  // 197 and 180 over T0-T9 before)
+  if (e.summary.checks < 225) fail(`only ${e.summary.checks} checks ran; T0-T10 run 225 at least`);
   const skipped = (e.checks ?? []).filter((c) => /^skipped:/.test(String(c.detail ?? ""))).map((c) => c.name);
   ok(`zk credential path ${e.facts?.["T0.zk"] ?? "?"}, predicate path ${e.facts?.["T0.zk.predicate"] ?? "?"}; ${skipped.length} check(s) skipped${skipped.length ? `: ${skipped.join(", ")}` : ""}`);
   // checks that need no proving material: the tender taken and paid (T3), the channel and the anchors (ERC-8489), the
-  // enrollment (ERC-8490), the swarm, the ruling, the retirement, the skill handed on, and ERC-8523 (2.0.1): the profile,
-  // the self-assessment, the succession, the honest self view, the independent view, an upgrade opening what it reaches
-  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted", "accf.profile", "A.accf.selfAssessed", "accf.succession", "self.honest", "independent.complete", "upgrade.reopened"]) {
+  // enrollment (ERC-8490), the swarm, the ruling, the retirement, the skill handed on, ERC-8523 (2.0.1): the profile,
+  // the self-assessment, the succession, the honest self view, the independent view, an upgrade opening what it reaches, and
+  // 2.0.3: A's admission set up, a denied demander refused with nothing sent, a settlement unaffected, B identified; A's
+  // object record declared and superseded by its skills, A-prime's own
+  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted", "accf.profile", "A.accf.selfAssessed", "accf.succession", "self.honest", "independent.complete", "upgrade.reopened", "A.aaf.set", "A.aaf.denied", "A.aaf.unaffected", "B.aaf.identified", "A.geo.declared", "A.geo.updated", "Aprime.geo.declared"]) {
     const c = (e.checks ?? []).find((c) => c.name === name);
     if (!c) fail(`check ${name} is missing from the evidence`);
     if (!c.pass) fail(`check ${name} failed: ${c.detail ?? ""}`);
@@ -166,7 +169,7 @@ if (command === "pack") {
   const wallet = resolve(walletArg);
   // what the summary tells the user is there (docs/quickstart.md): the cell, its documents, the flow documents the birth writes
   // after it opens the channel (1.0.5: the file name on Windows), the keys, the MCP client configurations
-  for (const f of ["cell.config.json", "connect.md", "quickstart.json", "world.json", "keys/agent.api-key", "documents/manifest.json", "documents/agent-card.json", "documents/registration.json", "documents/aid-document.json", "documents/ard-agent.json", "documents/auf-unit.json", "documents/server.json", "flows/channel.json", "flows/paradigms/cell-source.v1.json", "flows/paradigms/tender-market.v1.json", "meditation/state/root.json", "mcp/claude_desktop_config.json", "mcp/claude-code.mcp.json", "mcp/cursor-mcp.json", "mcp/http-mcp.json"]) {
+  for (const f of ["cell.config.json", "connect.md", "quickstart.json", "world.json", "keys/agent.api-key", "documents/manifest.json", "documents/agent-card.json", "documents/registration.json", "documents/aid-document.json", "documents/ard-agent.json", "documents/auf-unit.json", "documents/server.json", "flows/channel.json", "flows/paradigms/cell-source.v1.json", "flows/paradigms/tender-market.v1.json", "meditation/state/root.json", "admission/policy.json", "admission/scope.json", "geo/object.json", "mcp/claude_desktop_config.json", "mcp/claude-code.mcp.json", "mcp/cursor-mcp.json", "mcp/http-mcp.json"]) {
     if (!existsSync(join(dir, ...f.split("/")))) fail(`the quickstart did not write ${f} under ${dir}`);
   }
   ok("the cell's directory holds its configuration, documents, flow documents, maintenance state, key and MCP configurations");

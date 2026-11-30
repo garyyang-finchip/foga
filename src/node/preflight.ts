@@ -191,6 +191,45 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     }
   }
 
+  // --- admission (ERC-8507), on a world that has the registry and the guard: FOGA's evaluator in the world, the binding adopted
+  //     and the configuration the cell computes now, the two lists in place
+  if (k.admission.available) {
+    try {
+      const a = await import("./admission.js");
+      if (!a.admissionAvailable(node)) row("admission", "the world carries FOGA's identity evaluator", "Warn", "no 8507/FogaIdentityEvaluator in the world file: its maintainer adds it (foga world deploy --resume), then foga cell extend --covenants 8507");
+      else {
+        const d = await a.admissionDesignOf(node);
+        const st = await a.admissionStateOf(node, d);
+        if (!st.binding) row("admission", "the cell's admission binding is adopted", "Warn", `no binding ${d.bindingId.slice(0, 10)}… in the guard: the cell takes tenders without admission (foga cell extend --covenants 8507, or foga admission setup)`);
+        else {
+          const inStep = st.binding.configHash.toLowerCase() === d.configHash.toLowerCase();
+          row("admission", "the cell's admission binding is adopted", st.binding.retired ? "Warn" : "Pass", `${d.bindingId.slice(0, 10)}… v${st.binding.version}${st.binding.retired ? " RETIRED: the cell takes tenders without admission" : ""}`);
+          row("admission", "the binding is the configuration the cell computes", inStep ? "Pass" : "Warn", inStep ? `unidentified demanders ${d.unidentified === "refuse" ? "refused" : "proceed"}; denied refused; identified proceed` : `the guard holds ${st.binding.configHash.slice(0, 10)}…, the configuration says ${d.configHash.slice(0, 10)}… (admission.unidentified ${d.unidentified}: foga admission setup amends it)`);
+          row("admission", "the two lists are in place", st.allow && st.deny ? "Pass" : "Fail", `allow (the identified) ${st.allow ? "present" : "MISSING"}, deny (the owner's) ${st.deny ? "present" : "MISSING"}${st.allow && st.deny ? "" : " (foga admission setup)"}`);
+        }
+      }
+    } catch (e) {
+      row("admission", "the cell's admission binding is adopted", "NotTested", (e as Error).message);
+    }
+  }
+
+  // --- discovery (ERC-8501), on a world that has the registry: the record declared, the declared version the current one
+  if (k.geo.available) {
+    try {
+      const g = await import("./geo.js");
+      const f = g.geoFact(node);
+      if (!f) row("discovery", "the cell's object record is declared", "Warn", "no declaration as far as this node knows (foga cell extend --covenants 8501)");
+      else {
+        const held = await k.geo.declarationOf(f.declarationId);
+        row("discovery", "the cell's object record is declared", held ? "Pass" : "Fail", held ? `${f.declarationId.slice(0, 10)}… (version ${f.version}) by ${held.declarant}` : `the registry holds no declaration ${f.declarationId}`);
+        const plan = await g.objectPlan(node);
+        row("discovery", "the declared record says what the cell is", plan.due ? "Warn" : "Pass", plan.due ? `${plan.reason} (the watcher declares it; foga geo declare now)` : `content ${f.contentHash.slice(0, 10)}…; schema ${plan.problems.length ? `problems: ${plan.problems.join("; ")}` : "valid"}`);
+      }
+    } catch (e) {
+      row("discovery", "the cell's object record is declared", "NotTested", (e as Error).message);
+    }
+  }
+
   // --- completeness (ERC-8523), on a world that has the registries: registered, the profile the program's, the manifest in step,
   //     the account inside the unit's boundary and its grant in force, the statements standing
   if (k.completeness.available) {

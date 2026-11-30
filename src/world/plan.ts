@@ -149,6 +149,8 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: AAF.registry, bundleKey: "agent-allowlist-framework:AAFRegistry", args: () => [], note: "AAF list registry (no constructor arguments)" },
   { id: AAF.guard, bundleKey: "agent-allowlist-framework:AAFGuard", args: () => [], note: "AAF guard: adopt, amend, assess, enforce, admissionOf (no constructor arguments)" },
   { id: AAF.boundAnchorRelation, bundleKey: "agent-allowlist-framework:AAFBoundAnchorRelation", args: (c) => [c.addr("8434/AIDRegistry")], note: "relation source: the anchor bound to an agent identity, over the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to AAF's own fixture registry)" },
+  // 2.0.3: FOGA's evaluator for the default admission (docs/admission.md): the account owns an ERC-8004 identity in the world's registry
+  { id: AAF.identityEvaluator, bundleKey: "foga:FogaIdentityEvaluator", args: (c) => [c.addr("identity8004"), c.addr("8434/AIDRegistry")], note: "FOGA's ERC-8507 evaluator: the subject account owns an agent in the world's ERC-8004 registry (rules registered, active, bound over the world's ERC-8434 registry); the allow list of a cell's default admission" },
 
   // ERC-8523: the two external libraries, the three registries, the three evidence adapters (stateless: the source is named per probe); the interaction gate takes a policy id (genesis T10)
   { id: ACCF.manifestLib, bundleKey: "ai-cell-completeness:ACCFManifestLib", args: () => [], skip: (c) => librariesLinkedUpstream(c, ACCF.units), note: "external library (manifest roots, dependency closures, digests)" },

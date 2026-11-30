@@ -207,7 +207,7 @@ test("MCP over Streamable HTTP and stdio, and the HTTP API, on a born cell", { t
     assert.equal(pub.getNegotiatedProtocolVersion(), "2026-07-28");
     const pubTools = await pub.listTools();
     const pubToolNames = names(pubTools);
-    assert.deepEqual(pubToolNames, ["accf_status", "cell_status", "docs_status", "flow_roles", "flow_status", "identity_resolve", "kya_check", "meditate_status", "propagation_kit", "safety_status", "skill_inspect", "skill_list", "spec_read", "spec_status", "tender_inspect", "tender_list", "tender_precheck_simulate", "world_describe"], "the public's tools: the public reads and the dry run of a pre-check");
+    assert.deepEqual(pubToolNames, ["accf_status", "admission_check", "admission_status", "cell_status", "docs_status", "flow_roles", "flow_status", "geo_status", "identity_resolve", "kya_check", "meditate_status", "propagation_kit", "safety_status", "skill_inspect", "skill_list", "spec_read", "spec_status", "tender_inspect", "tender_list", "tender_precheck_simulate", "world_describe"], "the public's tools: the public reads and the dry run of a pre-check");
     const statusTool = pubTools.tools.find((x) => x.name === "cell_status")!;
     assert.equal(statusTool.annotations?.readOnlyHint, true);
     assert.equal((statusTool.outputSchema as { type?: string })?.type, "object");

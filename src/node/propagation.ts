@@ -1,6 +1,8 @@
 import type { Node } from "./node.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { endpointsOf } from "../a2a/card.js";
+import { admissionAvailable, admissionFact } from "./admission.js";
+import { geoAvailable, geoFact } from "./geo.js";
 import { COMPLETENESS_FACTS, profileChoice, type PolicyFact, type UnitFact } from "./completeness.js";
 import { cellChannelId, marketOf } from "./flows.js";
 import { PACKAGE_NAME } from "../util/version.js";
@@ -100,6 +102,16 @@ export interface PropagationManifest {
    */
   completeness: { registries: { units: string; profiles: string; statements: string }; unit: string | null; profile: string | null; policy: string | null; documents: string | null; note: string } | null;
   /**
+   * Who the cell takes tenders from (ERC-8507, 2.0.3), when its world has the registry, the guard and FOGA's evaluator: the
+   * binding, its two lists, the unidentified rule and where the documents the binding commits to are served. Null otherwise.
+   */
+  admission: { registry: string; guard: string; evaluator: string; binding: string | null; lists: { allow: string; deny: string } | null; unidentified: string; documents: string | null; note: string } | null;
+  /**
+   * The cell's object record (ERC-8501, 2.0.3), when its world has the GEOF registry: the declaration this node made last, the
+   * subject it is bound to, and where the record and its earlier versions are served. Null otherwise.
+   */
+  geo: { registry: string; declaration: string | null; subjectId: string | null; contentHash: string | null; documents: string | null; note: string } | null;
+  /**
    * The services around the covenants, free and (later) paid, as the program's maintainer lists them: a pointer this
    * cell's operator may keep, replace with a catalog of their own, or drop (`presence.services`). Visible and
    * declinable, like everything else here; a `planned` offer is not for sale yet.
@@ -183,6 +195,37 @@ export function buildPropagationManifest(node: Node, o: { version: string; skill
     maintenance: maintenanceOf(node, base),
     flows: flowsOf(node, base),
     completeness: completenessOf(node, base),
+    admission: admissionOf(node, base),
+    geo: geoOf(node, base),
+  };
+}
+
+function geoOf(node: Node, base: string | null): PropagationManifest["geo"] {
+  if (!geoAvailable(node)) return null;
+  const f = geoFact(node);
+  return {
+    registry: node.kernel.geo.address,
+    declaration: f?.declarationId ?? null,
+    subjectId: f?.subjectId ?? null,
+    contentHash: f?.contentHash ?? null,
+    documents: base && f ? `${base}/documents/geo/object.json` : null,
+    note: "ERC-8501: the cell's account declared one Object record (kind agent) about itself — its identifiers and the records that back it — and declares a new version, superseding the last, only when that changes. A declaration proves only that the cell submitted it; engines cite it by opening observation processes over it.",
+  };
+}
+
+function admissionOf(node: Node, base: string | null): PropagationManifest["admission"] {
+  if (!admissionAvailable(node)) return null;
+  const k = node.kernel;
+  const fact = admissionFact(node);
+  return {
+    registry: k.admission.registryAddress,
+    guard: k.admission.guardAddress,
+    evaluator: k.admission.evaluatorAddress,
+    binding: fact?.bindingId ?? null,
+    lists: fact ? { allow: fact.allowListId, deny: fact.denyListId } : null,
+    unidentified: node.config.admission.unidentified,
+    documents: base && fact ? `${base}/documents/admission/` : null,
+    note: "ERC-8507: the cell's account adopted one binding in the world's guard over two lists it manages — the identified (an ERC-8004 agent the demander owns, presented by its ERC-8434 anchor) and the owner's deny list. A denied demander is refused, an identified one proceeds, an unidentified one as `unidentified` says; the cell asks the guard (a view) before every new commitment.",
   };
 }
 

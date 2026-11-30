@@ -78,6 +78,8 @@ export const EXTENSIONS: Record<string, Extension> = {
       { id: AAF.guard, bundleKey: "agent-allowlist-framework:AAFGuard", interfaceId: AAF_INTERFACE_IDS.IAAFGuard },
       // the relation source does not answer ERC-165; a world may run without it (admission policies that name no relation)
       { id: AAF.boundAnchorRelation, bundleKey: "agent-allowlist-framework:AAFBoundAnchorRelation", interfaceId: null, optional: true },
+      // 2.0.3: FOGA's identity evaluator, the allow list's module in every cell's admission (deployed by the world's maintainer)
+      { id: AAF.identityEvaluator, bundleKey: "foga:FogaIdentityEvaluator", interfaceId: AAF_INTERFACE_IDS.IAAFEvaluator },
     ],
   },
   "8523": {

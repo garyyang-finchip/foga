@@ -1,24 +1,24 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-11-30T06:15:32.613Z",
+  "at": "2026-11-30T15:04:50.293Z",
   "world": {
-    "worldId": "anvil-31337-20261130T061359Z",
+    "worldId": "anvil-31337-20261130T150331Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
     "mode": "deployed",
-    "bundleHash": "0xee3113bef0461d3137733f91ca1687257ebe2ef48e56da23104a520b96bc8d83"
+    "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a"
   },
   "source": {
     "rpc": "http://127.0.0.1:8545",
-    "collectedAt": "2026-11-30T06:15:32.510Z",
+    "collectedAt": "2026-11-30T15:04:50.204Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 347
+    "blockNumber": 364
   },
-  "bundleHash": "0xee3113bef0461d3137733f91ca1687257ebe2ef48e56da23104a520b96bc8d83",
+  "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a",
   "layers": {
     "1": "chain and code: the address holds code on the expected chain",
     "2": "interfaces: ERC-165 declarations against the interfaces the contract is built from",
@@ -2121,6 +2121,28 @@
     },
     {
       "layer": 1,
+      "subject": "8507/FogaIdentityEvaluator",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "3251 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8507/FogaIdentityEvaluator",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 3,
+      "subject": "8507/FogaIdentityEvaluator",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x1536ac6c820305067a0448bc775b049f19f04ce3074965f0996c9681be3d7259",
+      "actual": "0x1536ac6c820305067a0448bc775b049f19f04ce3074965f0996c9681be3d7259",
+      "detail": "3251 bytes, 0.8.30+commit.73712a01"
+    },
+    {
+      "layer": 1,
       "subject": "8523/ACCFManifestLib",
       "check": "code",
       "verdict": "Pass",
@@ -2794,43 +2816,59 @@
     },
     {
       "layer": 4,
+      "subject": "8507/FogaIdentityEvaluator",
+      "check": "identityRegistry",
+      "verdict": "Pass",
+      "expected": "0x5FbDB2315678afecb367f032d93F642f64180aa3 (identity8004)",
+      "actual": "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+    },
+    {
+      "layer": 4,
+      "subject": "8507/FogaIdentityEvaluator",
+      "check": "aidRegistry",
+      "verdict": "Pass",
+      "expected": "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e (8434/AIDRegistry)",
+      "actual": "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
+    },
+    {
+      "layer": 4,
       "subject": "8523/ACCFStatementRegistry",
       "check": "units",
       "verdict": "Pass",
-      "expected": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe (8523/ACCFUnitRegistry)",
-      "actual": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe"
+      "expected": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f (8523/ACCFUnitRegistry)",
+      "actual": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f"
     },
     {
       "layer": 4,
       "subject": "8523/ACCFStatementRegistry",
       "check": "profiles",
       "verdict": "Pass",
-      "expected": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f (8523/ACCFProfileRegistry)",
-      "actual": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f"
+      "expected": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d (8523/ACCFProfileRegistry)",
+      "actual": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d"
     },
     {
       "layer": 4,
       "subject": "8525/FHEIFLedger",
       "check": "registry",
       "verdict": "Pass",
-      "expected": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823 (8525/FHEIFRegistry)",
-      "actual": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823"
+      "expected": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2 (8525/FHEIFRegistry)",
+      "actual": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2"
     },
     {
       "layer": 4,
       "subject": "8525/FHEIFGrantAuthorizer",
       "check": "registry",
       "verdict": "Pass",
-      "expected": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823 (8525/FHEIFRegistry)",
-      "actual": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823"
+      "expected": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2 (8525/FHEIFRegistry)",
+      "actual": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2"
     },
     {
       "layer": 5,
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261130T061359Z (chain 31337)",
-      "actual": "anvil-31337-20261130T061359Z (chain 31337), until T10, 232 checks, 0 failed, ran 2026-11-30T06:15:32.277Z"
+      "expected": "anvil-31337-20261130T150331Z (chain 31337)",
+      "actual": "anvil-31337-20261130T150331Z (chain 31337), until T10, 243 checks, 0 failed, ran 2026-11-30T15:04:49.967Z"
     },
     {
       "layer": 5,
@@ -2953,10 +2991,10 @@
       "layer": 5,
       "subject": "ERC-8501",
       "check": "semantic validation",
-      "verdict": "NotTested",
+      "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "0 pass, 0 fail, 0 skipped",
-      "detail": "no genesis check exercises ERC-8501 in this evidence (until T10)"
+      "actual": "4 pass, 0 fail, 0 skipped",
+      "detail": "4/4 checks pass over T1, T2, T9"
     },
     {
       "layer": 5,
@@ -2971,10 +3009,10 @@
       "layer": 5,
       "subject": "ERC-8507",
       "check": "semantic validation",
-      "verdict": "NotTested",
+      "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "0 pass, 0 fail, 0 skipped",
-      "detail": "no genesis check exercises ERC-8507 in this evidence (until T10)"
+      "actual": "7 pass, 0 fail, 0 skipped",
+      "detail": "7/7 checks pass over T1, T3, T9"
     },
     {
       "layer": 5,
@@ -3058,10 +3096,10 @@
     }
   ],
   "summary": {
-    "Pass": 355,
+    "Pass": 362,
     "Fail": 0,
     "Unknown": 2,
-    "NotTested": 4,
+    "NotTested": 2,
     "NotApplicable": 30
   },
   "perContract": {
@@ -3499,78 +3537,85 @@
       "layer3": "Pass",
       "layer4": "Pass"
     },
-    "8523/ACCFManifestLib": {
+    "8507/FogaIdentityEvaluator": {
       "address": "0xB0D4afd8879eD9F52b28595d31B441D079B2Ca07",
       "layer1": "Pass",
-      "layer2": "NotApplicable",
+      "layer2": "Pass",
       "layer3": "Pass",
-      "layer4": "NotApplicable"
+      "layer4": "Pass"
     },
-    "8523/ACCFGrantLib": {
+    "8523/ACCFManifestLib": {
       "address": "0x162A433068F51e18b7d13932F27e66a3f99E6890",
       "layer1": "Pass",
       "layer2": "NotApplicable",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "8523/ACCFUnitRegistry": {
+    "8523/ACCFGrantLib": {
       "address": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
       "layer1": "Pass",
-      "layer2": "Pass",
+      "layer2": "NotApplicable",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "8523/ACCFProfileRegistry": {
+    "8523/ACCFUnitRegistry": {
       "address": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "8523/ACCFStatementRegistry": {
+    "8523/ACCFProfileRegistry": {
       "address": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8523/ACCFStatementRegistry": {
+      "address": "0xdbC43Ba45381e02825b14322cDdd15eC4B3164E6",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
       "layer4": "Pass"
     },
     "8523/ACCFAdapter8419": {
-      "address": "0xdbC43Ba45381e02825b14322cDdd15eC4B3164E6",
-      "layer1": "Pass",
-      "layer2": "NotApplicable",
-      "layer3": "Pass",
-      "layer4": "NotApplicable"
-    },
-    "8523/ACCFAdapter8468": {
       "address": "0x04C89607413713Ec9775E14b954286519d836FEf",
       "layer1": "Pass",
       "layer2": "NotApplicable",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "8523/ACCFAdapter8490": {
+    "8523/ACCFAdapter8468": {
       "address": "0x4C4a2f8c81640e47606d3fd77B353E87Ba015584",
       "layer1": "Pass",
       "layer2": "NotApplicable",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "8525/FHEIFRegistry": {
+    "8523/ACCFAdapter8490": {
       "address": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8525/FHEIFRegistry": {
+      "address": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
     "8525/FHEIFLedger": {
-      "address": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
+      "address": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
       "layer4": "Pass"
     },
     "8525/FHEIFGrantAuthorizer": {
-      "address": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
+      "address": "0xDC11f7E700A4c898AE5CAddB1082cFfa76512aDD",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",

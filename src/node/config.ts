@@ -327,6 +327,35 @@ export const CompletenessSchema = z.object({
   dir: z.string().default("completeness"),
 });
 
+/**
+ * ERC-8507 admission (2.0.3, docs/admission.md): who the cell takes tenders from. The account adopts one binding in the
+ * world's guard over two lists it manages — the identified (FOGA's evaluator over the ERC-8004 registry) and the owner's
+ * deny list — and the cell asks the guard before every new commitment. A denied demander is refused; an identified one
+ * proceeds; an unidentified one proceeds or is refused as `unidentified` says.
+ */
+export const AdmissionSchema = z.object({
+  /** Set the admission up at birth (on a world that has the registry, the guard and FOGA's evaluator) and gate the taking of tenders by it. */
+  auto: z.boolean().default(true),
+  /** A demander that presents no ERC-8004 identity: "proceed" (the default — the cell takes tenders from anyone not denied) or "refuse". A change is sent by the owner (foga cell owner admission_setup amends the binding). */
+  unidentified: z.enum(["proceed", "refuse"]).default("proceed"),
+  /** Where the admission documents live (scope, criteria, lists, policy), relative to the configuration's directory. */
+  dir: z.string().default("admission"),
+});
+
+/**
+ * ERC-8501 declaration (2.0.3, docs/geo.md): the cell's Object record in the world's GEOF registry — what it is, where it is
+ * reached, the records that back it. Declared at birth (the owner, through the account) and again by the operator, through
+ * the account, when what the record says changes: the new version supersedes the last; nothing changed is nothing sent.
+ */
+export const GeoSchema = z.object({
+  /** Declare at birth and keep the record current on the node's ticks and after the acts that change it; off: only when commanded (foga geo declare). */
+  auto: z.boolean().default(true),
+  /** How often the watcher compares the record it would declare with the one declared (seconds of wall time; reads only unless it changed). */
+  checkEverySeconds: z.number().int().min(60).default(3600),
+  /** Where the record is kept (the current one and every version by its content hash), relative to the configuration's directory. */
+  dir: z.string().default("geo"),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -349,6 +378,10 @@ export const CellConfigSchema = z.object({
   flows: FlowsSchema.prefault({}),
   /** ERC-8523 completeness (2.0.1): the unit record, the manifest in step with the configuration, the self-assessment kept current. */
   completeness: CompletenessSchema.prefault({}),
+  /** ERC-8507 admission (2.0.3): the binding the cell's tenders are taken under, the owner's deny list, the unidentified rule. */
+  admission: AdmissionSchema.prefault({}),
+  /** ERC-8501 declaration (2.0.3): the cell's Object record, declared at birth and kept current. */
+  geo: GeoSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

@@ -9,6 +9,10 @@ function evidence(checks: GenesisEvidenceFile["checks"]): GenesisEvidenceFile {
 test("checks are attributed to the standards their names exercise, with the step as fallback", () => {
   assert.deepEqual(ercsOf({ step: "T1", name: "A.kya.S_cred.level4", pass: true, detail: "" }), ["8419"]);
   assert.deepEqual(ercsOf({ step: "T6", name: "ruling.sustained", pass: true, detail: "" }), ["8471"]);
+  // 2.0.3: the admission and the object record
+  assert.deepEqual(ercsOf({ step: "T3", name: "A.aaf.denied", pass: true, detail: "" }), ["8507"]);
+  assert.deepEqual(ercsOf({ step: "T2", name: "A.geo.updated", pass: true, detail: "" }), ["8501"]);
+  assert.deepEqual(ercsOf({ step: "T9", name: "Aprime.geo.declared", pass: true, detail: "" }), ["8501"]);
   assert.ok(ercsOf({ step: "T7", name: "bypass.reverted", pass: true, detail: "" }).includes("8468"));
   assert.ok(ercsOf({ step: "T5", name: "nd.claimUnjudged", pass: true, detail: "" }).includes("8436"));
   assert.deepEqual(ercsOf({ step: "T8", name: "something.else", pass: true, detail: "" }), ["8454"]);

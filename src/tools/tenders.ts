@@ -8,6 +8,7 @@ import { chainById } from "../core/chains.js";
 import { hashlock, nativeTerms, SubmissionStatus } from "../core/tenders.js";
 import { runExtractIsolated, runProbeIsolated } from "../genesis/skill-runner.js";
 import { PROBE_RPC_FAILURE, PROBE_STATE_GONE, RECENT_BLOCKS, blocksBehind, type ProbeInput } from "../genesis/probe.js";
+import { admissionGate } from "../node/admission.js";
 import { marketOf, roleNow } from "../node/flows.js";
 import type { Node } from "../node/node.js";
 import { ok, refused, safetyGate, skillGate, tenderGates, type Gate } from "../node/policy.js";
@@ -77,6 +78,10 @@ async function takingGates(node: Node, view: TenderView): Promise<Gate[]> {
   const gates: Gate[] = [];
   const [aidState, status] = await Promise.all([k.aid.stateName(cell.address), cell.status()]);
   gates.push(safetyGate(aidState, status, "commitment"));
+  // ERC-8507 (2.0.3): the demander under the cell's admission binding — the guard's assessment, a view: nothing recorded,
+  // nothing sent. Said right after the cell's own state, so a refused demander is refused for who it is, before what it asks.
+  const admission = await admissionGate(node, view.demander);
+  if (admission) gates.push(admission);
   const held = await node.heldSkills();
   gates.push(skillGate(node.config, { skill: view.facts.skill, packageHash: view.facts.packageHash }, held.map((h) => ({ name: h.name, packageHash: h.packageHash }))));
   gates.push(...tenderGates(node.config, view.facts, { now: await node.now() }, node.acceptance));
@@ -109,11 +114,11 @@ async function takingGates(node: Node, view: TenderView): Promise<Gate[]> {
 export const tender_precheck: ActCapability = {
   name: "tender_precheck",
   title: "Pre-check a tender",
-  description: "Every gate the cell passes before taking a tender: anchor ACTIVE and binding Satisfied, the skill held and offered with the committed package, the policy on reward and deadlines, the acceptance authority, the hashlock commitment, the demander's SUBMIT role in the tender market when the policy requires it (ERC-8489, four-valued), the budget. Writes a decision record; sends nothing.",
+  description: "Every gate the cell passes before taking a tender: anchor ACTIVE and binding Satisfied, the demander's admission under the cell's ERC-8507 binding (when it has one), the skill held and offered with the committed package, the policy on reward and deadlines, the acceptance authority, the hashlock commitment, the demander's SUBMIT role in the tender market when the policy requires it (ERC-8489, four-valued), the budget. Writes a decision record; sends nothing.",
   action: "act",
   visibility: "public",
   principal: "cell",
-  ercs: [8414, 8434, 8468, 8338, 8489],
+  ercs: [8414, 8434, 8468, 8338, 8489, 8507],
   input: z.object({ tokenId: zUint }),
   output: z.object({ tokenId: zUint, jobId: z.string(), gates: z.array(GateSchema), tender: TenderOutputSchema }),
   async plan({ node }, { tokenId }) {
