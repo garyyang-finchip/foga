@@ -1,7 +1,7 @@
 name: release check
 
 # The cross-platform release gate: the npm tarball of this tree (or a published version, on demand) installed and run the
-# way a user runs it — `foga demo --genesis T9`, `foga quickstart --exit` — on Linux (x64, arm64), macOS (Apple silicon,
+# way a user runs it — `foga demo --genesis T10`, `foga quickstart --exit` — on Linux (x64, arm64), macOS (Apple silicon,
 # Intel) and Windows (PowerShell, Git Bash), on every supported Node line. ci.yml is the engineering gate (the suite, the
 # contracts, the genesis with both ZK paths, Loop D, the pack smoke) on one Linux box; this is the gate on what ships,
 # where it ships. A release is tagged when both are green. scripts/release-smoke.mjs holds the assertions.
@@ -144,8 +144,8 @@ jobs:
         id: where
         run: node scripts/release-smoke.mjs where
 
-      - name: foga demo --genesis T9 (anvil started by the program, the local world, the doctor, T0-T9 with the skill worker in T3; what the Windows reports ran)
-        run: foga demo --genesis T9
+      - name: foga demo --genesis T10 (anvil started by the program, the local world, the doctor, T0-T10 with the skill worker in T3; what the Windows reports ran)
+        run: foga demo --genesis T10
 
       - name: The genesis evidence (no check failed; the chain-side checks passed; the skill worker ran)
         run: node scripts/release-smoke.mjs genesis
