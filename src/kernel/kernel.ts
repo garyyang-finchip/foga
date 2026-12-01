@@ -1,6 +1,7 @@
 import { Contract, Interface, Wallet, getCreateAddress, type ContractRunner, type TransactionReceipt } from "ethers";
 import { Admission } from "../core/aaf.js";
 import { Aito } from "../core/aito.js";
+import { Fheif } from "../core/fheif.js";
 import { Completeness } from "../core/accf.js";
 import { ACDF } from "../core/acdf.js";
 import { ADRF } from "../core/adrf.js";
@@ -68,6 +69,8 @@ export class Kernel {
   readonly geo: Geo;
   /** ERC-8506 inference metering (the records registry, the home ledger); an extension until FOGA-Cell-v3 — `aito.available` says whether this world has both. */
   readonly aito: Aito;
+  /** ERC-8525 confidential interactions (the registry, the ledger, the grant authorizer); `fheif.available` says whether this world has all three. */
+  readonly fheif: Fheif;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -102,6 +105,7 @@ export class Kernel {
     this.admission = new Admission(world);
     this.geo = new Geo(world);
     this.aito = new Aito(world);
+    this.fheif = new Fheif(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;
       try {

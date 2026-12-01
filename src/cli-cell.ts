@@ -142,6 +142,14 @@ export const CELL_USAGE = `
                                                  conclusion (--keep writes documents/completeness/economics.json where the node serves it)
   foga economics replenish --resource gas|inference|hosting [--amount-wei <n>] --config … [--wallet <dir>]   the owner carries out the declared
                                                  replenishment path from the cell's own income (economics.replenishment); refused when nothing is due
+  foga confidential status --config … [--rpc <url>]   ERC-8525: the profile the cell declares (test-only: it protects nothing), whether its part
+                                                 through the account is open, and what it did as an executor, a re-executor and a holder
+  foga confidential profile --config … [--wallet <dir>]   the owner declares the test-only profile (found, or registered through the account)
+                                                 and opens the operator's part; no scope is opened
+  foga confidential execute --operation <id> | reexecute --operation <id> | attest --disclosure <id> --config … [--wallet <dir>]
+                                                 the operator, through the account: carry out an admitted operation named to the account (the test-only
+                                                 backend; one it cannot carry out is reported failed), run one again and record the evidence when the bytes
+                                                 agree, attest a release as a holder after the ledger says it still stands (a refusal sends nothing)
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -508,7 +516,28 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           const st = await catalog.invoke(node, "inference_status", {}, OPERATOR_CALLER);
           results[c] = { world: ext, issued, status: st.ok ? st.output : st.reason };
         }
-        if (!["8490", "8489", "8523", "8507", "8501", "8506"].includes(c)) {
+        if (c === "8525") {
+          // 2.1.0: the owner declares the test-only profile (found on the registry, or registered through the account) and
+          // opens the operator's part (the `confidential` group); no scope is opened — a cell that takes part in no
+          // confidential interaction holds none
+          let declared: unknown;
+          const r = await catalog.invoke(node, "confidential_profile", {}, OPERATOR_CALLER, { mode: "act" });
+          if (r.ok) {
+            declared = r.output;
+            const o = r.output as { profileId: string; registrant: string; steps: string[] };
+            log(`extend ${c}: ${o.steps.length ? o.steps.join(", ") : "nothing to send"} — the test-only profile ${o.profileId.slice(0, 16)}… (registrant ${o.registrant}); it protects nothing; no scope opened (job ${r.jobId})`);
+          } else if (/is declared/.test(r.reason)) {
+            declared = { complete: r.reason };
+            log(`extend ${c}: ${r.reason}; nothing sent`);
+          } else {
+            print({ ...results, [c]: { world: ext, declared: r } });
+            process.exitCode = r.gate === "pending" ? 3 : 2;
+            return;
+          }
+          const st = await catalog.invoke(node, "confidential_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, declared, status: st.ok ? st.output : st.reason };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525"].includes(c)) {
           // 2.0.0: the covenants enter the cell's address book; the acts under each (the backend of ERC-8525) come with that
           // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
@@ -833,6 +862,48 @@ export async function economicsCommand(verb: string | undefined, _rest: string[]
       print({ ok: true, output: report });
       return;
     }
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** `foga confidential <verb> …`: the ERC-8525 capabilities (docs/confidential.md): the status is a read; the profile is the owner's; the rest the operator's. */
+export async function confidentialCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    status: { capability: "confidential_status", role: "none" },
+    profile: { capability: "confidential_profile", role: "owner" },
+    execute: { capability: "confidential_execute", role: "operator" },
+    reexecute: { capability: "confidential_reexecute", role: "operator" },
+    attest: { capability: "confidential_attest", role: "operator" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga confidential status/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 8).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of [["operation", "operationId"], ["disclosure", "disclosureId"], ["job-id", "jobId"]] as const) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  if ((verb === "execute" || verb === "reexecute") && !input.operationId) fail(`--operation <id> is required for confidential ${verb}`);
+  if (verb === "attest" && !input.disclosureId) fail("--disclosure <id> is required for confidential attest");
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
     const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
     print(result);
     if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;

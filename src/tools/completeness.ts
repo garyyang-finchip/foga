@@ -356,7 +356,7 @@ export const COMPLETENESS_CAPABILITIES = [accf_status, accf_register, accf_recon
  * allow-list, the covenants the cell uses — its admission binding and its object record, 2.0.3): when the node holds the operator's key and the cell has a unit, the manifest is committed again at once, so
  * the statements that depend on the change stop applying now rather than at the watcher's next look.
  */
-export const RECONCILE_AFTER = ["skill_mint", "skill_update", "spec_adopt", "meditate_enroll", "meditate_policy", "scope_complete", "flow_open", "admission_setup", "geo_declare", "inference_series_issue", "inference_bind"];
+export const RECONCILE_AFTER = ["skill_mint", "skill_update", "spec_adopt", "meditate_enroll", "meditate_policy", "scope_complete", "flow_open", "admission_setup", "geo_declare", "inference_series_issue", "inference_bind", "confidential_profile"];
 
 export function reconcileFollowUp(): import("./catalog.js").AfterAct {
   return async (node, caller, catalog) => {

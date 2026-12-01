@@ -4,6 +4,7 @@ import { COMPLETENESS_FACTS, formatEvaluation, profileChoice, type EvaluationFac
 import { admissionAvailable, admissionFact } from "./admission.js";
 import { geoAvailable, geoFact } from "./geo.js";
 import { authorizationFor, inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
+import { confidentialActs, confidentialAvailable, profileFact } from "./confidential.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
@@ -73,6 +74,19 @@ export interface CellCard {
    * deterministic runner's receipts deduct nothing (the drill).
    */
   inference: { ledger: string; series: { model: string; seriesId: string; supply: string; acceptance: string; authorization: { cap: string; validUntil: number } | null }[]; requests: { settled: number; released: number; open: number }; status: string } | null;
+  /**
+   * The cell's part in confidential interactions (ERC-8525, 2.1.0), from what the node keeps — the profile it declares (the
+   * test-only profile: it protects nothing), what it did as an executor, a re-executor and a holder — with no chain call; null
+   * on a world without the registry, the ledger and the authorizer. The cell claims no confidentiality.
+   */
+  confidential: { ledger: string; profileId: string | null; evaluationClass: string | null; confidentialityClaimed: false; acts: { executed: number; reexecuted: number; attested: number; refused: number }; status: string } | null;
+  /**
+   * Three facts, each judged by its own authority and none derived from another (2.1.0): the specification the cell
+   * operates under (the ERC-8468 binding registry), the program's integration of the seventeen covenants (its genesis and
+   * the doctor's layer 5, not this cell), and the cell's completeness (computed by the ERC-8523 registry under a policy:
+   * the cell's own, or any consumer's).
+   */
+  facts: { specification: string; integration: string; completeness: string };
   program: { package: string; version: string; join: string };
 }
 
@@ -120,8 +134,33 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     admission: admissionOf(node),
     geo: geoOf(node),
     inference: inferenceOf(node),
+    confidential: confidentialOf(node),
+    facts: factsOf(node, o.version),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
   };
+}
+
+function factsOf(node: Node, version: string): CellCard["facts"] {
+  const id = node.config.identity;
+  const under = Math.max(id.safety.version, id.adopted?.version ?? 0);
+  const c = completenessOf(node);
+  return {
+    specification: `FOGA-Cell-v${under}${id.adopted && id.adopted.version > id.safety.version ? ` adopted by the runtime (binding ${id.adopted.bindingId.slice(0, 10)}…; the account enforces v${id.safety.version})` : " bound by the account"} — the ERC-8468 binding registry judges it (spec_status)${under < FOGA_CELL_SPEC_VERSION ? `; this program is v${FOGA_CELL_SPEC_VERSION} (foga cell adopt)` : ""}`,
+    integration: `the program's integration of the seventeen covenants is judged by its genesis (T0-T11) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
+    completeness: c?.self ? `the cell's own view: ${formatEvaluation(c.self)}; an independent view is any consumer's policy (accf_status --policy <id>) — adopting a specification does not make a cell complete` : "not assessed yet: the ERC-8523 registry computes it under a policy (accf_status)",
+  };
+}
+
+function confidentialOf(node: Node): CellCard["confidential"] {
+  if (!confidentialAvailable(node)) return null;
+  const fact = profileFact(node);
+  const acts = confidentialActs(node);
+  const count = (kind: string) => acts.filter((a) => a.kind === kind).length;
+  const counts = { executed: count("executed"), reexecuted: count("re-executed"), attested: count("attested"), refused: count("refused") };
+  const status = fact
+    ? `the test-only profile ${fact.profileId.slice(0, 12)}… declared (plain bits: it protects nothing, and no confidentiality is claimed); ${counts.executed} operation(s) carried out, ${counts.reexecuted} re-executed, ${counts.attested} release(s) attested after the ledger was asked again; no scope of its own — the parties of an interaction open one`
+    : "no profile declared: the cell takes part in no confidential interaction (foga cell extend --covenants 8525)";
+  return { ledger: node.kernel.fheif.ledgerAddress, profileId: fact?.profileId ?? null, evaluationClass: fact ? "fheif.evaluation.test-only" : null, confidentialityClaimed: false, acts: counts, status };
 }
 
 function inferenceOf(node: Node): CellCard["inference"] {
@@ -252,7 +291,9 @@ export function formatCard(c: CellCard): string {
   if (c.maintenance) lines.push(`  upkeep    ERC-8490 registry ${c.maintenance.registry}: ${c.maintenance.stateVersion ? `state version ${c.maintenance.stateVersion}, policy v${c.maintenance.policyVersion ?? "?"}${c.maintenance.lastCycle ? `, last cycle ${c.maintenance.lastCycle}` : ""}` : "not enrolled"} — the registry judges timeliness, the record says what was checked`);
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
   if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
+  if (c.confidential) lines.push(`  confidential ERC-8525: ${c.confidential.profileId ? `the test-only profile ${c.confidential.profileId.slice(0, 12)}… (it protects nothing; nothing is claimed confidential); ${c.confidential.acts.executed} operation(s) carried out, ${c.confidential.acts.attested} release(s) attested` : "no profile declared"} — confidential_status says what it did`);
   if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
+  lines.push(`  facts     specification: ${c.facts.specification.split(" — ")[0]} · integration: judged by the program's genesis and doctor · completeness: ${c.facts.completeness.split(";")[0]}`);
   lines.push(`  program   ${c.program.package} ${c.program.version} — become one too:  ${c.program.join}`);
   return lines.join("\n");
 }

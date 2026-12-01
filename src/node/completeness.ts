@@ -70,11 +70,12 @@ import { admissionFact } from "./admission.js";
 import { ECONOMICS_FILE, economicsReport, replenishmentRules } from "./economics.js";
 import { geoFact, nodeScopeGroups } from "./geo.js";
 import { inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
+import { profileFact } from "./confidential.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
-import { FOGA_COVENANTS } from "./propagation.js";
+import { TWELVE_COVENANTS } from "./propagation.js";
 
 /**
  * ERC-8523 in the node (docs/completeness.md): the cell's unit record and what keeps it true. The owner registers the
@@ -223,9 +224,10 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   if (!account) throw new Error(`cell ${cfg.name} has no account yet`);
   const inWorld = node.world.covenants();
   // the covenants the cell uses: the base set its world carries, ERC-8501 once it declared its object record and ERC-8507 once
-  // its admission binding is adopted (2.0.3), ERC-8506 once it holds a series to meter its inference under (2.0.5), ERC-8523
+  // its admission binding is adopted (2.0.3), ERC-8506 once it holds a series to meter its inference under (2.0.5), ERC-8525
+  // once it declares the profile its backend runs (2.1.0), ERC-8523
   const series = inferenceAvailable(node) ? seriesFacts(node) : [];
-  const covenants = [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523"];
+  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : [])];
   const rules = replenishmentRules(node);
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);

@@ -1,12 +1,12 @@
 {
   "schema": "foga.world/1",
-  "worldId": "anvil-31337-20261201T050119Z",
+  "worldId": "anvil-31337-20261201T064251Z",
   "name": "local",
   "network": "anvil",
   "chainId": 31337,
   "mode": "deployed",
   "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a",
-  "batch": "2026-12-01T05:01:19.406Z",
+  "batch": "2026-12-01T06:42:51.870Z",
   "forkSourceBlock": null,
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "identity8004": {

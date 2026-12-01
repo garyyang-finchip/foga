@@ -20,7 +20,7 @@ const uint = z.string().regex(/^\d+$/, "a decimal integer");
 const decimal = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/, "a non-negative decimal as a string");
 
 export const SafetySchema = z.object({
-  /** The ASF specification the cell's account is bound to; `foga cell init` publishes the owner's specification (versions 1 and 2) and fills this in when absent (version 2 since 1.0.0). */
+  /** The ASF specification the cell's account is bound to; `foga cell init` makes the owner's specification whole (versions 1 to 3) and fills this in when absent (version 3 since 2.1.0, version 2 from 1.0.0). */
   specId: bytes32.optional(),
   version: z.number().int().positive().default(1),
   contentHash: bytes32.optional(),
@@ -450,6 +450,18 @@ export const EconomicsSchema = z.object({
     .optional(),
 });
 
+/**
+ * The cell's part in confidential interactions (ERC-8525, 2.1.0, docs/confidential.md): where the documents it writes are
+ * kept (the profile, the objects it proposes as an executor, its re-execution reports, the records of the releases it
+ * attested), and the block an object's event is searched from on an endpoint that refuses long ranges.
+ */
+export const ConfidentialSchema = z.object({
+  /** Declare the test-only profile at birth on a world that has the contracts (and open the account's part); no scope is opened. */
+  auto: z.boolean().default(true),
+  dir: z.string().default("confidential"),
+  fromBlock: z.number().int().min(0).optional(),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -480,6 +492,7 @@ export const CellConfigSchema = z.object({
   inference: InferenceSchema.prefault({}),
   /** The economics report (2.0.5): window, rates, declared costs, the replenishment path. */
   economics: EconomicsSchema.prefault({}),
+  confidential: ConfidentialSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

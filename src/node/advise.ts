@@ -1,6 +1,17 @@
 import { getAddress } from "ethers";
 import type { Node } from "./node.js";
 import { newCellConfig } from "./config.js";
+import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
+
+/** Whether the node keeps what an extension with a covenant of 2.0 left (offline: the store's facts and the configuration). */
+function extended(node: Node, covenant: "8523" | "8507" | "8501" | "8506" | "8525"): boolean {
+  const fact = (k: string) => node.store.getFact(k) !== undefined && node.store.getFact(k) !== null;
+  if (covenant === "8523") return fact("accf.unit");
+  if (covenant === "8507") return fact("aaf.admission");
+  if (covenant === "8501") return fact("geo.object");
+  if (covenant === "8506") return (node.store.getFact<unknown[]>("aito.series") ?? []).length > 0;
+  return fact("fheif.profile");
+}
 
 /**
  * Advice for a cell that already runs (design memo, section 10, the progressive-hardening refinement). The first run
@@ -124,6 +135,21 @@ export function adviseCell(node: Node): Advice[] {
       title: "List the cell in the MCP registry so agents find it by search.",
       why: "The registry is the free discovery route beside this manifest and the card; a listing names the npm package and this cell's remote.",
       how: "`foga cell docs build` writes this cell's server.json; `mcp-publisher login github` then `mcp-publisher publish` from that directory (docs/og-deployment.md).",
+    });
+  }
+
+  // 2.1.0: a born cell that operates under an earlier version of its specification takes FOGA-Cell-v3 in three steps (the
+  // world file's covenants and the store's facts are local reads, like the rest of this module)
+  const operatesUnder = Math.max(id.safety.version, id.adopted?.version ?? 0);
+  if (id.account && operatesUnder < FOGA_CELL_SPEC_VERSION) {
+    const inWorld: string[] = typeof node.world.covenants === "function" ? node.world.covenants() : [];
+    const lacks = (["8523", "8507", "8501", "8506", "8525"] as const).filter((c) => !inWorld.includes(`ERC-${c}`) || !(node.store && extended(node, c)));
+    out.push({
+      id: "adopt-v3",
+      level: "recommended",
+      title: `This cell operates under FOGA-Cell-v${operatesUnder}; this program is FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}, the seventeen-covenant cell — three steps, no migration.`,
+      why: "Version 3 keeps every clause of version 2 and adds the runtime's duties over the covenants of 2.0: the completeness record kept and its three axes reported as computed (ERC-8523), admission by an adopted binding (ERC-8507), metered inference (ERC-8506), a declared object record (ERC-8501) and, when the cell takes part in one, a confidential interaction under a declared profile (ERC-8525). The account and its gates do not change, so a running cell adopts it as a runtime-enforced binding; a cell that does not keeps running under its version as before. Adopting it is not a claim that the cell is complete.",
+      how: `With the node stopped: \`foga cell extend --covenants ${lacks.length ? lacks.join(",") : "8523,8507,8501,8506,8525"} --config <cfg> --wallet <dir>\` (each act keyed and resumable; --from <world.json> where the cell's address book lacks the contracts), then \`foga cell adopt --config <cfg> --wallet <dir>\` (the owner publishes the versions its specification lacks and adopts v${FOGA_CELL_SPEC_VERSION}), then \`foga cell docs publish --config <cfg> --wallet <dir>\`; start the node again.`,
     });
   }
 

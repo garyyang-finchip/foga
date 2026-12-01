@@ -1,8 +1,8 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-01T05:02:54.152Z",
+  "at": "2026-12-01T06:44:39.379Z",
   "world": {
-    "worldId": "anvil-31337-20261201T050119Z",
+    "worldId": "anvil-31337-20261201T064251Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
@@ -11,12 +11,12 @@
   },
   "source": {
     "rpc": "http://127.0.0.1:8545",
-    "collectedAt": "2026-12-01T05:02:54.031Z",
+    "collectedAt": "2026-12-01T06:44:39.195Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 379
+    "blockNumber": 427
   },
   "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a",
   "layers": {
@@ -2867,8 +2867,8 @@
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261201T050119Z (chain 31337)",
-      "actual": "anvil-31337-20261201T050119Z (chain 31337), until T10, 248 checks, 0 failed, ran 2026-12-01T05:02:52.714Z"
+      "expected": "anvil-31337-20261201T064251Z (chain 31337)",
+      "actual": "anvil-31337-20261201T064251Z (chain 31337), until T11, 259 checks, 0 failed, ran 2026-12-01T06:44:37.771Z"
     },
     {
       "layer": 5,
@@ -2894,8 +2894,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "20 pass, 0 fail, 0 skipped",
-      "detail": "20/20 checks pass over T3, T4, T5, T7"
+      "actual": "21 pass, 0 fail, 0 skipped",
+      "detail": "21/21 checks pass over T3, T4, T5, T7, T11"
     },
     {
       "layer": 5,
@@ -2957,8 +2957,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "22 pass, 0 fail, 0 skipped",
-      "detail": "22/22 checks pass over T0, T1, T7, T9"
+      "actual": "23 pass, 0 fail, 0 skipped",
+      "detail": "23/23 checks pass over T0, T1, T7, T9"
     },
     {
       "layer": 5,
@@ -3027,10 +3027,10 @@
       "layer": 5,
       "subject": "ERC-8525",
       "check": "semantic validation",
-      "verdict": "NotTested",
+      "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "0 pass, 0 fail, 0 skipped",
-      "detail": "no genesis check exercises ERC-8525 in this evidence (until T10)"
+      "actual": "10 pass, 0 fail, 0 skipped",
+      "detail": "10/10 checks pass over T11"
     }
   ],
   "readouts": [
@@ -3096,10 +3096,10 @@
     }
   ],
   "summary": {
-    "Pass": 363,
+    "Pass": 364,
     "Fail": 0,
     "Unknown": 2,
-    "NotTested": 1,
+    "NotTested": 0,
     "NotApplicable": 30
   },
   "perContract": {

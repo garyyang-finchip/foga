@@ -1,0 +1,36 @@
+# A cell's part in confidential interactions (ERC-8525: foga confidential …)
+
+ERC-8525, the FHE Interaction Framework (FHE-IF), gives interactions computed on fully homomorphically encrypted objects a shared vocabulary: an **activity scope** with its policy versions and an **authorizer** that answers who holds which capability, a **crypto profile** that says what computing on its objects means, a **key context** with its **epochs** and **holders**, **protected objects** known to the ledger by commitments, **operations** that are requested, admitted, executed by a party that needs no decryption, and accepted, **disclosures** of one object under one **view** to one audience, and **evidence** per proposition. Two flows, independent of each other: an operation, and a release — which every holder checks again on the ledger at the moment it attests.
+
+2.1.0 brings the cell's part into the kernel. The registry, the ledger and the example authorizer (a table of grants) came with the world layer of 2.0.0 (docs/world.md); FOGA-Cell-v3 makes ERC-8525 part of the cell's base set, as a conditional clause: a cell that takes part in a confidential interaction does so only under a scope whose key context declares its crypto profile, and claims no confidentiality for objects of a test-only profile (docs/specification.md). The code: `src/core/fheif.ts` (the identifiers, the EIP-712 requests, the record commitments, the three contracts — held to the ERC's vectors by `test/fheif.test.ts`), `src/core/fheif-testonly.ts` (the program's backend), `src/core/confidential.ts` (the documents FOGA writes for a test-only interaction), `src/node/confidential.ts` (the cell's part) and `src/tools/confidential.ts` (the capabilities).
+
+## TEST ONLY, NOT CONFIDENTIAL
+
+The program's backend runs the ERC's **test-only** evaluation class, and nothing else: the programs of the ERC's matching case — the lower of two quotes, the cap check, four views — on plain bits, exactly as the ERC's reference backend runs them in its own test-only stand-in. Every object it writes carries the banner `FHEIF-TEST-ONLY-NOT-CONFIDENTIAL`, and the profile it is registered under (`scenarios/fheif/profile-test-only.json`, the ERC's own document, used as it is) says on the ledger that it protects nothing. It exists so that a cell can take part in every flow of the framework with nothing to install. It hides nothing: a test-only object is plain, its locator is usually a data URI in the ledger's events, and a release decrypts nothing because nothing was encrypted. A homomorphic backend is an external executor, like the zk prover material: it is not in the package, and the cell never presents the test-only class as one.
+
+## The profile a cell declares
+
+At birth on a world that has the three contracts (`confidential.auto`, on by default), or later with `foga cell extend --covenants 8525`, the owner declares the test-only profile: found on the registry, or registered through the account when no one did — a profile's identifier names no registrant, so it is registered once per world and never twice. The same act opens the operator's part through the account: the `confidential` scope group (`submitResult`, `failOperation`, `recordEvidence`, `attestRelease` on the ledger). **No scope is opened**: a scope belongs to the parties of an interaction, and a cell that takes part in none holds none. The ERC-8523 manifest then lists ERC-8525 among the covenants the cell uses, with its role.
+
+## The cell's part, through its account
+
+| Act | Who | What happens |
+|---|---|---|
+| `confidential_execute` | the operator | an admitted operation that names the account as its executor: the inputs read by their locators and **checked against the commitments the ledger holds**, the program run by the test-only backend, the result submitted. An operation the backend cannot carry out — a profile of another class, a program it does not know, an input that does not match — is **reported as failed** with the ERC's reason (`unsupported`, `incompatible`, `undeterminable`), never answered with a guess |
+| `confidential_reexecute` | the operator | another party's result run again on its inputs; when the output bytes agree with what was submitted, the evidence `operation-correct` by `re-execution` is recorded with its report. Evidence changes no state; a result that does not agree records nothing; the executor re-executing its own result supports nothing and is refused |
+| `confidential_attest` | the operator | a release of an object whose key epoch lists the account as a holder: the ledger is asked first whether the release stands **now** — the disclosure authorized, the scope active, the policy version current, the epoch usable, the time within the request, the requester and the audience still holding their capabilities — and the account attests only then. A refusal sends nothing. The record of what the release made available says that under the test-only profile it decrypted nothing |
+| `confidential_profile` | the owner | the profile declared and the part opened (no scope) |
+| `confidential_status` | anyone | the profile (test-only, `confidentialityClaimed: false`), whether the part is open, what the cell did |
+
+The documents the cell writes — the profile, the objects it proposed, its re-execution reports, its release records — are kept under `confidential.dir` and served at `/documents/confidential/<kind>/<id>.json`; without a public URL an object goes inline as a data URI. Scopes, key contexts, grants, views, inputs and requests are the parties' own acts and are not capabilities of the cell.
+
+## What the genesis shows (T11)
+
+The genesis rehearses the ERC's matching case with its own parties, on the test-only profile (docs/genesis.md, "T11"): B, the client, controls the scope and the key context (holders B and C, a release quorum of two) and writes the grants in the world's table of grants; W and C submit quotes and B a cap; A-prime's account carries out the four rounds; C re-executes each and records the evidence; B accepts on it. The client's view is released to B after both holders asked the ledger first; the public view is not — the public audience's grant is revoked after the request, so a holder is refused with nothing sent and the request ends refused. A supplier asking for the client's view, a used request and a request under a policy version that is not current are refused with nothing sent. A-prime is paid through an ERC-8414 tender on the answer the released view holds — public synthetic data, since a hashlock settlement puts the answer in calldata. The evidence carries the marker `FHEIF-TEST-ONLY-NOT-CONFIDENTIAL`, and the doctor's layer 5 judges ERC-8525 from these checks: they show that the flows, the refusals and the re-check at release behave as the ERC says, not that anything was kept secret.
+
+## Reading it
+
+- `foga confidential status --config …` (`confidential_status`, public).
+- `foga confidential profile --config … --wallet …` (`confidential_profile`, the owner).
+- `foga confidential execute --operation <id> | reexecute --operation <id> | attest --disclosure <id> --config … --wallet …` (the operator).
+- the card (`confidential`) and the cell manifest; `foga cell extend --covenants 8525` for a running cell.

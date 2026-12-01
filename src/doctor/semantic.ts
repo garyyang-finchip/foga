@@ -64,6 +64,9 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   { test: tok("geo"), ercs: ["8501"] },
   // 2.0.5: the metering of the model requests (ERC-8506)
   { test: tok("aito"), ercs: ["8506"] },
+  // 2.1.0: a confidential interaction on the test-only profile (ERC-8525); the work it was paid for, an ERC-8414 tender
+  { test: tok("fheif"), ercs: ["8525"] },
+  { test: /^fheif\.settled$/, ercs: ["8414"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */
@@ -79,6 +82,7 @@ const STEP_ERCS: Record<string, string[]> = {
   T8: ["8454"],
   T9: ["8434", "8004", "8444", "8338", "8419", "8447", "8489", "8490"],
   T10: ["8523"],
+  T11: ["8525"],
 };
 
 export function ercsOf(check: GenesisCheck): string[] {

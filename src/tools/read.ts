@@ -445,7 +445,7 @@ export const safety_status: ReadCapability = {
 };
 
 /** The texts a caller (or a model) may read rules from; each ships in the package, so no vendor checkout is needed. */
-export const SPEC_TEXTS = ["foga-cell-v2", "foga-cell-v1", "policy", "compatibility-matrix", "cell-config-schema"] as const;
+export const SPEC_TEXTS = ["foga-cell-v3", "foga-cell-v2", "foga-cell-v1", "policy", "compatibility-matrix", "cell-config-schema"] as const;
 
 export const spec_read: ReadCapability = {
   name: "spec_read",
@@ -463,6 +463,7 @@ export const spec_read: ReadCapability = {
     const { repoRoot } = await import("../util/fs.js");
     if (name === "foga-cell-v1") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(1), null, 2) };
     if (name === "foga-cell-v2") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(2), null, 2) };
+    if (name === "foga-cell-v3") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(3), null, 2) };
     if (name === "policy") return { name, mediaType: "application/json", text: JSON.stringify(node.config.policy, null, 2) };
     if (name === "cell-config-schema") return { name, mediaType: "application/schema+json", text: JSON.stringify(z.toJSONSchema(CellConfigSchema, { target: "draft-2020-12", io: "input" }), null, 2) };
     const path = join(repoRoot(), "docs", "compatibility-matrix.md");

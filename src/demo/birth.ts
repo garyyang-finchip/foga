@@ -68,7 +68,9 @@ export async function birthCell(o: BirthOptions): Promise<BornCell> {
   const quoted = (await k.world.provider.getFeeData()).gasPrice ?? 1_000_000_000n;
   const price = quoted > 1_000_000_000n ? quoted : 1_000_000_000n;
   const gas = (units: bigint) => units * price * 2n;
-  await k.transfer("fund.owner", "W", owner.address, parseEther("0.05") + gas(12_000_000n));
+  // the owner's birth on a world with every covenant is about 29 M gas since 2.1.0 (40 operations; version 3 of the
+  // specification alone is 4.9 M, the first time an owner publishes it), besides the working capital it gives the account
+  await k.transfer("fund.owner", "W", owner.address, parseEther("0.05") + gas(18_000_000n));
   await k.transfer("fund.operator", "W", operator.address, gas(20_000_000n) + parseEther("0.003"));
   await k.transfer("fund.guardian", "W", guardian.address, gas(1_000_000n));
   const att = await k.call("scheme", "W", k.kya.schemeRegistryAddress, k.kya.schemes().interface, "registerScheme", [k.kya.attestedSchemeInput(fogaAttestedSchemeDescriptor())]);

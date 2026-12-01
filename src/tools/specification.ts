@@ -1,6 +1,6 @@
 import { getAddress } from "ethers";
 import { z } from "zod";
-import { BindingStateName, Enforcement, FOGA_CELL_SPEC_VERSION, cellProfile, fogaCellSpecification } from "../core/asf.js";
+import { BindingStateName, Enforcement, FOGA_CELL_SPEC_VERSION, FOGA_CELL_SPEC_VERSIONS, cellProfile, fogaCellSpecification, type CellSpecVersion } from "../core/asf.js";
 import { accountRef, keccakJcs } from "../core/canonical.js";
 import { mergeScope, operatorScope, ownerExecuteScope } from "../genesis/operator-scope.js";
 import { ok, refused, type Gate } from "../node/policy.js";
@@ -14,20 +14,22 @@ import type { ActCapability, ActStep, ReadCapability } from "./types.js";
  * the state kept and maintained (ERC-8490), the self-description anchored in the cell's own channel (ERC-8489), a part
  * in a shared context taken under its rules through the account.
  *
- * A cell born by this build binds to version 2 at birth, and its account's requirement names version 2. A cell born
- * before was bound to version 1, and its account's requirement — fixed at deployment — names version 1 alone, so a
- * binding to version 2 cannot be presented to that account without stopping it (VersionMismatch). Such a cell adopts
- * version 2 as a **second binding, enforced by the runtime** (the node honours its clauses; the account keeps
- * enforcing version 1's through the binding it presents) — `spec_adopt`, `foga cell adopt`. The two bindings are
- * what they are: the card, the manifest and the preflight say which version the account enforces and which the
- * runtime adopted. A successor body (`foga cell migrate`) fixes version 2 in its own requirement.
+ * A cell born by this build binds to version 3 at birth (2.1.0), and its account's requirement names version 3. A cell
+ * born before was bound to an earlier version (1 from 0.6.0, 2 from 1.0.0 to 2.0.5), and its account's requirement —
+ * fixed at deployment — names that version alone, so a binding to version 3 cannot be presented to that account without
+ * stopping it (VersionMismatch). Such a cell adopts version 3 as a **second binding, enforced by the runtime** (the node
+ * honours its clauses; the account keeps enforcing its own version's through the binding it presents) — `spec_adopt`,
+ * `foga cell adopt`; a cell that adopted version 2 that way adopts version 3 the same way, and the configuration then
+ * names version 3 as the adopted one. The bindings are what they are: the card, the manifest and the preflight say which
+ * version the account enforces and which the runtime adopted. A successor body (`foga cell migrate`) fixes the current
+ * version in its own requirement.
  */
 const enforcementNames = (mask: number) => (Object.keys(Enforcement) as (keyof typeof Enforcement)[]).filter((k) => mask & Enforcement[k]);
 
 export const spec_status: ReadCapability = {
   name: "spec_status",
   title: "The specification the cell operates under (ERC-8468)",
-  description: "Which version of the FOGA cell specification the cell's account enforces (the binding it presents), which later version the runtime adopted (a second binding, when the cell was born before that version), the registry's verdict on the presented bindings, and this build's current version with its content hash — so a counterparty can tell a FOGA-Cell-v2 cell from one still under version 1.",
+  description: "Which version of the FOGA cell specification the cell's account enforces (the binding it presents), which later version the runtime adopted (a second binding, when the cell was born before that version), the registry's verdict on the presented bindings, and this build's current version with its content hash — so a counterparty can tell a FOGA-Cell-v3 cell from one under an earlier version.",
   action: "read",
   visibility: "public",
   principal: "none",
@@ -72,8 +74,8 @@ export const spec_status: ReadCapability = {
 
 export const spec_adopt: ActCapability = {
   name: "spec_adopt",
-  title: "Adopt the current cell specification (FOGA-Cell-v2) as a runtime-enforced binding",
-  description: "For a cell born before this build's specification version: the owner publishes the version under the owner's specification when it is missing (the owner is its publisher), then adopts a second binding to it through the account — adopter the account, enforcement `runtime` (the node honours the clauses; the account keeps enforcing version 1's through the binding it presents, since its requirement was fixed at deployment). Nothing is presented to the account, so nothing stops. Refused for a cell bound to the current version at birth, or that adopted it already; a one-key cell's owner pairs are opened first when missing.",
+  title: "Adopt the current cell specification (FOGA-Cell-v3) as a runtime-enforced binding",
+  description: "For a cell born before this build's specification version: the owner publishes the versions the owner's specification lacks, in order (the owner is its publisher), then adopts a second binding to it through the account — adopter the account, enforcement `runtime` (the node honours the clauses; the account keeps enforcing its own version's through the binding it presents, since its requirement was fixed at deployment). Nothing is presented to the account, so nothing stops. Refused for a cell bound to the current version at birth, or that adopted it already; a cell that adopted an earlier version adopts this one the same way; a one-key cell's owner pairs are opened first when missing.",
   action: "admin",
   visibility: "operator",
   principal: "cell",
@@ -88,8 +90,10 @@ export const spec_adopt: ActCapability = {
     const cfg = node.config.identity;
     const gates: Gate[] = [];
     const version = FOGA_CELL_SPEC_VERSION;
-    const document = fogaCellSpecification(version as 1 | 2);
+    const document = fogaCellSpecification(version as CellSpecVersion);
     const commitment = k.asf.specificationCommitment(document);
+    // every version between the owner's latest and this build's is published in order (the registry numbers them)
+    const toPublish: { version: number; contentHash: string; locator: string }[] = [];
     const specId = cfg.safety.specId;
     if (!specId) gates.push(refused("policy", "the configuration names no specification (identity.safety.specId): the cell was not born by foga cell init"));
     if (cfg.safety.version >= version) gates.push(refused("policy", `the account is bound to version ${cfg.safety.version} already (at birth); nothing to adopt`));
@@ -99,16 +103,20 @@ export const spec_adopt: ActCapability = {
       const publisher = await k.asf.specs().publisherOf(specId).catch(() => null);
       if (!publisher || getAddress(String(publisher)) !== getAddress(cfg.owner)) gates.push(refused("policy", `the specification ${specId} is published by ${publisher ?? "nobody"}, not by this cell's owner ${cfg.owner}; only its publisher can add version ${version}. Name a specification of the owner's in identity.safety, or publish the version there first.`));
       else {
-        const got = await k.asf.versionOf(specId, version).catch(() => null);
-        if (got && got.contentHash.toLowerCase() !== commitment.contentHash.toLowerCase()) gates.push(refused("policy", `version ${version} of ${specId} is published with contentHash ${got.contentHash}; this build's FOGA-Cell-v${version} hashes to ${commitment.contentHash}`));
-        publish = !got;
+        for (const v of FOGA_CELL_SPEC_VERSIONS.filter((x) => x > 1 && x <= version)) {
+          const c = k.asf.specificationCommitment(fogaCellSpecification(v));
+          const got = await k.asf.versionOf(specId, v).catch(() => null);
+          if (got && got.contentHash.toLowerCase() !== c.contentHash.toLowerCase()) gates.push(refused("policy", `version ${v} of ${specId} is published with contentHash ${got.contentHash}; this build's FOGA-Cell-v${v} hashes to ${c.contentHash}`));
+          if (!got) toPublish.push({ version: v, contentHash: c.contentHash, locator: c.locator });
+        }
+        publish = toPublish.some((t) => t.version === version);
       }
     }
     const accountVersion = await node.accountVersion();
     if (accountVersion < 2) gates.push(refused("policy", `the account is a revision-${accountVersion} FogaCellAccount (no operator allow-list); migrate first`));
     const scope = oneKey(node) ? mergeScope(operatorScope(k, []), ownerExecuteScope(k)) : operatorScope(k, []);
     const missing: number[] = accountVersion >= 2 && scope.targets.length ? await missingOf(node, scope) : [];
-    if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `${publish ? `publish version ${version} of ${specId} (the owner is its publisher), then ` : ""}adopt version ${version} (${commitment.contentHash.slice(0, 10)}…) through the account as a runtime-enforced binding; ${missing.length ? `${missing.length} allow-list pair(s) to open first` : "allow-list open"}`));
+    if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `${toPublish.length ? `publish version${toPublish.length > 1 ? "s" : ""} ${toPublish.map((t) => t.version).join(", ")} of ${specId} (the owner is its publisher), then ` : ""}adopt version ${version} (${commitment.contentHash.slice(0, 10)}…) through the account as a runtime-enforced binding; ${missing.length ? `${missing.length} allow-list pair(s) to open first` : "allow-list open"}`));
     const jobId = input.jobId ?? derivedJobId("spec-adopt", { account, specId, version });
     const enforcement = Enforcement.runtime;
     const chainId = node.chainId;
@@ -117,7 +125,7 @@ export const spec_adopt: ActCapability = {
     const bindingInput = specId ? k.asf.cellBindingInput({ chainId, cell: account, specId, version, contentHash: commitment.contentHash, guardian: cfg.guardian, params, authority, enforcement, salt: keccakJcs({ adopt: cellProfile(version), cell: account.toLowerCase() }) }) : null;
     const steps: ActStep[] = [];
     if (missing.length) steps.push({ name: "scope", kind: "plain", by: "owner", route: "direct", build: () => ({ target: cell.address, value: 0n, data: cell.iface.encodeFunctionData("setOperatorAllowedBatch", [missing.map((i) => scope.targets[i]), missing.map((i) => scope.selectors[i]), true]), label: `setOperatorAllowedBatch(${missing.map((i) => scope.names[i]).join(", ")})` }) });
-    if (publish && specId) steps.push({ name: "publish", kind: "plain", by: "owner", route: "direct", build: () => ({ target: k.asf.specRegistryAddress, value: 0n, data: k.asf.specs().interface.encodeFunctionData("publishVersion", [specId, commitment.contentHash, commitment.locator, []]), label: `publishVersion(${specId.slice(0, 10)}…, ${version})` }) });
+    if (specId) for (const t of toPublish) steps.push({ name: t.version === version ? "publish" : `publish${t.version}`, kind: "plain", by: "owner", route: "direct", build: () => ({ target: k.asf.specRegistryAddress, value: 0n, data: k.asf.specs().interface.encodeFunctionData("publishVersion", [specId, t.contentHash, t.locator, []]), label: `publishVersion(${specId.slice(0, 10)}…, ${t.version})` }) });
     if (bindingInput) steps.push({ name: "adopt", kind: "plain", by: "owner", route: "execute", build: () => ({ target: k.asf.bindingRegistryAddress, value: 0n, data: k.asf.encodeAdopt(bindingInput), label: `adopt(FOGA-Cell-v${version}, runtime)` }) });
     return {
       job: { id: jobId, kind: "admin", input: { adopt: account, specId, version, contentHash: commitment.contentHash, publish } },

@@ -54,6 +54,8 @@ test("the OG today: no income, gas measured, host undeclared: the known net cash
   assert.equal(r.conclusion.fullCost, null, "no full cost on an incomplete basis");
   assert.equal(r.conclusion.surplus, null);
   assert.equal(r.conclusion.surplusResult, "undetermined");
+  assert.equal(r.figures.fullCost, undefined, "the statement's figures carry no full cost on an incomplete basis (2.1.0)");
+  assert.equal(r.figures.surplus, undefined);
   assert.equal(r.conclusion.solvencyResult, "undetermined");
   assert.equal(r.conclusion.replenishmentResult, "not-satisfied", "no path: the owner's discretion is not a path");
   assert.match(r.conclusion.statement, /cost basis is incomplete/);
@@ -77,6 +79,7 @@ test("a complete cost basis: every class an amount or a declared zero, both sett
   assert.equal(r.conclusion.fullCost, "0.0044");
   assert.equal(r.conclusion.surplus, "0.0106");
   assert.equal(r.conclusion.surplusResult, "satisfied");
+  assert.ok(r.figures.fullCost !== undefined && r.figures.surplus !== undefined, "on a complete basis the figures carry the full cost and the surplus");
   assert.equal(r.conclusion.solvencyResult, "satisfied", "0.06 ETH disposable against the next window's 0.0044 and the 0.01 floor");
   assert.equal(r.replenishment.executor, "fiduciary");
   assert.deepEqual(r.replenishment.gaps, []);

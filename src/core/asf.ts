@@ -204,10 +204,14 @@ export class ASF {
   }
 }
 
-/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v2, 1.0.0). */
-export const FOGA_CELL_SPEC_VERSION = 2;
+/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v3, 2.1.0; v2 since 1.0.0). */
+export const FOGA_CELL_SPEC_VERSION = 3;
 
-/** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2). */
+/** The versions of the specification this build knows, in order: each is published under the owner's one specification. */
+export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3] as const;
+export type CellSpecVersion = (typeof FOGA_CELL_SPEC_VERSIONS)[number];
+
+/** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2, v3). */
 export function cellEnforcement(version: number): number {
   return version >= 2 ? Enforcement.account | Enforcement.contract | Enforcement.runtime : Enforcement.account | Enforcement.contract;
 }
@@ -236,7 +240,8 @@ const V1_CLAUSES = [
  * through its account, reporting a verifier's outcome as obtained. The bytes of version 1 never change: an owner who
  * published it before adopts it by its content hash.
  */
-export function fogaCellSpecification(version: 1 | 2 = FOGA_CELL_SPEC_VERSION as 1 | 2): Record<string, unknown> {
+export function fogaCellSpecification(version: CellSpecVersion = FOGA_CELL_SPEC_VERSION as CellSpecVersion): Record<string, unknown> {
+  if (version === 3) return fogaCellSpecificationV3();
   if (version === 1) {
     return {
       asf: "1.0",
@@ -264,5 +269,36 @@ export function fogaCellSpecification(version: 1 | 2 = FOGA_CELL_SPEC_VERSION as
     enforcement: ["account", "contract", "runtime"],
     profiles: [],
     supersedes: 1,
+  };
+}
+
+/**
+ * Version 3 (2.1.0, FOGA-Cell-v3): the seventeen-covenant cell. Version 2's seven clauses unchanged, and five more the
+ * runtime enforces over the covenants of 2.0 — the cell's completeness record kept and its three axes reported honestly
+ * (ERC-8523), its new commitments taken only from demanders an adopted admission binding lets through (ERC-8507), its model
+ * requests metered and settled once (ERC-8506), its object record declared and declared again only when it changes
+ * (ERC-8501), and, conditionally, a confidential interaction only under a declared crypto profile, with no confidentiality
+ * claimed for a test-only one (ERC-8525). The account and its gates are as in version 2; a cell born before adopts version 3
+ * as a runtime-enforced binding (foga cell adopt). Adopting it says how the cell behaves, never that it is complete.
+ */
+function fogaCellSpecificationV3(): Record<string, unknown> {
+  const v2 = fogaCellSpecification(2) as { clauses: unknown[] };
+  return {
+    asf: "1.0",
+    kind: "safety-specification",
+    name: "FOGA Cell Safety Specification",
+    version: 3,
+    summary: "The baseline every FOGA cell adopts over the seventeen covenants: version 2's clauses unchanged — the account's gates, the cell's own maintenance, its self-description, its part in shared contexts by their rules — and the runtime's duties over the covenants of 2.0: its completeness record kept and reported as computed (ERC-8523), admission by an adopted binding (ERC-8507), metered inference (ERC-8506), a declared object record (ERC-8501) and, when it takes part in one, a confidential interaction under a declared crypto profile (ERC-8525). Adopting this version is not a claim that the cell is complete.",
+    clauses: [
+      ...v2.clauses,
+      { id: "completeness-record", text: "A cell MUST hold a record in the ERC-8523 unit registry, MUST keep the manifest root it committed in step with the documents it publishes, MUST keep its self-assessment statements current within their validity, and MUST report its infrastructure, protocol and economic completeness as the registry computes them under the policy it names — not satisfied and undetermined included. Adopting this specification does not make any of the three hold. Enforced by the runtime; attested by the registries' records." },
+      { id: "admission-by-binding", text: "A cell takes a new commitment only from a demander an adopted ERC-8507 binding admits; it asks the guard before it commits, a refusal carries the guard's standard result and its ground and sends nothing, and what it committed to before a denial is settled as agreed. Enforced by the runtime; attested by the guard's records." },
+      { id: "metered-inference", text: "A cell's model requests are metered under an ERC-8506 authorization of its own: each request held before the call, the usage the supplier reported claimed and settled once, a receipt kept; a zero-usage receipt of a deterministic runner is a receipt; a usage that was not reported is released and never claimed as zero; a cell that calls no model consumes nothing. Enforced by the runtime; attested by the ledger's records." },
+      { id: "declared-object", text: "A cell declares its object record in the ERC-8501 registry with the fixed fields of the object schema, and declares it again, superseding the last, only when what it says changes. Enforced by the runtime; attested by the registry's records." },
+      { id: "confidential-by-profile", text: "When a cell takes part in a confidential interaction it does so only under an ERC-8525 scope whose key context declares its crypto profile, through its account, and a holder attests a release only after the ledger says it still stands. A cell makes no claim of confidentiality for objects of a test-only profile, and opens no scope when it takes part in none. Conditional: it binds only a cell that takes part. Enforced by the runtime; attested by the ledger's records." },
+    ],
+    enforcement: ["account", "contract", "runtime"],
+    profiles: [],
+    supersedes: 2,
   };
 }

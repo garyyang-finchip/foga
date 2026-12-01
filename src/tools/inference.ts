@@ -90,7 +90,12 @@ export const inference_status: ReadCapability = {
       meaning,
       ledger: k.aito.ledgerAddress,
       records: k.aito.recordsAddress,
-      runner: { ...runner, metered: Boolean(choice.meter), refused: choice.refuse, reason: choice.reason },
+      // whether the cell's runner is metered is a fact about the cell (a series, an authorization of its operator), not about
+      // the process that reads it: a read without the operator's key says so apart (2.1.0)
+      runner: (() => {
+        const keyless = !choice.meter && choice.refuse && /does not hold/.test(choice.reason);
+        return { ...runner, metered: Boolean(choice.meter) || keyless, refused: choice.refuse && !keyless, reason: keyless ? `metered under the series of ${runner.provider}/${runner.model} with the operator's authorization; this read holds no operator key, so it cannot meter a request itself` : choice.reason, thisProcessCanMeter: Boolean(choice.meter) };
+      })(),
       series,
       requests: { total: requests.length, settled: by("settled"), released: by("released"), open: requests.filter((r) => ["opened", "held", "called", "claimed"].includes(r.phase)).length, abandoned: by("abandoned"), last: requests.slice(-5).map(requestView) },
       documents: inferenceUrl(node, "receipts/"),

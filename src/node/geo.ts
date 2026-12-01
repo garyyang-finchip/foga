@@ -50,13 +50,17 @@ export function geoFact(node: Node): GeoFact | null {
 /**
  * The node's operator scope groups: the base groups the world honours, `discovery` once the cell declares its object
  * record — at birth when the world has the registry and `geo.auto` is on (the birth opens the pair before it declares), or
- * once the node keeps a declaration — and `inference` once it holds a series to meter its model requests under.
+ * once the node keeps a declaration — `inference` once it holds a series to meter its model requests under, and
+ * `confidential` once it declares the profile its backend runs (ERC-8525, 2.1.0).
  */
 export function nodeScopeGroups(node: Node, o: { birth?: boolean } = {}): ScopeGroup[] {
   const declares = o.birth ? node.kernel.geo.available && node.config.geo.auto : Boolean(geoFact(node));
   // 2.0.5: `inference` once the cell holds a series to meter its model requests under (the account is its fulfiller of record)
   const meters = !o.birth && node.kernel.aito.available && (node.store.getFact<unknown[]>("aito.series") ?? []).length > 0;
-  return applicableGroups(node.kernel, [...NODE_SCOPE_GROUPS, ...(declares ? (["discovery"] as ScopeGroup[]) : []), ...(meters ? (["inference"] as ScopeGroup[]) : [])]);
+  // 2.1.0: `confidential` once the cell declares the profile its backend runs (at birth when the world has the contracts and
+  // `confidential.auto` is on): its part through the account as an executor, a re-executor and a holder
+  const confidential = o.birth ? node.kernel.fheif.available && node.config.confidential.auto : Boolean(node.store.getFact("fheif.profile"));
+  return applicableGroups(node.kernel, [...NODE_SCOPE_GROUPS, ...(declares ? (["discovery"] as ScopeGroup[]) : []), ...(meters ? (["inference"] as ScopeGroup[]) : []), ...(confidential ? (["confidential"] as ScopeGroup[]) : [])]);
 }
 
 // ------------------------------------------------------------------------------------------------ documents

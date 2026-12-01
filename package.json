@@ -1,12 +1,12 @@
 {
   "name": "@finchip.ai/foga",
-  "version": "2.0.5",
+  "version": "2.1.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/garyyang-finchip/foga.git"
   },
   "homepage": "https://github.com/garyyang-finchip/foga#readme",
-  "description": "FOGA, the Finch OG Agent: a reference autonomous agent and the node software anyone can run over twelve Ethereum ERC drafts (ERC-8338, 8414, 8419, 8434, 8436, 8444, 8447, 8454, 8468, 8471, 8489, 8490) plus ERC-8004 - the twelve-covenant cell of FOGA-Cell-v2 - with MCP, A2A and HTTP entrances",
+  "description": "FOGA, the Finch OG Agent: a reference autonomous agent and the node software anyone can run over seventeen Ethereum ERC drafts (ERC-8338, 8414, 8419, 8434, 8436, 8444, 8447, 8454, 8468, 8471, 8489, 8490, 8501, 8506, 8507, 8523, 8525) plus ERC-8004 - the seventeen-covenant cell of FOGA-Cell-v3 - with MCP, A2A and HTTP entrances",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"
@@ -22,6 +22,8 @@
     "erc-8468",
     "erc-8489",
     "erc-8490",
+    "erc-8523",
+    "erc-8525",
     "ethereum",
     "agents",
     "onchain-agents"
@@ -67,8 +69,8 @@
     "world:local": "tsx src/cli.ts world deploy --world worlds/local.json --out deployments/local.json",
     "doctor:local": "tsx src/cli.ts doctor --world deployments/local.json --out deployments/local.doctor.json",
     "demo": "tsx src/cli.ts demo",
-    "demo:genesis": "tsx src/cli.ts demo --genesis T10",
-    "genesis:local": "tsx src/cli.ts genesis run --world deployments/local.json --until T10",
+    "demo:genesis": "tsx src/cli.ts demo --genesis T11",
+    "genesis:local": "tsx src/cli.ts genesis run --world deployments/local.json --until T11",
     "rehearse:attach": "bash scripts/rehearse-attach.sh",
     "test": "node --test --import tsx test/*.test.ts",
     "test:contracts": "cd contracts && forge test -vv",

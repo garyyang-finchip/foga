@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { getAddress, parseEther } from "ethers";
-import { Enforcement, FOGA_CELL_SPEC_SALT_NAME, FOGA_CELL_SPEC_VERSION, fogaCellSpecification, specIdOf } from "../src/core/asf.js";
-import { keccakJcs } from "../src/core/canonical.js";
+import { BindingStateName, Enforcement, FOGA_CELL_SPEC_SALT_NAME, FOGA_CELL_SPEC_VERSION, cellProfile, fogaCellSpecification, specIdOf } from "../src/core/asf.js";
+import { accountRef, keccakJcs } from "../src/core/canonical.js";
 import { buildSkillPackage, readSkillDir } from "../src/core/pack/skillpack.js";
 import { cellCard, formatCard } from "../src/node/card.js";
 import { Node } from "../src/node/node.js";
@@ -15,18 +15,19 @@ import { defaultCatalog, OPERATOR_CALLER, PUBLIC_CALLER } from "../src/tools/ind
 import { anvilPath, bornCell, foga, ok, startAnvil } from "./helpers/anvil-cell.js";
 
 /**
- * FOGA-Cell-v2 (1.0.0; docs/specification.md): the owner's specification holds version 1 (the account's gates) and
- * version 2 (the runtime's duties over the twelve covenants); a cell born by this build binds to version 2 and its
- * account's requirement names it; a cell born under version 1 — its requirement fixed at deployment — adopts version 2
- * as a second, runtime-enforced binding through its account (spec_adopt) without anything being presented to the
- * account, so nothing stops; a successor body binds to version 2. The card, the manifest, spec_status and the preflight
- * say which version the account enforces and which the runtime adopted. The base set is the twelve covenants and
- * ERC-8004, and the local world carries all of it. Skipped without anvil.
+ * FOGA-Cell-v3 (2.1.0; docs/specification.md): the owner's specification holds version 1 (the account's gates), version 2
+ * (the runtime's duties over the twelve covenants) and version 3 (over the seventeen); a cell born by this build binds to
+ * version 3 and its account's requirement names it; a cell born under version 1 — its requirement fixed at deployment —
+ * whose runtime adopted version 2 (as a 1.0.x node did for the reference OG) adopts version 3 as a further runtime-enforced
+ * binding through its account (spec_adopt), the version-2 binding left as it was, without anything being presented
+ * to the account, so nothing stops; a successor body binds to version 3. The card, the manifest, spec_status and the
+ * preflight say which version the account enforces and which the runtime adopted. The base set is the seventeen covenants
+ * and ERC-8004, and the local world carries all of it. Skipped without anvil.
  */
 const PORT = 8595;
 const RPC = `http://127.0.0.1:${PORT}`;
 
-test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, bound by a successor; the twelve-covenant base set", { timeout: 600_000 }, async (t) => {
+test("FOGA-Cell-v3: version 3 at birth, adopted by a cell born under version 1, bound by a successor; the seventeen-covenant base set", { timeout: 600_000 }, async (t) => {
   const bin = anvilPath();
   if (!bin) {
     t.skip("anvil is not installed");
@@ -41,23 +42,28 @@ test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, 
     const owner = cell.keys.owner;
     const v1 = k.asf.specificationCommitment(fogaCellSpecification(1));
     const v2 = k.asf.specificationCommitment(fogaCellSpecification(2));
+    const v3 = k.asf.specificationCommitment(fogaCellSpecification(3));
     assert.notEqual(v1.contentHash, v2.contentHash);
+    assert.notEqual(v2.contentHash, v3.contentHash);
+    assert.deepEqual((fogaCellSpecification(3) as { clauses: { id: string }[] }).clauses.map((c) => c.id), ["aid-active", "honor-stop", "derisk-open", "attribution", "self-maintenance", "self-description", "context-by-rule", "completeness-record", "admission-by-binding", "metered-inference", "declared-object", "confidential-by-profile"], "version 3 keeps version 2's clauses and adds five");
+    assert.match(JSON.stringify(fogaCellSpecification(3)), /not a claim that the cell is complete/);
     assert.deepEqual((fogaCellSpecification(2) as { clauses: { id: string }[] }).clauses.map((c) => c.id), ["aid-active", "honor-stop", "derisk-open", "attribution", "self-maintenance", "self-description", "context-by-rule"]);
     assert.deepEqual((fogaCellSpecification(1) as { clauses: { id: string }[] }).clauses.map((c) => c.id), ["aid-active", "honor-stop", "derisk-open", "attribution"], "version 1's bytes never change");
 
-    // --- the owner's specification: version 1 registered, version 2 published under it; D bound to version 2 at birth
+    // --- the owner's specification: version 1 registered, versions 2 and 3 published under it; D bound to version 3 at birth
     const cfgD = JSON.parse(readFileSync(cell.configPath, "utf8"));
     const specId: string = cfgD.identity.safety.specId;
     assert.equal(specId.toLowerCase(), specIdOf(cell.chainId, k.asf.specRegistryAddress, owner.address, keccakJcs({ spec: FOGA_CELL_SPEC_SALT_NAME, publisher: owner.address.toLowerCase() })).toLowerCase(), "the owner's one specification, by the fixed salt");
-    assert.equal(cfgD.identity.safety.version, 2);
-    assert.equal(cfgD.identity.safety.contentHash.toLowerCase(), v2.contentHash.toLowerCase());
+    assert.equal(cfgD.identity.safety.version, 3);
+    assert.equal(cfgD.identity.safety.contentHash.toLowerCase(), v3.contentHash.toLowerCase());
     assert.equal((await k.asf.versionOf(specId, 1)).contentHash.toLowerCase(), v1.contentHash.toLowerCase());
     assert.equal((await k.asf.versionOf(specId, 2)).contentHash.toLowerCase(), v2.contentHash.toLowerCase());
-    assert.equal(Number(await k.asf.specs().latestVersion(specId)), 2);
+    assert.equal((await k.asf.versionOf(specId, 3)).contentHash.toLowerCase(), v3.contentHash.toLowerCase());
+    assert.equal(Number(await k.asf.specs().latestVersion(specId)), 3);
     const nodeD = await Node.open({ configPath: cell.configPath, rpc: RPC, keys: { owner: owner.privateKey }, log: () => {} });
     try {
       const req = await nodeD.body.contract().requirement();
-      assert.deepEqual(Array.from(req.clauses[0].versions, (v: bigint) => Number(v)), [2], "the account's requirement names version 2");
+      assert.deepEqual(Array.from(req.clauses[0].versions, (v: bigint) => Number(v)), [3], "the account's requirement names version 3");
       assert.equal(Number(req.clauses[0].enforcement), Enforcement.account | Enforcement.contract | Enforcement.runtime);
       const binding = await k.asf.bindingOf(cfgD.identity.bindingId);
       assert.equal(getAddress(binding.adopter), cell.account);
@@ -66,27 +72,29 @@ test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, 
       const st = await catalog.invoke(nodeD, "spec_status", {}, PUBLIC_CALLER);
       assert.equal(st.ok, true, JSON.stringify(st));
       const out = (st as { output: any }).output;
-      assert.equal(out.operatesUnder, 2);
-      assert.equal(out.account.version, 2);
+      assert.equal(out.operatesUnder, 3);
+      assert.equal(out.account.version, 3);
       assert.equal(out.adopted, null);
       assert.equal(out.current.version, FOGA_CELL_SPEC_VERSION);
       assert.equal(out.verdict.verdict, "Satisfied");
       const refusedD = await catalog.invoke(nodeD, "spec_adopt", {}, OPERATOR_CALLER, { mode: "act" });
       assert.equal(refusedD.ok, false);
-      assert.match((refusedD as { reason: string }).reason, /bound to version 2 already/);
-      // the twelve-covenant base set: the local world carries all of it
+      assert.match((refusedD as { reason: string }).reason, /bound to version 3 already/);
+      // the seventeen-covenant base set: the local world carries all of it
       const card = cellCard(nodeD, { version: "test" });
       assert.equal(card.identity.registry, k.identity.address, "the card names the world's ERC-8004 registry (the key is identity8004)");
       assert.match(formatCard(card), new RegExp(`identity {2}ERC-8004 agent \\d+ in registry ${k.identity.address}`));
       assert.deepEqual(card.covenants.program, FOGA_COVENANTS);
-      assert.equal(card.covenants.program.length, 13);
+      assert.equal(card.covenants.program.length, 18, "the seventeen covenants and ERC-8004 (2.1.0)");
       assert.deepEqual(card.covenants.missing, []);
-      assert.equal(card.specification.operatesUnder, 2);
-      assert.match(formatCard(card), /spec {6}FOGA-Cell-v2\n/);
+      assert.equal(card.specification.operatesUnder, 3);
+      assert.match(formatCard(card), /spec {6}FOGA-Cell-v3\n/);
+      assert.match(card.facts.specification, /^FOGA-Cell-v3 bound by the account/);
+      assert.match(card.facts.integration, /judged by its genesis \(T0-T11\) and the doctor's layer 5, not by this cell/);
       const manifest = buildPropagationManifest(nodeD, { version: "test" });
-      assert.deepEqual(manifest.world.extensions, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"], "the five covenants of 2.0 are extensions until FOGA-Cell-v3");
+      assert.deepEqual(manifest.world.extensions, [], "since 2.1.0 the five covenants of 2.0 are part of the base set");
       assert.deepEqual(manifest.world.missing, []);
-      assert.deepEqual(manifest.specification, { operatesUnder: 2, account: 2, adopted: null, program: 2 });
+      assert.deepEqual(manifest.specification, { operatesUnder: 3, account: 3, adopted: null, program: 3 });
     } finally {
       nodeD.close();
     }
@@ -112,14 +120,22 @@ test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, 
       assert.equal((before as { output: any }).output.operatesUnder, 1);
       assert.match((before as { output: any }).output.meaning, /foga cell adopt/);
       const pre1 = await preflight(nodeV, { network: false, executors: false });
-      const specRow = pre1.rows.find((r) => /operates under FOGA-Cell-v2/.test(r.check))!;
+      const specRow = pre1.rows.find((r) => /operates under FOGA-Cell-v3/.test(r.check))!;
       assert.equal(specRow.verdict, "Warn", JSON.stringify(specRow));
-      // the adoption: a second binding to version 2, enforcement runtime, adopter the account; nothing presented, the account's verdict unchanged
+      // version 2 adopted by the runtime first, as a 1.0.x node's spec_adopt did for a cell born under version 1 (the
+      // reference OG's history): the same binding shape through the account, the configuration naming it
+      const v2Binding = k.asf.cellBindingInput({ chainId: nodeV.chainId, cell: V, specId, version: 2, contentHash: v2.contentHash, guardian: cell.keys.guardian.address, params: { profile: cellProfile(2), cell: "V", adoptedBy: "spec_adopt", presentedToAccount: false, accountEnforces: 1 }, authority: { kind: "owner", owner: accountRef(nodeV.chainId, owner.address), guardian: accountRef(nodeV.chainId, cell.keys.guardian.address) }, enforcement: Enforcement.runtime, salt: keccakJcs({ adopt: cellProfile(2), cell: V.toLowerCase() }) });
+      const adopt2 = await nodeV.body.execute("test.V.adopt2", k.asf.bindingRegistryAddress, k.asf.encodeAdopt(v2Binding), { by: "owner" });
+      const v2BindingId = k.asf.bindingIdFromReceipt(adopt2.receipt);
+      nodeV.config.identity.adopted = { specId, version: 2, contentHash: v2.contentHash, bindingId: v2BindingId, enforcement: Enforcement.runtime, adoptedAt: new Date().toISOString() };
+      nodeV.saveConfig();
+      assert.equal(((await catalog.invoke(nodeV, "spec_status", {}, PUBLIC_CALLER)) as { output: any }).output.operatesUnder, 2, "the account enforces version 1, the runtime version 2");
+      // the adoption: a second binding to version 3, enforcement runtime, adopter the account; nothing presented, the account's verdict unchanged
       const adopted = await catalog.invoke(nodeV, "spec_adopt", {}, OPERATOR_CALLER, { mode: "act" });
       assert.equal(adopted.ok, true, JSON.stringify(adopted));
       const a = (adopted as { output: any }).output;
-      assert.equal(a.version, 2);
-      assert.equal(a.published, false, "version 2 exists under the owner's specification already (D's birth)");
+      assert.equal(a.version, 3);
+      assert.equal(a.published, false, "version 3 exists under the owner's specification already (D's birth)");
       assert.deepEqual(a.enforcement, ["runtime"]);
       await k.blockNumber();
       const b2 = await k.asf.bindingOf(a.bindingId);
@@ -129,45 +145,48 @@ test("FOGA-Cell-v2: version 2 at birth, adopted by a cell born under version 1, 
       assert.deepEqual(presented.map((x) => x.toLowerCase()), [String(JSON.parse(readFileSync(configV, "utf8")).identity.bindingId).toLowerCase()], "the account still presents its version-1 binding alone");
       assert.equal((await nodeV.body.status()).verdictName, "Satisfied", "nothing stopped");
       const cfgV2 = JSON.parse(readFileSync(configV, "utf8"));
-      assert.equal(cfgV2.identity.adopted.version, 2);
+      assert.equal(cfgV2.identity.adopted.version, 3);
       assert.equal(cfgV2.identity.adopted.bindingId.toLowerCase(), a.bindingId.toLowerCase());
       assert.equal(cfgV2.identity.safety.version, 1, "the account's binding is what it was");
+      await k.blockNumber();
+      assert.equal(BindingStateName[(await k.asf.bindingOf(v2BindingId)).state], "Active", "the runtime's version-2 binding stays what it was; version 3 keeps every clause of it");
       const after = await catalog.invoke(nodeV, "spec_status", {}, PUBLIC_CALLER);
       const o = (after as { output: any }).output;
-      assert.equal(o.operatesUnder, 2);
+      assert.equal(o.operatesUnder, 3);
       assert.equal(o.account.version, 1);
-      assert.equal(o.adopted.version, 2);
+      assert.equal(o.adopted.version, 3);
       assert.equal(o.adopted.state, "Active");
       assert.match(o.meaning, /runtime-enforced binding/);
       const again = await catalog.invoke(nodeV, "spec_adopt", { jobId: "spec-adopt-V-again" }, OPERATOR_CALLER, { mode: "act" });
       assert.equal(again.ok, false);
       assert.match((again as { reason: string }).reason, /adopted already/);
       const pre2 = await preflight(nodeV, { network: false, executors: false });
-      const specRow2 = pre2.rows.find((r) => /operates under FOGA-Cell-v2/.test(r.check))!;
+      const specRow2 = pre2.rows.find((r) => /operates under FOGA-Cell-v3/.test(r.check))!;
       assert.equal(specRow2.verdict, "Pass", JSON.stringify(specRow2));
       assert.match(specRow2.detail, /adopted as a runtime-enforced binding/);
       const cardV = cellCard(nodeV, { version: "test" });
-      assert.match(formatCard(cardV), /spec {6}FOGA-Cell-v2 \(the account enforces v1; v2 adopted by the runtime\)/);
-      assert.deepEqual(buildPropagationManifest(nodeV, { version: "test" }).specification, { operatesUnder: 2, account: 1, adopted: 2, program: 2 });
+      assert.match(formatCard(cardV), /spec {6}FOGA-Cell-v3 \(the account enforces v1; v3 adopted by the runtime\)/);
+      assert.match(cardV.facts.specification, /^FOGA-Cell-v3 adopted by the runtime/);
+      assert.deepEqual(buildPropagationManifest(nodeV, { version: "test" }).specification, { operatesUnder: 3, account: 1, adopted: 3, program: 3 });
     } finally {
       nodeV.close();
     }
 
-    // --- a successor body (foga cell migrate) binds to version 2 and fixes it in its requirement; the adoption is not carried
+    // --- a successor body (foga cell migrate) binds to version 3 and fixes it in its requirement; the adoption is not carried
     const configV2 = join(dir, "V-next.json");
     const moved = ok(foga(RPC, ["cell", "migrate", "--config", configV, "--to", configV2], { FOGA_OWNER_KEY: owner.privateKey }), "cell migrate");
     const next = JSON.parse(readFileSync(configV2, "utf8"));
-    assert.equal(next.identity.safety.version, 2);
-    assert.equal(next.identity.safety.contentHash.toLowerCase(), v2.contentHash.toLowerCase());
+    assert.equal(next.identity.safety.version, 3);
+    assert.equal(next.identity.safety.contentHash.toLowerCase(), v3.contentHash.toLowerCase());
     assert.equal(next.identity.adopted, undefined);
     const nodeNext = await Node.open({ configPath: configV2, rpc: RPC, keys: {}, log: () => {} });
     try {
       const req = await nodeNext.body.contract().requirement();
-      assert.deepEqual(Array.from(req.clauses[0].versions, (v: bigint) => Number(v)), [2]);
+      assert.deepEqual(Array.from(req.clauses[0].versions, (v: bigint) => Number(v)), [3]);
       assert.equal(getAddress(nodeNext.body.address), getAddress(moved.to));
       assert.equal((await nodeNext.body.status()).verdictName, "Satisfied");
       const st = await catalog.invoke(nodeNext, "spec_status", {}, PUBLIC_CALLER);
-      assert.deepEqual([(st as { output: any }).output.operatesUnder, (st as { output: any }).output.adopted], [2, null]);
+      assert.deepEqual([(st as { output: any }).output.operatesUnder, (st as { output: any }).output.adopted], [3, null]);
     } finally {
       nodeNext.close();
     }

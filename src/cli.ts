@@ -13,7 +13,7 @@ import { attachWorld, deployWorld, loadWorldConfig, missingPlanSteps } from "./w
 import { isWorldUrl, resolveWorldSource } from "./world/source.js";
 import { loadBundle } from "./bundle/load.js";
 
-const USAGE = `foga — Finch OG Agent toolchain (Phase 1 world layer; Phase 2 cells and the genesis T0-T10, local and public chains; Phase 3 a cell as a node)
+const USAGE = `foga — Finch OG Agent toolchain (Phase 1 world layer; Phase 2 cells and the genesis T0-T11, local and public chains; Phase 3 a cell as a node)
 
 usage:
   foga vendor sync [--only <repo,repo>]          fetch the locked upstream sources into vendor/
@@ -48,7 +48,7 @@ usage:
                                                  the Loop D verdicts from a run's evidence (beside layer 5 when --world is given; alone otherwise)
   foga probe relay-script                        print a dependency-free node script that runs a probe plan
   foga genesis preflight --world <world.json | https://…> [--rpc <url>]   check RPC, keys, balances against the floors, escrow admin, proving material; sends nothing
-  foga genesis run --world <world.json | https://…> [--rpc <url>] [--until T0..T10] [--store <file.sqlite>] [--out <evidence.json>]
+  foga genesis run --world <world.json | https://…> [--rpc <url>] [--until T0..T11] [--store <file.sqlite>] [--out <evidence.json>]
                    [--zk auto|require|skip] [--crash-after <opKey>] [--crash-before <opKey>]
                                                  run the genesis scenario (idempotent; re-run to resume)
   foga genesis status --world <world.json> [--store <file.sqlite>]    list the operations the store holds
@@ -63,7 +63,7 @@ usage:
                                                  documents on chain, the node served (or run with a model); resumable, in ~/.foga/cells/<network>/<name>, never cleared.
                                                  --world takes a path or an https:// URL of a published address book (fetched once, kept in ~/.foga/worlds/): a
                                                  world on a chain FOGA's table does not know is joined with --world <url> --rpc <that chain's rpc>
-  foga demo [--port <n>] [--keep] [--genesis <T0..T10>]   start anvil, deploy the local world, run the doctor (and the genesis)
+  foga demo [--port <n>] [--keep] [--genesis <T0..T11>]   start anvil, deploy the local world, run the doctor (and the genesis)
   foga demo --loop-d [--model stub|anthropic|external] [--model-name <name>] [--seed <n>] [--no-recovery] [--port <n>] [--keep]
                                                  the above, then Loop D: a new cell born, a demander minting cases a-g, the node with a model (or served for an
                                                  outside agent), the recovery drill, the guardian's suspension; evidence to deployments/loop-d.local.json, judged by the doctor
@@ -100,6 +100,9 @@ usage:
   foga economics report | replenish --config <cell.config.json>
                                                  the three-layer economics report (2.0.5): known revenue and costs, coverage, conclusion; the owner's
                                                  replenishment by the declared path from the cell's own income
+  foga confidential status | profile | execute | reexecute | attest --config <cell.config.json>
+                                                 the cell's part in confidential interactions (ERC-8525, 2.1.0): the test-only profile it declares (it
+                                                 protects nothing), the executor, the re-execution, the holder that checks a release again before it attests
 
 environment:
   FOGA_SOLC_DIR   directory with solc-<version> static binaries (offline builds; otherwise forge downloads solc)
@@ -199,6 +202,11 @@ async function main(): Promise<void> {
   if (group === "economics") {
     const { economicsCommand } = await import("./cli-cell.js");
     await economicsCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "confidential") {
+    const { confidentialCommand } = await import("./cli-cell.js");
+    await confidentialCommand(cmd, positional.slice(2), flags);
     return;
   }
 

@@ -293,8 +293,12 @@ export function computeEconomics(input: EconomicsInput): EconomicsReport {
   };
   const e = assessEconomic(figures);
   figures.activityInflow = e.activityInflow;
-  figures.fullCost = e.fullCost;
-  figures.surplus = e.surplus;
+  // the full cost and the surplus are stated only on a complete cost basis (2.1.0): on a partial one the sum of the known
+  // costs is not a full cost, and the conclusion layer says so (undetermined); the statement's finding is the same either way
+  if (complete) {
+    figures.fullCost = e.fullCost;
+    figures.surplus = e.surplus;
+  }
   const net = revenue - knownCost;
   const statement = complete
     ? `${e.surplusLabel}: income ${ethOf(revenue)} ETH against a full cost of ${fromFixed18(knownCost)} ETH over ${days} day(s)`

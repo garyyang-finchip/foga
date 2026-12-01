@@ -307,9 +307,9 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
         try {
           await waitForHttp(`${running.url}/healthz`);
           const manifest = (await (await fetch(`${running.url}/.well-known/foga-cell.json`)).json()) as any;
-          assert.deepEqual(manifest.world.extensions, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"], "since 1.0.0 the ERC-8489 registries are part of the base set; the five covenants of 2.0 are the extensions until FOGA-Cell-v3");
+          assert.deepEqual(manifest.world.extensions, [], "since 1.0.0 the ERC-8489 registries are part of the base set, and since 2.1.0 the five covenants of 2.0");
           assert.deepEqual(manifest.world.missing, []);
-          assert.equal(manifest.specification.operatesUnder, 2);
+          assert.equal(manifest.specification.operatesUnder, 3);
           assert.equal(manifest.flows.channel, channelId);
           assert.equal(manifest.flows.market, marketId);
           assert.equal(manifest.flows.documents, `${running.url}/documents/flows/`);

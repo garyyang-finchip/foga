@@ -192,7 +192,7 @@ node bin/foga.js cell extend --covenants 8506 --config /home/ec2-user/foga-og/og
 sudo systemctl start foga-og
 node bin/foga.js inference status --config /home/ec2-user/foga-og/og.config.json     # the series (issued, available, held, consumed), the authorization, the requests
 node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.config.json   # the three layers; kept at /documents/completeness/economics.json
-curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq .inference
+curl -s https://foga.finchip.ai/api/inference_status | jq .output              # the same read over the public HTTP API (the manifest carries no inference block; the card does)
 curl -s https://foga.finchip.ai/documents/completeness/economics.json | jq .conclusion
 ```
 
@@ -212,6 +212,25 @@ node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.conf
 ```
 
 The receipt is served at `https://foga.finchip.ai/documents/inference/receipts/<receipt hash>.json` and its evidence document under `/documents/inference/evidence/`: the request, the usage and who reported it, the outcome, the hashes of the prompt and the answer — never their text. A response without a usage report is released and never claimed as zero; the probe then says so and the cost stays unknown. The key never reaches a record, a log or the store. A served node in host mode calls no model whatever series it holds; a node run with a model (`foga node run --model anthropic`) meters every call under the model's series, and refuses a model it holds no series and authorization for.
+
+## The seventeen-covenant cell: ERC-8525 and FOGA-Cell-v3 (2.1.0)
+
+The last of the five enters the OG in place, and the OG takes version 3 of its specification as a runtime-enforced binding — no migration (docs/confidential.md, docs/specification.md). ERC-8525's registry, ledger and grant authorizer on Sepolia are the upstream instances, attached since 2.0.0, so the chain's world file needs no new step. With the 2.1.0 build in place, from the checkout, the node stopped (both acts sign with the OG's one key):
+
+```
+sudo systemctl stop foga-og
+node bin/foga.js cell extend --covenants 8525 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the test-only profile found (or registered through the account), the operator's `confidential` part opened; no scope; the manifest committed again (ERC-8525 among the covenants it uses)
+node bin/foga.js cell adopt --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: version 3 published under the owner's specification, then adopted through the account as a runtime-enforced binding; the account keeps enforcing its version
+node bin/foga.js cell docs publish --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the documents say version 3
+sudo systemctl start foga-og
+node bin/foga.js cell spec --config /home/ec2-user/foga-og/og.config.json            # operatesUnder 3: the account's binding as it was, the adopted one Active
+node bin/foga.js confidential status --config /home/ec2-user/foga-og/og.config.json  # the test-only profile, no confidentiality claimed, the part open
+node bin/foga.js cell advise --config /home/ec2-user/foga-og/og.config.json          # no adopt-v3 left
+curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.specification'     # operatesUnder 3, account 2, adopted 3, program 3
+curl -s https://foga.finchip.ai/api/confidential_status | jq .output                # the same status over the public HTTP API
+```
+
+A cell that has not taken the earlier covenants of 2.0 takes them in the same `extend` (`--covenants 8523,8507,8501,8506,8525`, in that order); `foga cell advise` names exactly the ones it lacks. The card then says three facts apart (`facts`): the specification the OG operates under (the binding registry judges it), the program's integration of the seventeen covenants (its genesis T0–T11 and the doctor's layer 5 judge it, not the OG), and the OG's completeness (the ERC-8523 registry computes it under a policy — its own view honestly not complete on the economic axis). The OG serves in host mode and takes part in no confidential interaction of its own; its `confidential` row says the profile is declared and nothing is claimed.
 
 ## The MCP registry listing
 

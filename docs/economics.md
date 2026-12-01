@@ -18,7 +18,7 @@ ERC-8523 makes economic completeness a computed result: income from attributable
 
 **3. The conclusion.** A full-cost surplus only on a complete cost basis. Otherwise the surplus is undetermined and so is the solvency (the next window's obligations are this window's full cost, projected — known only when the basis is complete); the report shows the **known net cash flow** (income less the known costs) as what it is, and concludes nothing more. Units a cell issued to itself and consumed are no revenue and do not stand in for the cost of the machine or the model.
 
-The ERC-8523 economic statements of the cell's self-assessment carry the same figures (activity income, full cost, surplus, disposable resources, due, minimum replenishment, the replenishment arrangement), so the statements' findings are what the report concludes, and `checkEconomicStatement` recomputes them.
+The ERC-8523 economic statements of the cell's self-assessment carry the same figures (activity income, full cost, surplus, disposable resources, due, minimum replenishment, the replenishment arrangement), so the statements' findings are what the report concludes, and `checkEconomicStatement` recomputes them. The full cost and the surplus are among them only on a complete cost basis (since 2.1.0): on a partial one the sum of the known costs is not a full cost, and the statement says the surplus is undetermined without a figure that could be read as one.
 
 ## The replenishment path (class 23)
 

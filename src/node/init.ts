@@ -1,7 +1,7 @@
 import { getAddress, parseEther } from "ethers";
 import { AID, type AIDDocument } from "../core/aid.js";
 import { agentDescriptor, kindId } from "../core/ard.js";
-import { FOGA_CELL_SPEC_SALT_NAME, FOGA_CELL_SPEC_VERSION, Rights, accountSubjectKey, cellEnforcement, cellProfile, fogaCellSpecification, oneClause, scopeKeyOf, specIdOf } from "../core/asf.js";
+import { FOGA_CELL_SPEC_SALT_NAME, FOGA_CELL_SPEC_VERSION, FOGA_CELL_SPEC_VERSIONS, Rights, accountSubjectKey, cellEnforcement, cellProfile, fogaCellSpecification, oneClause, scopeKeyOf, specIdOf } from "../core/asf.js";
 import { accountRef, dataUri, keccakJcs } from "../core/canonical.js";
 import { cellUnitDefinition } from "../core/units.js";
 import { NODE_SCOPE_GROUPS, applicableGroups, mergeScope, operatorScope, ownerExecuteScope } from "../genesis/operator-scope.js";
@@ -11,6 +11,7 @@ import { CELL_SOURCE } from "../core/paradigms.js";
 import { cellSourceParadigmId, cellTransportBindings, channelMetadataUri, recordChannel } from "./flows.js";
 import { admissionAvailable, setUpAdmission } from "./admission.js";
 import { declareAtBirth, geoAvailable, nodeScopeGroups } from "./geo.js";
+import { keepProfile, profilePlan, recordProfile } from "./confidential.js";
 import { freezePlan, recordRegistration, registrationPlan, registrationSteps, runSteps, thawPlan, type RegistrationPlan } from "./completeness.js";
 import { enrollmentPlan, recordEnrollment } from "./meditation.js";
 import type { Node } from "./node.js";
@@ -69,6 +70,8 @@ export interface InitResult {
   /** The ERC-8523 unit, on a world that has the registries (2.0.1); null otherwise. */
   admission: { bindingId: string; allowListId: string; denyListId: string; unidentified: string } | null;
   geo: { declarationId: string; contentHash: string; subjectId: string } | null;
+  /** ERC-8525 (2.1.0): the test-only profile the cell declares, and whether the account registered it or found it. */
+  confidential: { profileId: string; registeredBy: "account" | "earlier" } | null;
   completeness: { unitId: string; profileId: string; profileSource: string; policyId: string | null } | null;
 }
 
@@ -316,6 +319,27 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     }
   }
 
+  // 13b. confidential interactions (ERC-8525, 2.1.0; docs/confidential.md): on a world that has the registry, the ledger and the
+  // authorizer, the owner declares the profile the cell's backend runs — the ERC's test-only profile, which protects nothing —
+  // found on the registry, or registered through the account when no one did; the operator's part (the `confidential` group)
+  // was opened with the account. No scope: a cell that takes part in no confidential interaction holds none.
+  let confidential: InitResult["confidential"] = null;
+  if (k.fheif.available && cfg.confidential.auto) {
+    const uri = keepProfile(node);
+    const plan = await profilePlan(k, uri);
+    let txHash: string | null = null;
+    if (plan.call) {
+      const key = "init.fheif.profile";
+      const c = await cell.execute(key, plan.call.target, plan.call.data, { by: "owner" });
+      done(key);
+      txHash = c.txHash;
+    }
+    const registered = await k.fheif.profileOf(plan.profileId);
+    const f = recordProfile(node, plan, registered?.registrant ?? cell.address, txHash, uri, Math.floor(Date.now() / 1000));
+    confidential = { profileId: f.profileId, registeredBy: f.registeredBy };
+    log(`  confidential: the test-only profile ${f.profileId.slice(0, 10)}… ${txHash ? "registered by the account" : `found on the registry (registered by ${f.registrant})`} — it protects nothing; no scope opened`);
+  }
+
   // 14. completeness (ERC-8523, 2.0.1; docs/completeness.md): on a world that has the registries, the owner registers the cell's
   // unit — the owner is its controller, the subject is the account, its descriptor and manifest are committed — grants the
   // account the manifest scope, approves it, has it claim itself into the unit's boundary (through execute) and registers the
@@ -334,26 +358,26 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     log(`  completeness: unit ${r.unitId.slice(0, 10)}… registered by the owner (manifest root ${plan.manifest.root.slice(0, 10)}…), the account inside its boundary and granted the manifest scope, profile ${r.profileId.slice(0, 10)}… (${plan.profile.source === "world" ? "the world's" : "the owner's"}), self policy ${r.policyId?.slice(0, 10) ?? "?"}…; the first self-assessment is the node's`);
   }
 
-  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, admission, geo, completeness });
+  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, admission, geo, confidential, completeness });
   const state = await k.aid.stateName(address);
   const status = await cell.status();
   log(`  born: agent ${agentId}, anchor ${state}, binding ${status.verdictName}, record ${recordId.slice(0, 10)}…, unit ${unitId}`);
   if (state !== "ACTIVE" || status.verdictName !== "Satisfied") throw new Error(`the cell was born but is not ready: anchor ${state}, binding ${status.verdictName} [${status.reasonNames.join(",")}]`);
   // the end of the birth, on record: a join that finds the account later asks for this before it calls the cell born
   k.setFact(INIT_COMPLETE_FACT, { account: address, agentId: agentId.toString(), program: programVersion, at: new Date().toISOString() });
-  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, admission, geo, completeness };
+  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, admission, geo, confidential, completeness };
 }
 
 /**
- * The owner's FOGA cell specification on this chain, with version 1 and version 2 present: version 1 registered when
- * the owner never published (an owner who did adopts it by its content hash), version 2 published under it when
- * missing. Returns the specification id and version 2's content hash. Shared by the birth and `spec_adopt`.
+ * The owner's FOGA cell specification on this chain, with every version this build knows present: version 1 registered when
+ * the owner never published (an owner who did adopts it by its content hash), versions 2 and 3 published under it in order
+ * when missing. Returns the specification id and the content hash of this build's version (FOGA-Cell-v3 since 2.1.0).
+ * Shared by the birth, the migration and `spec_adopt`.
  */
 export async function ensureCellSpecification(node: Node, owner: string, ownerSigner: string, log: (line: string) => void, done: (key: string) => void = () => {}): Promise<{ specId: string; contentHash: string; v1ContentHash: string; registered: boolean; published: boolean }> {
   const k = node.kernel;
   const chainId = node.chainId;
   const v1 = k.asf.specificationCommitment(fogaCellSpecification(1));
-  const v2 = k.asf.specificationCommitment(fogaCellSpecification(2));
   const salt = keccakJcs({ spec: FOGA_CELL_SPEC_SALT_NAME, publisher: owner.toLowerCase() });
   const expected = specIdOf(chainId, k.asf.specRegistryAddress, owner, salt);
   const published1 = await k.asf.versionOf(expected, 1).catch(() => null);
@@ -369,16 +393,21 @@ export async function ensureCellSpecification(node: Node, owner: string, ownerSi
     registered = true;
     log(`  spec: FOGA-Cell-v1 registered by the owner as ${specId} (version 1)`);
   }
-  const published2 = await k.asf.versionOf(expected, 2).catch(() => null);
   let published = false;
-  if (published2) {
-    if (published2.contentHash.toLowerCase() !== v2.contentHash.toLowerCase()) throw new Error(`the owner published version 2 of ${expected} with contentHash ${published2.contentHash}; this build's FOGA-Cell-v2 hashes to ${v2.contentHash}. Name the specification to adopt in identity.safety.`);
-    log(`  spec: FOGA-Cell-v2 is version 2 of ${expected} already`);
-  } else {
-    await k.call("init.spec.publish2", ownerSigner, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [expected, v2.contentHash, v2.locator, []]);
-    done("init.spec.publish2");
-    published = true;
-    log(`  spec: FOGA-Cell-v2 published by the owner as version 2 of ${expected}`);
+  let contentHash = v1.contentHash;
+  for (const version of FOGA_CELL_SPEC_VERSIONS.filter((v) => v > 1 && v <= FOGA_CELL_SPEC_VERSION)) {
+    const commitment = k.asf.specificationCommitment(fogaCellSpecification(version));
+    const onChain = await k.asf.versionOf(expected, version).catch(() => null);
+    if (onChain) {
+      if (onChain.contentHash.toLowerCase() !== commitment.contentHash.toLowerCase()) throw new Error(`the owner published version ${version} of ${expected} with contentHash ${onChain.contentHash}; this build's FOGA-Cell-v${version} hashes to ${commitment.contentHash}. Name the specification to adopt in identity.safety.`);
+      log(`  spec: FOGA-Cell-v${version} is version ${version} of ${expected} already`);
+    } else {
+      await k.call(`init.spec.publish${version}`, ownerSigner, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [expected, commitment.contentHash, commitment.locator, []]);
+      done(`init.spec.publish${version}`);
+      if (version === FOGA_CELL_SPEC_VERSION) published = true;
+      log(`  spec: FOGA-Cell-v${version} published by the owner as version ${version} of ${expected}`);
+    }
+    contentHash = commitment.contentHash;
   }
-  return { specId: expected, contentHash: v2.contentHash, v1ContentHash: v1.contentHash, registered, published };
+  return { specId: expected, contentHash, v1ContentHash: v1.contentHash, registered, published };
 }

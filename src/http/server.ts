@@ -10,6 +10,7 @@ import { publicAdmissionFile } from "../node/admission.js";
 import { publicCompletenessFile } from "../node/completeness.js";
 import { publicGeoFile } from "../node/geo.js";
 import { publicInferenceFile } from "../node/inference.js";
+import { publicConfidentialFile } from "../node/confidential.js";
 import { publicFlowFile } from "../node/flows.js";
 import { publicMaintenanceFile } from "../node/meditation.js";
 import { buildPropagationManifest, servicesCatalogOf } from "../node/propagation.js";
@@ -284,6 +285,17 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/geo/".length));
       const file = publicGeoFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such object record" });
+      const text = readFileSync(file);
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
+      res.end(text);
+      return;
+    }
+    // confidential interactions (ERC-8525, docs/confidential.md): the profile, the objects proposed, the re-execution reports and
+    // the release records, by their ids — all of the test-only profile, which protects nothing
+    if (method === "GET" && url.pathname.startsWith("/documents/confidential/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/confidential/".length));
+      const file = publicConfidentialFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such confidential-interaction document" });
       const text = readFileSync(file);
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
       res.end(text);

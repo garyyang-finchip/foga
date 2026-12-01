@@ -13,7 +13,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -119,10 +119,20 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8506/AITOLedger", fn: "finalize(bytes32)" },
     { contract: "8506/AITOLedger", fn: "release(bytes32)" },
   ],
+  // ERC-8525 (2.1.0): the cell's part in a confidential interaction, through its account — the executor's result or its
+  // report that it cannot carry an operation out, the evidence it records (a re-execution), and the holder's attestation,
+  // which the ledger accepts only while the release still stands. Scopes, key contexts, grants and requests are the
+  // parties' own acts; the cell takes part in what they admit it to.
+  confidential: [
+    { contract: "8525/FHEIFLedger", fn: "submitResult(bytes32,(bytes32,string)[])" },
+    { contract: "8525/FHEIFLedger", fn: "failOperation(bytes32,bytes32)" },
+    { contract: "8525/FHEIFLedger", fn: "recordEvidence(bytes32,bytes32,bytes32,bytes32,string)" },
+    { contract: "8525/FHEIFLedger", fn: "attestRelease(bytes32)" },
+  ],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
@@ -174,7 +184,7 @@ export function operatorScope(k: Kernel, groups: ScopeGroup[]): ScopeList {
 /**
  * The owner's acts through `execute` on the extension registries: ERC-8490's `enroll`, `setPolicy` and `setController`
  * (0.8.0); ERC-8489's `openChannel`, `declareBinding`, `setState`, `grant` and `registerParadigm` (0.9.0); later the
- * ERC-8468 adoption, the ERC-8523 claim, the ERC-8507 setup (2.0.3) and the ERC-8506 series (2.0.5). With the roles
+ * ERC-8468 adoption, the ERC-8523 claim, the ERC-8507 setup (2.0.3), the ERC-8506 series (2.0.5) and the ERC-8525 profile (2.1.0). With the roles
  * separated they need no allow-list entry: the account does not scope-check its owner. In a one-key cell the owner *is*
  * the operator and `execute` checks the scope for that address, so these pairs are opened for such a cell alone — at
  * birth, by the enrolling and opening capabilities and by `scope_complete` — and closed again by `operator_rotate` when
@@ -213,6 +223,8 @@ export const OWNER_EXECUTE_SCOPE: ScopeEntry[] = [
   { contract: "8506/AITOLedger", fn: "issue(uint256,address,uint256,bytes32)" },
   { contract: "8506/AITOLedger", fn: "authorize((address,address,uint256,uint256,uint64,uint64,bytes32,uint256))" },
   { contract: "8506/AITOLedger", fn: "revoke((address,address,uint256,uint256,uint64,uint64,bytes32,uint256))" },
+  // 2.1.0: the cell's test-only profile (ERC-8525), registered through the account when no one registered it before
+  { contract: "8525/FHEIFRegistry", fn: "registerProfile(bytes32,bytes32,string)" },
 ];
 
 /** The owner-through-operator pairs on this world: the entries whose registry the world has (empty without any extension). */

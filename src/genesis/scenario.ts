@@ -22,11 +22,11 @@ import { CELL_SOURCE } from "../core/paradigms.js";
 import { ROLES, outcomeName } from "../core/aifp.js";
 import { admitGenesisCell, anchorGenesisObject, cycleGenesisCell, enrollGenesisCell, genesisLayerDocuments, marketOf, openGenesisChannel } from "./twelve.js";
 
-export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10"] as const;
+export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11"] as const;
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "8";
+export const SCENARIO_VERSION = "9";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -198,6 +198,7 @@ export class Genesis {
       if (step === "T8") await (await import("./t8.js")).t8(this);
       if (step === "T9") await (await import("./t9.js")).t9(this);
       if (step === "T10") await (await import("./t10.js")).t10(this);
+      if (step === "T11") await (await import("./t11.js")).t11(this);
       this.kernel.setFact(`step.${step}.done`, true);
       this.log(`${step}: done`);
     }
@@ -277,16 +278,20 @@ export class Genesis {
     k.setFact("T0.kya.S_pred", { schemeId: sPred, schemeHash: predInput.schemeHash, verifier: predAdapter.address, groth16: groth16Pred.address, sourceSetRoot: sourceSet.root, pinned: sourceSet.pinned, zk: predMode });
 
     // The ASF specification of a FOGA cell: version 1 (the account's gates) registered, version 2 (FOGA-Cell-v2, the
-    // runtime's duties over the twelve covenants) published under it; the cells of this genesis bind to version 2.
+    // runtime's duties over the twelve covenants) and version 3 (FOGA-Cell-v3, 2.1.0: the seventeen covenants) published
+    // under it in order; the cells of this genesis bind to version 3.
     const specV1 = fogaCellSpecification(1);
-    const spec = fogaCellSpecification(2);
+    const specV2 = fogaCellSpecification(2);
+    const spec = fogaCellSpecification(3);
     const salt = keccakJcs({ spec: FOGA_CELL_SPEC_SALT_NAME });
     const commitmentV1 = k.asf.specificationCommitment(specV1);
+    const commitmentV2 = k.asf.specificationCommitment(specV2);
     const commitment = k.asf.specificationCommitment(spec);
     const reg = await k.call("T0.asf.spec.register", W, k.asf.specRegistryAddress, k.asf.specs().interface, "registerSpecification", [salt, commitmentV1.contentHash, commitmentV1.locator, []]);
     const specId = k.asf.specIdFromReceipt(reg.receipt);
-    const pub2 = await k.call("T0.asf.spec.publish2", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
-    k.setFact("T0.asf.spec", { specId, version: 2, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, publishTx: pub2.txHash });
+    await k.call("T0.asf.spec.publish2", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV2.contentHash, commitmentV2.locator, []]);
+    const pub3 = await k.call("T0.asf.spec.publish3", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
+    k.setFact("T0.asf.spec", { specId, version: 3, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, publishTx: pub3.txHash });
 
     // The ACDF policy FOGA-Council (judges J1-J3, two approvals decide) and FOGA's instance of the upstream
     // ACDFTaskTenderAdapter bound to it: the judged acceptance authority of T5.
@@ -317,7 +322,7 @@ export class Genesis {
     k.evidence("T0", "registrations", {
       W: k.address(W),
       schemes: { S_att: sAtt, S_cred: sCred, S_credVerifier: credVerifier, zk: zkMode, S_pred: sPred, S_predVerifier: predAdapter.address, S_predGroth16: groth16Pred.address, sourceSetRoot: sourceSet.root, zkPredicate: predMode },
-      specification: { specId, version: 2, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash },
+      specification: { specId, version: 3, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash },
       council: { policyId, judges, k: 2, window: this.timing.councilWindow, appealWindow: this.timing.appealWindow, tenderAdapter: tenderAdapter.address, margin: this.timing.margin },
       service: { policyId: servicePolicyId, bindingId, escrow: k.adrf.escrowAddress, versionVerifier: k.adrf.versionVerifierAddress, bridge: k.adrf.bridgeAddress, timing: this.timing.service, maxTotalDuration: servicePolicy.track.maxTotalDuration },
       txs: { S_att: att.txHash, S_cred: cred.txHash, S_pred: pred.txHash, spec: reg.txHash, policy: pol.txHash, servicePolicy: spol.txHash, escrowBind: bound.txHash },
@@ -327,7 +332,9 @@ export class Genesis {
     const got1 = await k.asf.versionOf(specId, 1);
     this.check("T0", "spec.pinned", got1.contentHash === commitmentV1.contentHash, `versionOf(${specId.slice(0, 10)}…, 1).contentHash matches keccak(JCS(FOGA-Cell-v1))`);
     const got2 = await k.asf.versionOf(specId, 2);
-    this.check("T0", "spec.v2.published", got2.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 2, `versionOf(${specId.slice(0, 10)}…, 2).contentHash matches keccak(JCS(FOGA-Cell-v2)); latestVersion 2`);
+    this.check("T0", "spec.v2.published", got2.contentHash === commitmentV2.contentHash, `versionOf(${specId.slice(0, 10)}…, 2).contentHash matches keccak(JCS(FOGA-Cell-v2))`);
+    const got3 = await k.asf.versionOf(specId, 3);
+    this.check("T0", "spec.v3.published", got3.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 3, `versionOf(${specId.slice(0, 10)}…, 3).contentHash matches keccak(JCS(FOGA-Cell-v3)); latestVersion 3 — the cells of this genesis bind to it`);
     // the eleventh and twelfth covenants (1.0.0): the world carries the meditation registry and the flows the deployer bootstrapped
     if (k.flows.available) {
       const { cellSourceParadigm, marketOf } = await import("./twelve.js");
