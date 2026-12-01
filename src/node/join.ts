@@ -8,6 +8,7 @@ import { newApiKey } from "../http/access.js";
 import { adviseCell, formatAdvice } from "./advise.js";
 import { cellCard, formatCard, type CellCard } from "./card.js";
 import { loadCellConfig, newCellConfig, saveCellConfig } from "./config.js";
+import { MODEL_KEY_ENV, readModelKey } from "./model/adapters.js";
 import { marketOf } from "./flows.js";
 import { birthState, cellInit } from "./init.js";
 import { Node } from "./node.js";
@@ -51,7 +52,8 @@ export interface JoinOptions {
   /** The URL the cell is reachable at from outside, when there is one; it goes into the documents and the card. */
   publicUrl?: string;
   /** Run the node with a model (autonomous: it takes the tenders it is eligible for) instead of serving it. */
-  run?: "stub" | "anthropic" | null;
+  /** Run the node with a model: the program's deterministic runner, or the model the cell configured with `foga model`. */
+  run?: "stub" | "model" | null;
   /** Wait for the identity to be funded (default true); false fails at once with the funding message. */
   wait?: boolean;
   /** The balance the identity needs before the birth is attempted (default 0.03 ETH on a public chain, 0 on anvil). */
@@ -92,6 +94,13 @@ const PUBLIC_COMFORTABLE = parseEther("0.05");
 
 export function fogaHome(): string {
   return process.env.FOGA_HOME ?? join(homedir(), ".foga");
+}
+
+/** Whether the cell's configuration names a model at an endpoint, with its key (or none needed). */
+function modelReady(configPath: string): boolean {
+  const loaded = loadCellConfig(configPath);
+  const m = loaded.config.runtime.model;
+  return m.provider === "endpoint" && Boolean(m.protocol && m.endpoint && m.model) && (Boolean(m.keyless) || readModelKey(loaded).key !== null);
 }
 
 /** What a person is told while the identity waits for ether. */
@@ -350,6 +359,16 @@ export async function runJoin(o: JoinOptions = {}): Promise<JoinResult> {
     }
   }
 
+  // --- the model, for --run model: the one the cell configured (foga model); asked for here on a terminal when there is none
+  if (o.run === "model" && !modelReady(configPath)) {
+    if (process.stdin.isTTY) {
+      log("join: the cell runs with a model of its own; which one is yours to enter (the program names none)");
+      const { modelMenu } = await import("../cli-model.js");
+      await modelMenu(configPath);
+    }
+    if (!modelReady(configPath)) throw new Error(`the cell is in place, but its model is not configured: foga model --config ${configPath}, then this same command again (or --run stub)`);
+  }
+
   // --- the node: served (every entrance, the watchers, no model) or run (with a model: it takes its tenders)
   let listen = o.listen === undefined ? "127.0.0.1:8787" : o.listen;
   if (listen) {
@@ -389,8 +408,10 @@ export async function runJoin(o: JoinOptions = {}): Promise<JoinResult> {
     const i = listen.lastIndexOf(":");
     const host = listen.slice(0, i) || "127.0.0.1";
     nodeUrl = `http://${host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host}:${listen.slice(i + 1)}`;
-    const args = o.run ? ["node", "run", "--config", configPath, "--rpc", rpc, "--model", o.run, "--listen", listen] : ["node", "serve", "--config", configPath, "--rpc", rpc, "--listen", listen];
-    child = spawn(cli.command, [...cli.args, ...args], { env: cleanEnv({ FOGA_OPERATOR_KEY_FILE: operatorKeyPath }), stdio: ["ignore", "ignore", "pipe"] });
+    const args = o.run ? ["node", "run", "--config", configPath, "--rpc", rpc, "--model", o.run === "model" ? "endpoint" : "stub", "--listen", listen] : ["node", "serve", "--config", configPath, "--rpc", rpc, "--listen", listen];
+    // the model's key, when it is in this shell's environment rather than in the cell's key file, goes to the node alone
+    const modelKey: Record<string, string> = o.run === "model" && process.env[MODEL_KEY_ENV] ? { [MODEL_KEY_ENV]: process.env[MODEL_KEY_ENV]! } : {};
+    child = spawn(cli.command, [...cli.args, ...args], { env: cleanEnv({ FOGA_OPERATOR_KEY_FILE: operatorKeyPath, ...modelKey }), stdio: ["ignore", "ignore", "pipe"] });
     const idleTick = /: anchor ACTIVE, heartbeat not sent \([^)]*\); 0 new tender\(s\); 0 settled, 0 withdrawn; safety Satisfied$/;
     child.stderr!.on("data", (d) => {
       for (const line of String(d).split("\n")) if (line.trim() && !idleTick.test(line.trim())) log(`  node| ${line}`);
@@ -426,7 +447,7 @@ export async function runJoin(o: JoinOptions = {}): Promise<JoinResult> {
   lines.push("");
   lines.push(`  files     ${dir} — cell.config.json, cell.ops.sqlite (the store), world.json, skills/, documents/, keys/ (0600), mcp/*.json, connect.md`);
   lines.push(`  wallet    ${wallet.wallet.dir} — the identity; back it up, it is the cell`);
-  if (nodeUrl) lines.push(`  node      ${nodeUrl} (${o.run ? `running with model ${o.run}: it takes the tenders it is eligible for` : "served: every entrance and the watchers, no model"}) — /mcp, /api/<capability>, /a2a, /.well-known/foga-cell.json, /.well-known/agent-card.json, /healthz`);
+  if (nodeUrl) lines.push(`  node      ${nodeUrl} (${o.run ? `running with ${o.run === "model" ? "the cell's model" : "the deterministic runner"}: it takes the tenders it is eligible for` : "served: every entrance and the watchers, no model"}) — /mcp, /api/<capability>, /a2a, /.well-known/foga-cell.json, /.well-known/agent-card.json, /healthz`);
   lines.push("");
   lines.push("Connect an MCP client over stdio (the client starts the server on this machine; with the operator key it acts for the cell):");
   lines.push(configs["claude_desktop_config.json"].trimEnd().split("\n").map((l) => `  ${l}`).join("\n"));

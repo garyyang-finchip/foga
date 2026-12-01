@@ -7,6 +7,7 @@ import type { Caller } from "../tools/types.js";
 import { chooseTender } from "./model/stub.js";
 import { ModelError, type ContentBlock, type ModelAdapter, type ModelMessage, type ProposeResult, type Situation, type SituationTender, type ToolSpec } from "./model/types.js";
 import { meterFor, outcomeOfStop, type CallResult, type Meter, type MeteredRequest } from "./inference.js";
+import { modelIdentity } from "./model/identity.js";
 import type { Node } from "./node.js";
 
 /** The model's proposals arrive through this caller: act level, the operator's view, entrance `runner`. */
@@ -90,6 +91,8 @@ export class Runner {
   private readonly maxActs: number;
   private readonly log: (line: string) => void;
   private ticks = 0;
+  /** The model as the cell names it anywhere outside its own configuration: the drill by name, an endpoint's model by its label. */
+  readonly shown: { provider: string; model: string };
 
   constructor(
     readonly node: Node,
@@ -100,6 +103,8 @@ export class Runner {
     this.maxToolCalls = opts.maxToolCallsPerTick ?? node.config.runtime.model.maxToolCallsPerTick;
     this.maxActs = opts.maxActsPerTick ?? node.config.runtime.model.maxActsPerTick;
     this.log = opts.log ?? node.log;
+    const id = adapter.provider === "endpoint" ? modelIdentity(node) : null;
+    this.shown = { provider: adapter.provider, model: id ? (id.model ?? "c-unconfigured") : adapter.model };
   }
 
   /** The tools the model gets: the reads and the acts of the catalog as this caller sees them (no admin, no build or dry-run variants). */
@@ -255,7 +260,7 @@ export class Runner {
     this.ticks++;
     // ERC-8506 (2.0.5): a cell that meters its inference calls its model only under its series and the owner's authorization,
     // one request held before each call; what an earlier run left open is resumed first (released or settled)
-    const metering = meterFor(node, this.adapter.provider, this.adapter.model);
+    const metering = meterFor(node, this.shown.provider, this.shown.model);
     const recovered = metering.meter ? await metering.meter.recover() : null;
     const situation = await this.situation();
     const lastSeq = Math.max(node.store.getFact<number>(JOURNAL_SEQ_FACT) ?? 0, ...situation.events.map((e) => e.seq));
@@ -342,7 +347,7 @@ export class Runner {
             continue;
           }
           if (counted) report.acts++;
-          const r = await this.catalog.invoke(node, use.name, use.input, RUNNER_CALLER, { mode: "act", model: { provider: this.adapter.provider, model: this.adapter.model, promptHash, responseHash } });
+          const r = await this.catalog.invoke(node, use.name, use.input, RUNNER_CALLER, { mode: "act", model: { provider: this.shown.provider, model: this.shown.model, promptHash, responseHash } });
           if (r.decisionId !== undefined) report.decisions.push(r.decisionId);
           if (use.name === "tender_precheck") {
             answer(r.ok ? { eligible: true, decisionId: r.decisionId ?? null, result: r.output } : { eligible: false, gate: r.gate, reason: r.reason, decisionId: r.decisionId ?? null });
@@ -360,11 +365,11 @@ export class Runner {
     } catch (e) {
       report.error = e instanceof ModelError ? `model: ${e.message}` : (e as Error).message;
       this.log(`runner: ${report.error}`);
-      node.store.journal("runner-model-error", { at: situation.at, block: situation.block, provider: this.adapter.provider, model: this.adapter.model, message: report.error });
+      node.store.journal("runner-model-error", { at: situation.at, block: situation.block, provider: this.shown.provider, model: this.shown.model, message: report.error });
     }
 
     report.trajectoryHash = sha256Hex(jcs({ system, tools: tools.map((t) => t.name), messages }));
-    node.store.journal("runner-tick", { at: situation.at, block: situation.block, provider: this.adapter.provider, model: this.adapter.model, modelCalls: report.modelCalls, toolCalls: report.toolCalls, acts: report.acts, decisions: report.decisions, refusals: report.refusals, trajectoryHash: report.trajectoryHash, tenders: report.tenders, error: report.error, inference: { metered: report.inference.metered, requests: report.inference.requests, settled: report.inference.settled, released: report.inference.released } });
+    node.store.journal("runner-tick", { at: situation.at, block: situation.block, provider: this.shown.provider, model: this.shown.model, modelCalls: report.modelCalls, toolCalls: report.toolCalls, acts: report.acts, decisions: report.decisions, refusals: report.refusals, trajectoryHash: report.trajectoryHash, tenders: report.tenders, error: report.error, inference: { metered: report.inference.metered, requests: report.inference.requests, settled: report.inference.settled, released: report.inference.released } });
     node.store.setFact(JOURNAL_SEQ_FACT, lastSeq);
     if (this.opts.transcriptsDir) {
       mkdirSync(this.opts.transcriptsDir, { recursive: true });

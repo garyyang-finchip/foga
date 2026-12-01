@@ -3,6 +3,7 @@ import { computeEconomics, ethOf, type DeclaredCost, type EconomicsInput, type E
 import type { ActStep } from "../tools/types.js";
 import { COMPLETENESS_FACTS, keepDocument, type UnitFact } from "./completeness.js";
 import { meteredRequests, priceOf, seriesFacts, type MeteredRequest } from "./inference.js";
+import { modelIdentity, publicModelName } from "./model/identity.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 
@@ -71,7 +72,13 @@ export async function economicsInput(node: Node, o: { asOf?: number } = {}): Pro
   const operations = node.store.all().filter((op) => op.signer === ROLE.operator && op.updatedAt >= sinceIso && (op.status === "confirmed" || op.status === "failed") && op.gasCostWei !== null).length;
   const requests = meteredRequests(node.store).filter((r) => r.openedAt >= sinceIso);
   const series = seriesFacts(node);
-  const models = series.map((s) => tallyModel(requests, s, priceOf(node, s.provider, s.model)));
+  // each series under its public name (the drill by name, an endpoint's model by its label, any other withheld)
+  const models = series.map((s) => {
+    const t = tallyModel(requests, s, priceOf(node, s.provider, s.model));
+    const name = publicModelName(s.provider, s.model, s.seriesId);
+    const [provider, ...rest] = name.split("/");
+    return { ...t, key: name, provider, model: rest.join("/") };
+  });
   // the runner's model calls in the window, from its journal: a call made without a request on the ledger was not metered
   const ticks = node.store.journalEntries().filter((e) => e.event === "runner-tick" && e.at >= sinceIso);
   const total = ticks.reduce((a, e) => a + Number((e.detail as { modelCalls?: number } | null)?.modelCalls ?? 0), 0);
@@ -86,13 +93,15 @@ export async function economicsInput(node: Node, o: { asOf?: number } = {}): Pro
     }
   })();
   const dependencies = [{ resource: "the chain's RPC endpoint", supplier: rpcHost }];
-  if (cfg.runtime.model.provider !== "stub") dependencies.push({ resource: "the model", supplier: `${cfg.runtime.model.provider}${cfg.runtime.model.model ? ` ${cfg.runtime.model.model}` : ""}` });
+  // the model the cell thinks with is a dependency, and its own matter: the report says there is one, not which
+  if (cfg.runtime.model.provider !== "stub") dependencies.push({ resource: "the model", supplier: "the cell's own model endpoint (undisclosed)" });
+  const identity = modelIdentity(node);
   return {
     cell: { name: cfg.name, account: getAddress(node.body.address), operator: getAddress(cfg.identity.operator), chainId: node.chainId },
     window,
     revenue: { paid, withdrawn },
     gas: { wei: books.gasWei.toString(), operations },
-    inference: { metered: series.length > 0, runner: { provider: cfg.runtime.model.provider, model: cfg.runtime.model.model ?? null }, calls: { total: total + probes, metered: meteredCalls + probes }, models },
+    inference: { metered: series.length > 0, runner: { provider: identity.provider, model: identity.model }, calls: { total: total + probes, metered: meteredCalls + probes }, models },
     declared: cfg.economics.costs as Partial<Record<string, DeclaredCost>>,
     rates: cfg.economics.rates,
     replenishment: { rules: replenishmentRules(node), executions: replenishments(node).filter((x) => x.at >= sinceIso) },

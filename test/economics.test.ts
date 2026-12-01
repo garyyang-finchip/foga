@@ -28,7 +28,7 @@ function base(over: Partial<EconomicsInput> = {}): EconomicsInput {
   };
 }
 
-const relay = (over: Partial<InferenceModelInput> = {}): InferenceModelInput => ({ key: "anthropic/m", provider: "anthropic", model: "m", supply: "relay", seriesId: "7", settled: 3, reported: 3, providerErrors: 0, unreported: 0, interrupted: 0, usage: { input: "30000", output: "4000" }, unitsDeducted: "10000", price: { currency: "USD", perMillion: { input: "1", output: "5" }, source: "the supplier's price page", asOf: "2026-12-01" }, ...over });
+const relay = (over: Partial<InferenceModelInput> = {}): InferenceModelInput => ({ key: "endpoint/c-0123456789abcdef", provider: "endpoint", model: "c-0123456789abcdef", supply: "relay", seriesId: "7", settled: 3, reported: 3, providerErrors: 0, unreported: 0, interrupted: 0, usage: { input: "30000", output: "4000" }, unitsDeducted: "10000", price: { currency: "USD", perMillion: { input: "1", output: "5" }, source: "the owner's own reading", asOf: "2026-12-01" }, ...over });
 
 test("decimals: 18-place fixed point both ways", () => {
   assert.equal(toFixed18("1.5"), 1_500_000_000_000_000_000n);
@@ -103,10 +103,10 @@ test("inference: priced from the receipts at the declared price and rate; unknow
   assert.equal(gaps.known, "0.00002", "the reported part is still priced");
   assert.equal(modelCost(relay({ provider: "stub", key: "stub/foga-stub/1", supply: "self", price: null }), rates).status, "zero", "the drill buys nothing");
   // in the report
-  const metered = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "anthropic", model: "m" }, calls: { total: 3, metered: 3 }, models: [relay()] } }));
+  const metered = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "endpoint", model: "c-0123456789abcdef" }, calls: { total: 3, metered: 3 }, models: [relay()] } }));
   assert.equal(metered.known.costs.find((l) => l.class === "inference")!.status, "priced");
   assert.equal(metered.known.costs.find((l) => l.class === "inference")!.amount, "0.00002");
-  const unmetered = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "anthropic", model: "m" }, calls: { total: 5, metered: 3 }, models: [relay()] } }));
+  const unmetered = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "endpoint", model: "c-0123456789abcdef" }, calls: { total: 5, metered: 3 }, models: [relay()] } }));
   const u = unmetered.known.costs.find((l) => l.class === "inference")!;
   assert.equal(u.status, "unknown");
   assert.match(u.basis, /2 of the runner's 5 model call\(s\) in the window were not metered/);

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { z } from "zod";
 import { ensureDir } from "../util/fs.js";
+import { MODEL_PROTOCOLS, MODEL_PROVIDERS } from "./model/types.js";
 
 /**
  * `cell.config.json` (schema `foga.cell-config/1`): the one file a node maintains (design memo, Phase 3, section 7).
@@ -18,6 +19,8 @@ const bytes32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "a 32-byte hex value");
 const wei = z.string().regex(/^\d+$/, "a decimal amount in wei");
 const uint = z.string().regex(/^\d+$/, "a decimal integer");
 const decimal = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/, "a non-negative decimal as a string");
+/** An HTTP header name (letters, digits and dashes). */
+const headerName = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/, "an HTTP header name (letters, digits, dashes)");
 
 export const SafetySchema = z.object({
   /** The ASF specification the cell's account is bound to; `foga cell init` makes the owner's specification whole (versions 1 to 3) and fills this in when absent (version 3 since 2.1.0, version 2 from 1.0.0). */
@@ -179,11 +182,33 @@ export const RuntimeSchema = z.object({
   heartbeatEverySeconds: z.number().int().positive().default(3600),
   pollSeconds: z.number().int().positive().default(12),
   http: HttpSchema.prefault({}),
-  /** The runner's model (3c): the provider, the model name (required for anthropic), and the limits the runner holds it to. */
+  /**
+   * The runner's model (3c; open since 2.1.1): the program's deterministic runner (`stub`), or a model the cell reaches at an
+   * endpoint it configured (`endpoint`: the wire format, the base URL, the model's name; the key in a file of its own or
+   * FOGA_MODEL_API_KEY, never here) — set with `foga model`. Which model it is stays the cell's own: nothing the cell shows
+   * the world names it (docs/inference.md, "The model a cell thinks with"). A value written by an earlier version for a
+   * model at an endpoint reads as `endpoint`. The limits the runner holds it to.
+   */
   model: z
     .object({
-      provider: z.enum(["stub", "anthropic"]).default("stub"),
+      provider: z.preprocess((v) => (v === undefined || v === "stub" ? "stub" : "endpoint"), z.enum(MODEL_PROVIDERS)).default("stub"),
+      /** The wire format the endpoint speaks. */
+      protocol: z.enum(MODEL_PROTOCOLS).optional(),
+      /** The endpoint's base URL, without the format's request path. */
+      endpoint: z.string().optional(),
       model: z.string().optional(),
+      /** Where the key is kept (relative to this file; default keys/model.api-key, mode 0600); FOGA_MODEL_API_KEY overrides it. */
+      keyFile: z.string().optional(),
+      /** The header the endpoint takes the key in: authorization (as Bearer, the default), or another header that takes the key as it is. */
+      keyHeader: headerName.optional(),
+      /** The endpoint takes no key (a model server of the operator's own): no key is looked for and none is sent. */
+      keyless: z.boolean().optional(),
+      /** Other headers the endpoint asks for (a format version, an organization): not secret, so kept here; the key never is. */
+      headers: z.record(headerName, z.string().max(500).regex(/^[^\r\n]*$/, "a header value on one line")).optional(),
+      /** The output budget of a request. */
+      maxTokens: z.number().int().positive().optional(),
+      /** The price of the configured model, as the owner read it (private: the reports show what it costs, never the price or its source). */
+      price: z.object({ currency: z.string().min(1), perMillion: z.object({ input: decimal, output: decimal }), source: z.string().min(1), asOf: z.string().min(1) }).optional(),
       /** Model calls per UTC day; a tick that would exceed it is skipped and journaled. */
       dailyCalls: z.number().int().min(0).default(20),
       /** Tool calls the runner carries out in one tick. */
@@ -191,6 +216,7 @@ export const RuntimeSchema = z.object({
       /** Acts (pre-checks not counted) the runner carries out in one tick. */
       maxActsPerTick: z.number().int().min(0).max(20).default(2),
     })
+    .refine((m) => !Object.keys(m.headers ?? {}).some((h) => ["content-type", "authorization", (m.keyHeader ?? "authorization").toLowerCase()].includes(h.toLowerCase())), { message: "runtime.model.headers names no content-type, no authorization and not the key's header: the key is kept in its own file", path: ["headers"] })
     .prefault({}),
 });
 
@@ -390,9 +416,10 @@ export const InferenceSchema = z.object({
   /** The owner's authorization of the operator as the consumer: its ceiling (units, cumulative over every request) and how long it runs. */
   authorization: z.object({ cap: uint.default("10000000"), validityDays: z.number().int().min(1).max(3650).default(90) }).prefault({}),
   /**
-   * What the tokens cost, by model ("<provider>/<model>"): the supplier's price per million tokens of each component, in a
-   * currency, with where the price was read and when. A model without a declared price has an unknown inference cost
-   * (the deterministic runner's needs none: it runs no model).
+   * What the tokens of a series cost, by its name (`endpoint/<label>`): a price per million tokens of each component, in a
+   * currency, with where it was read and when — for a model the cell used before; the configured model's price is
+   * runtime.model.price (foga model price). Private: the reports show what the tokens cost, never the price. A model
+   * without a declared price has an unknown inference cost (the deterministic runner's needs none: it runs no model).
    */
   pricing: z.record(z.string(), z.object({ currency: z.string().min(1).default("USD"), perMillion: z.object({ input: decimal, output: decimal }), source: z.string().min(1), asOf: z.string().min(1) })).default({}),
   /** Where the records, the evidence documents and the receipts live, relative to the configuration's directory. */

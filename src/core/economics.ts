@@ -6,7 +6,8 @@ import { COST_CLASSES, assessEconomic, type EconomicFigures } from "./accf.js";
  *   1. the known revenue and costs, item by item, each with where it comes from: ERC-8414 rewards settled to the account
  *      (paid at settlement, or credited and withdrawn — each counted once), the gas the operator paid (measured), the
  *      inference the cell's ERC-8506 receipts record, priced at the prices the configuration declares (usage, then the
- *      supplier's price, then the declared rate into the accounting unit), and the costs the owner declares;
+ *      owner's price for the model, kept private, then the declared rate into the accounting unit), and the costs the
+ *      owner declares;
  *   2. the coverage: which cost classes are in, which are zero and why, which are unknown — a cost not declared is
  *      unknown, never zero (ERC-8523 section 5.5), and a resource used for free is disclosed with its supplier;
  *   3. the conclusion: a full-cost surplus only when the cost basis is complete; otherwise the surplus, the solvency and
@@ -128,7 +129,10 @@ export interface CostLine {
   paidBy?: "owner" | "account" | "operator";
 }
 
-export interface ModelReport extends InferenceModelInput {
+/** A model's line as the report shows it: what it cost, never the price it was priced at or where that price was read (2.1.1). */
+export interface ModelReport extends Omit<InferenceModelInput, "price"> {
+  /** Whether a price was declared for it (the drill needs none). */
+  priced: boolean;
   /** `amount` the whole cost in ETH (null when unknown); `known` the part priced from the reported requests (null when nothing could be priced). */
   cost: { status: CostStatus; amount: string | null; known: string | null; currency: string | null; inCurrency: string | null; rate: Rate | null; basis: string };
 }
@@ -179,11 +183,12 @@ export function inEth(amount: bigint, currency: string, rates: Record<string, Ra
 /** The cost of one model's metered requests: usage × the declared price, into ETH by the declared rate. */
 export function modelCost(m: InferenceModelInput, rates: Record<string, Rate>): ModelReport["cost"] {
   if (m.provider === "stub") return { status: "zero", amount: "0", known: "0", currency: null, inCurrency: null, rate: null, basis: "the deterministic runner runs no model and buys nothing: its receipts deduct nothing (the drill proves the metering, not a model)" };
-  if (!m.price) return { status: "unknown", amount: null, known: null, currency: null, inCurrency: null, rate: null, basis: `no price is declared for ${m.key} (inference.pricing)` };
+  if (!m.price) return { status: "unknown", amount: null, known: null, currency: null, inCurrency: null, rate: null, basis: "no price is declared for the cell's model (foga model price): its cost is unknown" };
   const priced = (BigInt(m.usage.input) * toFixed18(m.price.perMillion.input) + BigInt(m.usage.output) * toFixed18(m.price.perMillion.output)) / 1_000_000n;
   const converted = inEth(priced, m.price.currency, rates);
   const gaps = m.unreported + m.interrupted;
-  const priceText = `${m.usage.input} input and ${m.usage.output} output tokens at ${m.price.perMillion.input} and ${m.price.perMillion.output} ${m.price.currency} per million (${m.price.source}, ${m.price.asOf})`;
+  // what the model cost is the cell's to show; the price it pays, and where it read it, would name the model: they stay its own
+  const priceText = `${m.usage.input} input and ${m.usage.output} output tokens at the price the cell declared (kept by the cell)`;
   if (!converted) return { status: "unknown", amount: null, known: null, currency: m.price.currency, inCurrency: fromFixed18(priced), rate: null, basis: `${priceText} = ${fromFixed18(priced)} ${m.price.currency}; no rate into ETH is declared for ${m.price.currency} (economics.rates)` };
   const text = `${priceText} = ${fromFixed18(priced)} ${m.price.currency}${converted.rate ? ` at ${converted.rate.eth} ETH per ${m.price.currency} (${converted.rate.source}, ${converted.rate.asOf})` : ""}`;
   if (gaps) return { status: "unknown", amount: null, known: fromFixed18(converted.eth), currency: m.price.currency, inCurrency: fromFixed18(priced), rate: converted.rate, basis: `${text} for the reported requests; ${m.unreported} request(s) without a usage report and ${m.interrupted} interrupted one(s) have an unknown cost` };
@@ -209,7 +214,7 @@ export function computeEconomics(input: EconomicsInput): EconomicsReport {
   const lines: CostLine[] = [];
   lines.push({ class: "network-fees", status: "measured", amount: ethOf(BigInt(input.gas.wei)), basis: `the gas the operator paid for ${input.gas.operations} operation(s) of the cell in the window, as the node's store recorded it from the receipts`, paidBy: "operator" });
 
-  const models: ModelReport[] = input.inference.models.map((m) => ({ ...m, cost: modelCost(m, input.rates) }));
+  const models: ModelReport[] = input.inference.models.map(({ price, ...m }) => ({ ...m, priced: price !== null || m.provider === "stub", cost: modelCost({ ...m, price }, input.rates) }));
   const inf = input.inference;
   if (inf.calls.total === 0 && models.every((m) => m.settled + m.unreported + m.interrupted === 0)) {
     lines.push({ class: "inference", status: "zero", amount: "0", basis: "no model was called in the window (a served node in host mode calls none; the runner did not run or had nothing to decide): nothing was consumed" });

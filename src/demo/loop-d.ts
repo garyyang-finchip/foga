@@ -9,6 +9,11 @@ import { Kernel } from "../kernel/kernel.js";
 import { OperationStore, type DecisionRecord, type JobRecord, type OpRecord } from "../kernel/store.js";
 import { newApiKey } from "../http/server.js";
 import { loadCellConfig, saveCellConfig } from "../node/config.js";
+import { MODEL_KEY_ENV } from "../node/model/adapters.js";
+import { modelIdentity } from "../node/model/identity.js";
+import { checkEndpointUrl } from "../node/model/setup.js";
+import { STUB_MODEL } from "../node/model/stub.js";
+import type { ModelProtocol } from "../node/model/types.js";
 import { Node } from "../node/node.js";
 import { defaultCatalog, OPERATOR_CALLER } from "../tools/index.js";
 import { repoRoot } from "../util/fs.js";
@@ -30,8 +35,18 @@ import type { CaseOutcome, LoopDEvidence, OperationOutput, OperatorTx } from "./
  * Nothing in here tells the cell what to do: the input (which tenders exist, with what terms) is not in a script the
  * cell can read, and the cell's choices are the model's — or the outside agent's — bounded by the catalog.
  */
-export type LoopDModel = "stub" | "anthropic" | "external";
-export const LOOP_D_MODELS: LoopDModel[] = ["stub", "anthropic", "external"];
+export type LoopDModel = "stub" | "endpoint" | "external";
+export const LOOP_D_MODELS: LoopDModel[] = ["stub", "endpoint", "external"];
+
+/** The model a Loop D cell thinks with in endpoint mode: entered by whoever runs it, as `foga model set` takes it. */
+export interface LoopDEndpoint {
+  protocol: ModelProtocol;
+  endpoint: string;
+  model: string;
+  keyHeader?: string;
+  keyless?: boolean;
+  headers?: Record<string, string>;
+}
 
 export interface ExternalEntrance {
   /** The node's base URL as the orchestrator reaches it. */
@@ -53,9 +68,11 @@ export interface LoopDOptions {
   /** Working directory: the cell's configuration and store, the demander's store, the transcripts, the agent's brief. */
   dir: string;
   evidencePath: string;
-  /** stub and anthropic run the embedded node (`foga node run`); external serves the node and waits for an outside agent. */
+  /** stub and endpoint run the embedded node (`foga node run`); external serves the node and waits for an outside agent. */
   model: LoopDModel;
-  /** The model name for the anthropic provider (`runtime.model.model`); the label of the outside agent for external. */
+  /** endpoint: the model the new cell thinks with; its key is FOGA_MODEL_API_KEY of this process, handed to the node alone. The evidence names it by its label. */
+  endpoint?: LoopDEndpoint;
+  /** external: the label of the outside agent. */
   modelName?: string;
   seed?: number;
   /** Kill the node after its first submission and restart it (default true). */
@@ -103,6 +120,24 @@ export function freePort(): Promise<number> {
       s.close(() => resolvePort(port));
     });
   });
+}
+
+/** The runtime.model fields of endpoint mode, checked: a format, a base URL, a model's name, and the key's header or none. */
+function endpointOf(opts: LoopDOptions): { protocol: ModelProtocol; endpoint: string; model: string; keyHeader?: string; keyless?: boolean; headers?: Record<string, string> } {
+  const e = opts.endpoint;
+  if (!e) throw new Error("loop D with --model endpoint needs the model: --protocol chat-completions|messages --endpoint <base url> --model-name <name> (the key in FOGA_MODEL_API_KEY)");
+  if (!e.keyless && !process.env[MODEL_KEY_ENV]) throw new Error(`loop D with --model endpoint reads the model's key from ${MODEL_KEY_ENV} (or --keyless for an endpoint that takes none)`);
+  return { protocol: e.protocol, endpoint: checkEndpointUrl(e.endpoint, e.protocol), model: e.model, ...(e.keyHeader ? { keyHeader: e.keyHeader } : {}), ...(e.keyless ? { keyless: true } : {}), ...(e.headers && Object.keys(e.headers).length ? { headers: e.headers } : {}) };
+}
+
+/** The opaque label of the cell's configured model (its salt made now, in the cell's own store). */
+function labelOf(configPath: string, storePath: string): string {
+  const store = OperationStore.open(storePath);
+  try {
+    return modelIdentity({ config: loadCellConfig(configPath).config, store }).model ?? "";
+  } finally {
+    store.close();
+  }
 }
 
 /** This process's environment without any FOGA_* variable, plus what the child needs: a node runs with its own key alone. */
@@ -215,7 +250,7 @@ export async function runLoopD(opts: LoopDOptions): Promise<LoopDEvidence> {
   const W = new Wallet(funderKey).address;
   let child: ChildProcess | null = null;
   try {
-    log(`loop D: a new cell on world ${worldFile.worldId}; seed ${seed}; ${external ? `an outside agent${opts.modelName ? ` (${opts.modelName})` : ""} through the entrance` : `model ${opts.model}${opts.modelName ? `/${opts.modelName}` : ""}`}`);
+    log(`loop D: a new cell on world ${worldFile.worldId}; seed ${seed}; ${external ? `an outside agent${opts.modelName ? ` (${opts.modelName})` : ""} through the entrance` : opts.model === "stub" ? "the deterministic runner" : "a model at an endpoint"}`);
     const configPath = join(dir, "D.json");
     const storePath = join(dir, "D.ops.sqlite");
     const listen = external ? (opts.listen ?? `127.0.0.1:${await freePort()}`) : `127.0.0.1:${await freePort()}`;
@@ -234,12 +269,14 @@ export async function runLoopD(opts: LoopDOptions): Promise<LoopDEvidence> {
         cfg.policy.budget = { dailyValueWei: parseEther("0.002").toString(), perOperationValueWei: parseEther("0.001").toString(), dailyGasWei: parseEther("0.05").toString(), maxConcurrentCommitments: 2 };
         cfg.policy.tenders = { minRewardWei: parseEther("0.0005").toString(), minSubmitWindowSeconds: 600, minSettleWindowSeconds: 600, acceptance: ["hashlock"], counterpartyMinLevel: 0, lookbackBlocks: 9000, requireCounterpartyFlowRole: false };
         cfg.runtime.pollSeconds = intervalSeconds;
-        cfg.runtime.model = external ? { provider: "stub", dailyCalls: 0, maxToolCallsPerTick: 12, maxActsPerTick: 2 } : { provider: opts.model as "stub" | "anthropic", model: opts.modelName, dailyCalls: opts.model === "stub" ? 400 : 120, maxToolCallsPerTick: 12, maxActsPerTick: 2 };
+        cfg.runtime.model = external || opts.model === "stub" ? { provider: "stub", dailyCalls: external ? 0 : 400, maxToolCallsPerTick: 12, maxActsPerTick: 2 } : { provider: "endpoint", ...endpointOf(opts), dailyCalls: 120, maxToolCallsPerTick: 12, maxActsPerTick: 2 };
         cfg.runtime.http.listen = listen;
         cfg.runtime.http.rateLimitPerMinute = 100_000;
       },
     });
     const { owner, operator, guardian, account, bornAtBlock, schemeId, packages } = cell;
+    // the label the evidence names the model by, fixed now (its salt in the cell's store) before the node opens that store
+    const shownModel = opts.model === "endpoint" ? labelOf(configPath, storePath) : null;
     const accountBalanceStart = await k.balance(account);
 
     // --- API keys: the orchestrator's own, and the outside agent's (act level) in external mode
@@ -267,7 +304,8 @@ export async function runLoopD(opts: LoopDOptions): Promise<LoopDEvidence> {
 
     // --- the node: `foga node run` (a model proposing) or `foga node serve` (an outside agent proposing); the operator key alone
     const startNode = (): ChildProcess => {
-      const env = cleanEnv({ FOGA_OPERATOR_KEY: operator.privateKey });
+      // the model's key, in endpoint mode, goes to the node alone (cleanEnv drops every other FOGA_ variable)
+      const env = cleanEnv({ FOGA_OPERATOR_KEY: operator.privateKey, ...(opts.model === "endpoint" && process.env[MODEL_KEY_ENV] ? { [MODEL_KEY_ENV]: process.env[MODEL_KEY_ENV]! } : {}) });
       const args = external
         ? [...cli.args, "node", "serve", "--config", configPath, "--rpc", opts.rpc, "--listen", listen]
         : [...cli.args, "node", "run", "--config", configPath, "--rpc", opts.rpc, "--model", opts.model, "--listen", listen, "--interval", String(intervalSeconds), "--transcripts", join(dir, "transcripts")];
@@ -554,7 +592,7 @@ export async function runLoopD(opts: LoopDOptions): Promise<LoopDEvidence> {
       ranAt,
       finishedAt,
       seed,
-      model: external ? { provider: "external", model: opts.modelName ?? "external", caller: agentKeyId } : { provider: opts.model, model: opts.model === "stub" ? "foga-stub/1" : (opts.modelName ?? ""), caller: "runner" },
+      model: external ? { provider: "external", model: opts.modelName ?? "external", caller: agentKeyId } : opts.model === "stub" ? { provider: "stub", model: STUB_MODEL, caller: "runner" } : { provider: "endpoint", model: shownModel ?? "", caller: "runner" },
       cell: { name: "D", account, agentId: cell.agentId, owner: owner.address, operator: operator.address, guardian: guardian.address, bornAtBlock, specId: cell.specId },
       demander: W,
       cases: outcomes,

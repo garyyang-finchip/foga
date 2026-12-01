@@ -1,6 +1,6 @@
 {
   "name": "@finchip.ai/foga",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/garyyang-finchip/foga.git"
@@ -60,7 +60,7 @@
     "deployments/sepolia.example.json"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/prune-dist.mjs",
     "prepare": "node scripts/prepare.mjs",
     "foga": "tsx src/cli.ts",
     "vendor:sync": "tsx src/cli.ts vendor sync",

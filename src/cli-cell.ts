@@ -75,9 +75,10 @@ export const CELL_USAGE = `
                                                  the watchers run beside it; no model
   foga node key new --config <cell.config.json> --id <id> [--level read|build|act] [--visibility public|caller|operator] [--note <text>]
                                                  mint an API key for the HTTP entrance: printed once, kept only as its hash in the config
-  foga node run --config <cell.config.json> [--model stub|anthropic] [--listen <host:port> | --no-http] [--interval <s>] [--once | --ticks <n>] [--transcripts <dir>]
+  foga node run --config <cell.config.json> [--model stub|endpoint] [--listen <host:port> | --no-http] [--interval <s>] [--once | --ticks <n>] [--transcripts <dir>]
                                                  the embedded node: the HTTP server, the watchers and the runner (a model proposing acts the catalog
-                                                 judges) on the poll interval; the operator key alone; anthropic needs ANTHROPIC_API_KEY and runtime.model.model
+                                                 judges) on the poll interval; the operator key alone; stub is the program's deterministic runner,
+                                                 endpoint the model the cell configured (foga model: any endpoint that speaks chat-completions or messages)
   foga meditate status --config <cell.config.json> [--rpc <url>] [--as-json]   the ERC-8490 maintenance status: enrollment, state version and root, each layer's
                                                  timeliness (FRESH / DUE / OVERDUE) and commitment, the signal, the policy; what the node keeps beside it
   foga meditate run --config <cell.config.json> [--wallet <dir>] [--layers 0,1,2,3] [--trigger commanded|scheduled|event|self] [--detail <text>] [--dry-run] [--job-id <id>]
@@ -128,16 +129,20 @@ export const CELL_USAGE = `
                                                  the record, and the observation processes engines opened over it (declared and cited kept apart)
   foga geo declare --config … [--wallet <dir>] [--dry-run]   the operator declares the record through the account, superseding the last; refused
                                                  when the registry holds the record the cell would declare now
-  foga inference status | report [--limit <n>] --config … [--rpc <url>]   the ERC-8506 metering: the series (one per model), the owner's authorizations and
-                                                 their use, the requests by how they ended; the report reconciles the latest settled requests against the ledger
-                                                 and prices the window's receipts at the declared prices
-  foga inference issue | authorize [--force] [--provider stub|anthropic] [--model <m>] --config … [--wallet <dir>]   the owner's acts through the
-                                                 account: the records anchored, the series created and issued to the account, the account its fulfiller,
-                                                 the operator the authorized consumer (default: the runner's model; the deterministic runner is the self-supply drill)
-  foga inference bind --series <id> [--provider …] [--model …] --config …   bind a series the ledger holds for the account (the account its fulfiller)
-                                                 to a model, and find the owner's authorization for it on the ledger; sends nothing
-  foga inference probe [--provider stub|anthropic] [--model <m>] --config … [--wallet <dir>]   one real model request metered end to end (held,
-                                                 called, claimed, settled), reconciled against the ledger and priced (ANTHROPIC_API_KEY for anthropic)
+  foga inference status | report [--limit <n>] --config … [--rpc <url>]   the ERC-8506 metering: the series (one per model, by its public label), the
+                                                 owner's authorizations and their use, the requests by how they ended; the report reconciles the latest settled
+                                                 requests against the ledger and costs the window's receipts at the price the cell declared (shown nowhere)
+  foga inference issue | authorize [--force] [--provider stub|endpoint] --config … [--wallet <dir>]   the owner's acts through the account: the records
+                                                 anchored, the series created and issued to the account, the account its fulfiller, the operator the authorized
+                                                 consumer (default: the runner's model; stub is the self-supply drill, endpoint the model foga model configured,
+                                                 named in every record by its opaque label)
+  foga inference bind --series <id> [--provider stub|endpoint] --config …   bind a series the ledger holds for the account (the account its fulfiller)
+                                                 to the cell's model, and find the owner's authorization for it on the ledger; sends nothing
+  foga inference revoke [--provider stub|endpoint | --series <id>] --config … [--wallet <dir>]   the owner revokes the operator's authorization under a
+                                                 series through the account (--series names any series the cell holds, an earlier model's included): no request
+                                                 is held under it until a new one (foga inference authorize); the series stays
+  foga inference probe [--provider stub|endpoint] --config … [--wallet <dir>]   one real model request metered end to end (held, called, claimed,
+                                                 settled), reconciled against the ledger and costed; endpoint: the model and key foga model configured
   foga economics report [--keep] --config … [--rpc <url>]   the three-layer economics report of the window: known revenue and costs, coverage,
                                                  conclusion (--keep writes documents/completeness/economics.json where the node serves it)
   foga economics replenish --resource gas|inference|hosting [--amount-wei <n>] --config … [--wallet <dir>]   the owner carries out the declared
@@ -783,6 +788,7 @@ export async function inferenceCommand(verb: string | undefined, _rest: string[]
     report: { capability: "inference_report", role: "none" },
     issue: { capability: "inference_series_issue", role: "owner" },
     authorize: { capability: "inference_authorize", role: "owner" },
+    revoke: { capability: "inference_revoke", role: "owner" },
     bind: { capability: "inference_bind", role: "none" },
     probe: { capability: "inference_probe", role: "operator" },
   };
@@ -790,7 +796,7 @@ export async function inferenceCommand(verb: string | undefined, _rest: string[]
     if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
     const lines = CELL_USAGE.split("\n");
     const from = lines.findIndex((l) => /foga inference status/.test(l));
-    console.log(from >= 0 ? lines.slice(from, from + 11).join("\n") : CELL_USAGE);
+    console.log(from >= 0 ? lines.slice(from, from + 15).join("\n") : CELL_USAGE);
     return;
   }
   const { capability, role } = verbs[verb];
@@ -800,6 +806,8 @@ export async function inferenceCommand(verb: string | undefined, _rest: string[]
   const wallet = walletFromFlags(flags);
   const mode: Mode = flags["dry-run"] ? "simulate" : "act";
   const input: Record<string, unknown> = {};
+  const provider = str(flags, "provider");
+  if (provider !== undefined && provider !== "stub" && provider !== "endpoint") fail("--provider is stub (the program's deterministic runner) or endpoint (the model the cell configured with foga model)");
   for (const [flag, field] of [["provider", "provider"], ["model", "model"], ["series", "seriesId"], ["job-id", "jobId"]] as const) {
     const v = str(flags, flag);
     if (v !== undefined) input[field] = v;
@@ -1228,18 +1236,20 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
     const node = await Node.open({ configPath, rpc: str(flags, "rpc"), keys, log });
     const catalog = defaultCatalog();
     const { Runner } = await import("./node/runner.js");
-    const { StubAdapter } = await import("./node/model/stub.js");
-    const { AnthropicAdapter } = await import("./node/model/anthropic.js");
+    const { modelAdapterFor } = await import("./node/model/adapters.js");
+    const { modelIdentity } = await import("./node/model/identity.js");
     const { version } = await import("./util/version.js");
     const providerName = str(flags, "model") ?? node.config.runtime.model.provider;
-    if (providerName !== "stub" && providerName !== "anthropic") fail("--model must be stub or anthropic");
+    if (providerName !== "stub" && providerName !== "endpoint") fail("--model must be stub (the program's deterministic runner) or endpoint (the model this cell configured with foga model)");
     let adapter;
     try {
-      adapter = providerName === "stub" ? new StubAdapter() : new AnthropicAdapter(node.config.runtime.model.model ?? "");
+      // the endpoint, the model and its key are the cell's own (foga model); nothing here names them
+      adapter = modelAdapterFor(node.loaded, { provider: providerName });
     } catch (e) {
       node.close();
       fail((e as Error).message);
     }
+    const shown = providerName === "stub" ? `stub/${adapter.model}` : `endpoint/${modelIdentity(node).model}`;
     const runner = new Runner(node, catalog, adapter, { transcriptsDir: str(flags, "transcripts"), log });
     const watchers = new Watchers(node, catalog);
     let running: { url: string; close(): Promise<void> } | null = null;
@@ -1247,7 +1257,7 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
       const { createHttpServer } = await import("./http/server.js");
       running = await createHttpServer({ node, catalog, version, log }).listen(str(flags, "listen") ?? node.config.runtime.http.listen);
     }
-    log(`foga ${version}: running cell ${node.config.name} (${node.body.address}) with model ${adapter.provider}/${adapter.model}${running ? ` at ${running.url}` : ", no HTTP"}; ${node.config.runtime.model.dailyCalls} model calls a day, ${node.config.runtime.model.maxActsPerTick} act(s) and ${node.config.runtime.model.maxToolCallsPerTick} tool call(s) a tick`);
+    log(`foga ${version}: running cell ${node.config.name} (${node.body.address}) with model ${shown}${running ? ` at ${running.url}` : ", no HTTP"}; ${node.config.runtime.model.dailyCalls} model calls a day, ${node.config.runtime.model.maxActsPerTick} act(s) and ${node.config.runtime.model.maxToolCallsPerTick} tool call(s) a tick`);
     const interval = Number(str(flags, "interval") ?? node.config.runtime.pollSeconds) * 1000;
     const ticks = flags.once ? 1 : str(flags, "ticks") ? Number(str(flags, "ticks")) : Infinity;
     let stop = false;

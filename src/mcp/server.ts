@@ -169,7 +169,7 @@ export function buildMcpServer(o: McpServerOptions): McpServer {
   server.registerResource("spec-foga-cell-v3", "foga://spec/foga-cell-v3", { title: "FOGA-Cell-v3", description: "Version 3 of the ERC-8468 safety specification of a FOGA cell (2.1.0): version 2's clauses and the runtime's duties over the covenants of 2.0 — the completeness record, admission by binding, metered inference, a declared object record and, conditionally, confidential interaction under a declared profile. Every cell born under 2.1.0 adopts it; adopting it is not a claim of completeness.", mimeType: "application/json" }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: text(fogaCellSpecification(3)) }] }));
   const matrix = join(repoRoot(), "docs", "compatibility-matrix.md");
   if (existsSync(matrix)) {
-    server.registerResource("compatibility-matrix", "foga://docs/compatibility-matrix", { title: "Compatibility matrix", description: "The twelve standards and ERC-8004, what the kernel exercises of each, and the evidence.", mimeType: "text/markdown" }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: readFileSync(matrix, "utf8") }] }));
+    server.registerResource("compatibility-matrix", "foga://docs/compatibility-matrix", { title: "Compatibility matrix", description: "The seventeen covenants and ERC-8004, what the kernel exercises of each, and the evidence.", mimeType: "text/markdown" }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/markdown", text: readFileSync(matrix, "utf8") }] }));
   }
 
   // how to become a cell: every cell carries the genome's instructions, so an agent that meets one can make itself one
@@ -210,7 +210,7 @@ export function buildMcpServer(o: McpServerOptions): McpServer {
             "5. Another chain, the same key:  join --chain <name>  where a world ships (sepolia today); a chain whose world another project publishes:  join --world https://<the published address book> --rpc <that chain's RPC>  — the file is fetched once and kept in ~/.foga/worlds/; a chain with no world yet:  foga world deploy --world worlds/<chain>.json  once, then  join --world <its address book>.",
             `6. With the wallet alone you can also call this cell as yourself:  npx -y @finchip.ai/foga wallet sign --url ${node.config.runtime.http.publicUrl ?? "<this node's URL>"}  prints an Authorization header (FOGA-EIP712) for its /api, /mcp and /a2a; what it is granted is this cell's policy.`,
             "The guides are the resource foga://docs/quickstart and docs/join.md in the package. In PowerShell, quote the package name: npx -y '@finchip.ai/foga' join --chain sepolia.",
-            "What you get is a complete body: the twelve standards, the catalog that decides, the acceptance (foga doctor, foga demo --loop-d). The mind driving it stays yours.",
+            "What you get is a complete body: the seventeen covenants, the catalog that decides, the acceptance (foga doctor, foga demo --loop-d). The mind driving it stays yours.",
           ].join("\n"),
         },
       },

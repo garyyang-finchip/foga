@@ -148,8 +148,16 @@ test("the cell's records: a self-supplied drill and a relayed series pass the up
   const account = new Wallet("0x" + "11".repeat(32)).address;
   const operator = new Wallet("0x" + "22".repeat(32)).address;
   const base: SeriesDesign = { chainId: 31337, account, fulfiller: account, provider: "stub", model: "foga-stub/1", supply: "self", acceptance: "optimistic", objectionWindow: 600, maxHoldDuration: 3600, validFrom: 1_800_000_000, validUntil: 1_800_000_000 + 365 * 86400, cap: 1_000_000_000n, weights: { input: 200_000n, output: 1_000_000n }, program: "@finchip.ai/foga 2.0.5" };
-  for (const d of [base, { ...base, provider: "anthropic", model: "a-model", supply: "relay" as const, acceptance: "provider-metered" as const }]) {
+  const commitment = "0x" + "9a".repeat(32);
+  for (const d of [base, { ...base, provider: "endpoint", model: "c-9a9a9a9a9a9a9a9a", identity: commitment, supply: "relay" as const, acceptance: "provider-metered" as const }]) {
     const r = seriesRecords(d);
+    if (d.supply === "relay") {
+      // the cell's own model: the Grade carries the commitment, the Source says the supplier and the model are undisclosed
+      assert.deepEqual((r.grade as any).executionObject.identity.commitment, commitment);
+      assert.equal((r.source as any).upstream.supplier, "undisclosed");
+      assert.equal((r.source as any).upstream.model, "undisclosed");
+      assert.ok(!JSON.stringify(r).includes("endpoint/"), "no record names a provider beyond the label");
+    }
     for (const kind of ["unit", "grade", "source", "terms"] as const) {
       assert.deepEqual(validate(schemas[kind], r[kind]), [], `${d.supply} ${kind} passes the schema`);
       assert.equal(r.ids[kind], recordIdOf(r[kind]));
@@ -173,7 +181,7 @@ test("the cell's records: a self-supplied drill and a relayed series pass the up
   assert.equal(requestId, cellRequestIdOf(account, "tick-1:round-0"), "the same request has the same id");
   assert.notEqual(requestId, cellRequestIdOf(account, "tick-1:round-1"));
   for (const [supply, usage, deducted] of [["self", [0n, 0n], 0n], ["relay", [1200n, 340n], 580n]] as const) {
-    const rec = receiptRecord({ chainId: 31337, ledger: operator, requestId, requestKey: requestKeyOf(operator, requestId), seriesId: 7n, holder: account, consumer: operator, fulfiller: account, authorizationId: "0x" + "ab".repeat(32), unit: "0x" + "cd".repeat(32), usage: [...usage], outcome: 0, executionObject: { kind: "fixed-model" }, claimHash: "0x" + "ef".repeat(32), evidenceRoot: "0x" + "12".repeat(32), supply, provider: supply === "self" ? "stub" : "anthropic", reported: true, acceptance: { rule: "optimistic, accepted early by the consumer's signature", by: `eip155:31337:${operator.toLowerCase()}`, amount: deducted }, effect: { deducted, released: 50_000n - deducted, receiptHash: "0x" + "34".repeat(32), transaction: "0x" + "56".repeat(32) } });
+    const rec = receiptRecord({ chainId: 31337, ledger: operator, requestId, requestKey: requestKeyOf(operator, requestId), seriesId: 7n, holder: account, consumer: operator, fulfiller: account, authorizationId: "0x" + "ab".repeat(32), unit: "0x" + "cd".repeat(32), usage: [...usage], outcome: 0, executionObject: { kind: "fixed-model" }, claimHash: "0x" + "ef".repeat(32), evidenceRoot: "0x" + "12".repeat(32), supply, provider: supply === "self" ? "stub" : "endpoint", reported: true, acceptance: { rule: "optimistic, accepted early by the consumer's signature", by: `eip155:31337:${operator.toLowerCase()}`, amount: deducted }, effect: { deducted, released: 50_000n - deducted, receiptHash: "0x" + "34".repeat(32), transaction: "0x" + "56".repeat(32) } });
     assert.deepEqual(validate(schemas.receipt, rec), [], `${supply} receipt passes the schema`);
   }
 });

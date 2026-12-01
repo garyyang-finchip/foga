@@ -3,7 +3,7 @@ import { chainById, packagedWorldId } from "../core/chains.js";
 import { COMPLETENESS_FACTS, formatEvaluation, profileChoice, type EvaluationFact, type ManifestFact, type PolicyFact, type UnitFact } from "./completeness.js";
 import { admissionAvailable, admissionFact } from "./admission.js";
 import { geoAvailable, geoFact } from "./geo.js";
-import { authorizationFor, inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
+import { authorizationFor, inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./inference.js";
 import { confidentialActs, confidentialAvailable, profileFact } from "./confidential.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
@@ -73,7 +73,7 @@ export interface CellCard {
    * without the records registry and the ledger. A served node in host mode calls no model and meters nothing; the
    * deterministic runner's receipts deduct nothing (the drill).
    */
-  inference: { ledger: string; series: { model: string; seriesId: string; supply: string; acceptance: string; authorization: { cap: string; validUntil: number } | null }[]; requests: { settled: number; released: number; open: number }; status: string } | null;
+  inference: { ledger: string; series: { model: string; seriesId: string; supply: string; acceptance: string; authorization: { cap: string; validUntil: number; revoked: boolean } | null }[]; requests: { settled: number; released: number; open: number }; status: string } | null;
   /**
    * The cell's part in confidential interactions (ERC-8525, 2.1.0), from what the node keeps — the profile it declares (the
    * test-only profile: it protects nothing), what it did as an executor, a re-executor and a holder — with no chain call; null
@@ -167,12 +167,12 @@ function inferenceOf(node: Node): CellCard["inference"] {
   if (!inferenceAvailable(node)) return null;
   const series = seriesFacts(node).map((s) => {
     const a = authorizationFor(node, s.key);
-    return { model: s.key, seriesId: s.seriesId, supply: s.supply, acceptance: s.acceptance, authorization: a ? { cap: a.authorization.cap, validUntil: a.authorization.validUntil } : null };
+    return { model: seriesName(s), seriesId: s.seriesId, supply: s.supply, acceptance: s.acceptance, authorization: a ? { cap: a.authorization.cap, validUntil: a.authorization.validUntil, revoked: Boolean(a.revoked) } : null };
   });
   const requests = meteredRequests(node.store);
   const counts = { settled: requests.filter((r) => r.phase === "settled").length, released: requests.filter((r) => r.phase === "released").length, open: requests.filter((r) => ["opened", "held", "called", "claimed"].includes(r.phase)).length };
   const status = series.length
-    ? `metered: ${series.map((s) => `${s.model} under series ${s.seriesId.slice(0, 12)}… (${s.supply === "self" ? (s.model.startsWith("stub/") ? "the self-supply drill: receipts deduct nothing" : "the cell's own supply") : "relayed, metered by the supplier's report"})`).join("; ")}; ${counts.settled} request(s) settled, ${counts.released} released (usage not reported or interrupted); host mode calls no model`
+    ? `metered: ${series.map((s) => `${s.model} under series ${s.seriesId.slice(0, 12)}… (${s.supply === "self" ? (s.model.startsWith("stub/") ? "the self-supply drill: receipts deduct nothing" : "the cell's own supply") : "the cell's own model at its endpoint, metered by the endpoint's usage report"}${s.authorization?.revoked ? "; its authorization revoked: no request is held under it" : ""})`).join("; ")}; ${counts.settled} request(s) settled, ${counts.released} released (usage not reported or interrupted); host mode calls no model`
     : "no series as far as this node knows: the cell's model requests are not metered (foga cell extend --covenants 8506)";
   return { ledger: node.kernel.aito.ledgerAddress, series, requests: counts, status };
 }
@@ -290,10 +290,11 @@ export function formatCard(c: CellCard): string {
   else lines.push("  reach me  on chain (no public URL); a tender is the handshake");
   if (c.maintenance) lines.push(`  upkeep    ERC-8490 registry ${c.maintenance.registry}: ${c.maintenance.stateVersion ? `state version ${c.maintenance.stateVersion}, policy v${c.maintenance.policyVersion ?? "?"}${c.maintenance.lastCycle ? `, last cycle ${c.maintenance.lastCycle}` : ""}` : "not enrolled"} — the registry judges timeliness, the record says what was checked`);
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
-  if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
+  if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"}${s.authorization?.revoked ? ", authorization revoked" : ""})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
   if (c.confidential) lines.push(`  confidential ERC-8525: ${c.confidential.profileId ? `the test-only profile ${c.confidential.profileId.slice(0, 12)}… (it protects nothing; nothing is claimed confidential); ${c.confidential.acts.executed} operation(s) carried out, ${c.confidential.acts.attested} release(s) attested` : "no profile declared"} — confidential_status says what it did`);
   if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
-  lines.push(`  facts     specification: ${c.facts.specification.split(" — ")[0]} · integration: judged by the program's genesis and doctor · completeness: ${c.facts.completeness.split(";")[0]}`);
+  // the completeness fact up to its pointer at other views (the evaluation itself may hold a "; open: n" in its parentheses)
+  lines.push(`  facts     specification: ${c.facts.specification.split(" — ")[0]} · integration: judged by the program's genesis and doctor · completeness: ${c.facts.completeness.split("; an independent view")[0]}`);
   lines.push(`  program   ${c.program.package} ${c.program.version} — become one too:  ${c.program.join}`);
   return lines.join("\n");
 }

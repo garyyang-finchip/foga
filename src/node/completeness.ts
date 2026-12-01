@@ -73,6 +73,8 @@ import { inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js
 import { profileFact } from "./confidential.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
+import { readModelKey } from "./model/adapters.js";
+import { modelIdentity } from "./model/identity.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 import { TWELVE_COVENANTS } from "./propagation.js";
@@ -242,7 +244,9 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     guardian: id.guardian,
     recovery: id.recovery ?? id.owner,
     program: { package: PACKAGE_NAME, version: programVersion },
-    model: { provider: cfg.runtime.model.provider, model: cfg.runtime.model.model ?? null, dailyCalls: cfg.runtime.model.dailyCalls, maxToolCallsPerTick: cfg.runtime.model.maxToolCallsPerTick, maxActsPerTick: cfg.runtime.model.maxActsPerTick },
+    // the manifest names the drill, or the label of the cell's own model — never the model itself (2.1.1)
+    // the drill names no model; an endpoint's model goes by its label (a name left in the configuration is never read here)
+    model: { provider: modelIdentity(node).provider, model: cfg.runtime.model.provider === "stub" ? null : modelIdentity(node).model, dailyCalls: cfg.runtime.model.dailyCalls, maxToolCallsPerTick: cfg.runtime.model.maxToolCallsPerTick, maxActsPerTick: cfg.runtime.model.maxActsPerTick },
     skills: Object.entries(cfg.skills.held).map(([name, h]) => ({ name, tokenId: String(h.tokenId), version: h.version ?? 1, packageHash: h.packageHash ?? ZERO_BYTES32 })),
     offered: [...cfg.skills.offered],
     maintenance: { registry, policyHash: registry ? (policy?.policyHash ?? null) : null, requiredLayers: registry ? cfg.maintenance.policy.requiredLayers : null, controller: cfg.maintenance.controller },
@@ -700,7 +704,7 @@ export async function gatherFacts(node: Node, o: { keepEconomics?: boolean } = {
     rpc,
     operator: { address: getAddress(cfg.identity.operator), balanceWei: operatorBalance.toString(), gasFloorWei: (BigInt(cfg.policy.budget.dailyGasWei) / 4n).toString() },
     accountBalanceWei: accountBalance.toString(),
-    model: { provider: cfg.runtime.model.provider, model: cfg.runtime.model.model ?? null, credential: cfg.runtime.model.provider === "anthropic" ? Boolean(process.env.ANTHROPIC_API_KEY) : null },
+    model: { provider: modelIdentity(node).provider, model: cfg.runtime.model.provider === "stub" ? null : modelIdentity(node).model, credential: cfg.runtime.model.provider === "stub" ? null : Boolean(cfg.runtime.model.keyless) || readModelKey(node.loaded).key !== null },
     store: { ok: true, detail: `the operation store ${basename(node.storePath)} is open and written` },
     skills: { held, packagesOk, problem, offered: [...cfg.skills.offered], notHeld: cfg.skills.offered.filter((s) => !(s in cfg.skills.held)), noExecutor: cfg.skills.offered.filter((s) => !executors.includes(s)) },
     maintenance,

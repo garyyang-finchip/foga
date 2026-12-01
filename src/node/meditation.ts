@@ -10,6 +10,7 @@ import { version as programVersion } from "../util/version.js";
 import { configPath } from "./config.js";
 import { documentsDir, readManifest } from "./documents.js";
 import type { Node } from "./node.js";
+import { modelIdentity } from "./model/identity.js";
 
 /**
  * The cell's maintenance (ERC-8490, docs/meditation.md): what it registers about itself. Four layer documents are
@@ -214,7 +215,8 @@ export async function runtimeDocument(node: Node): Promise<LayerDocument> {
     dependencies: deps,
     adapters: [
       { kind: "rpc", name: `eip155:${node.chainId}`, version: "1", world: node.world.file.worldId },
-      { kind: "model", name: cfg.runtime.model.provider, version: cfg.runtime.model.model ?? "-", limits: { dailyCalls: cfg.runtime.model.dailyCalls, maxToolCallsPerTick: cfg.runtime.model.maxToolCallsPerTick, maxActsPerTick: cfg.runtime.model.maxActsPerTick } },
+      // the model as the world may read it: the drill, or the label of the cell's own model (never its name; 2.1.1)
+      { kind: "model", name: cfg.runtime.model.provider, version: cfg.runtime.model.provider === "stub" ? "-" : (modelIdentity(node).model ?? "-"), limits: { dailyCalls: cfg.runtime.model.dailyCalls, maxToolCallsPerTick: cfg.runtime.model.maxToolCallsPerTick, maxActsPerTick: cfg.runtime.model.maxActsPerTick } },
       { kind: "http", name: cfg.runtime.http.publicUrl ?? "loopback", version: "1", entrances: ["api", "mcp", "a2a", "documents"] },
     ],
     authorization: {
@@ -323,7 +325,7 @@ export function cognitionDocument(node: Node): LayerDocument {
         "keep its anchor ACTIVE by heartbeat and its binding Satisfied",
         "register its own maintenance cycles (ERC-8490)",
       ],
-      limits: ["acts only through its account, within the operator's allow-list and daily caps", "moves no asset out: transfers are the owner's", cfg.runtime.model.provider === "stub" ? "no model: acts are proposed by rules or by callers" : `one model backend (${cfg.runtime.model.provider}), ${cfg.runtime.model.dailyCalls} calls a day`],
+      limits: ["acts only through its account, within the operator's allow-list and daily caps", "moves no asset out: transfers are the owner's", cfg.runtime.model.provider === "stub" ? "no model: acts are proposed by rules or by callers" : `one model of its own, reached at its endpoint, ${cfg.runtime.model.dailyCalls} calls a day`],
       resources: [`eip155:${node.chainId} through one RPC endpoint`, "the skill packages it holds", "its operation store"],
       applicability: ["tenders whose acceptance is machine-verifiable under an authority the policy names", "counterparties whose standing meets the policy's level"],
     },

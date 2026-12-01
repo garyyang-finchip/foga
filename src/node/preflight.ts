@@ -9,6 +9,8 @@ import { runExtractIsolated, runProbeIsolated } from "../genesis/skill-runner.js
 import { documentsDir, readBack, readBuilt } from "./documents.js";
 import { NODE_SCOPE_GROUPS } from "./init.js";
 import { KeyIsolationError, loadOperatorKey } from "./keys.js";
+import { readModelKey } from "./model/adapters.js";
+import { modelIdentity } from "./model/identity.js";
 import type { Node } from "./node.js";
 
 /**
@@ -360,9 +362,14 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
   }
 
   // --- the model, when the node is to run alive
-  if (cfg.runtime.model.provider === "anthropic") {
-    row("model", "the anthropic adapter has its key and model name", env.ANTHROPIC_API_KEY && cfg.runtime.model.model ? "Pass" : "Fail", `${env.ANTHROPIC_API_KEY ? "ANTHROPIC_API_KEY set" : "ANTHROPIC_API_KEY not set"}; model ${cfg.runtime.model.model ?? "(none)"}; ${cfg.runtime.model.dailyCalls} calls a day`);
-  } else row("model", "the model", "Pass", `provider ${cfg.runtime.model.provider} (host mode serves without one; foga node run --model anthropic needs the key and a model name)`);
+  // the cell's model: configured and keyed, or the drill; the row says so without naming the endpoint or the model
+  if (cfg.runtime.model.provider === "endpoint") {
+    const m = cfg.runtime.model;
+    const key = readModelKey(node.loaded, env);
+    const set = Boolean(m.protocol && m.endpoint && m.model);
+    const keyed = Boolean(m.keyless) || key.key !== null;
+    row("model", "the cell's model is configured at its endpoint, with its key", set && keyed ? "Pass" : "Fail", `${set ? `the ${m.protocol} format; endpoint and model set` : "not configured (foga model)"}; key ${m.keyless ? "none (the endpoint takes none)" : key.key ? (key.source === "env" ? "from FOGA_MODEL_API_KEY" : "from its file") : "not found (foga model)"}; label ${modelIdentity(node).model ?? "(none)"}; ${m.dailyCalls} calls a day`);
+  } else row("model", "the model", "Pass", "the program's deterministic runner (host mode serves without a model; foga model gives the cell one of its own)");
 
   return finish(node, rows);
 }

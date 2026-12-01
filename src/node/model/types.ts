@@ -1,9 +1,13 @@
 /**
- * The model layer of the runner (design memo, Phase 3, section 8, "L4"): one interface, `propose`, and two
- * implementations — `anthropic` (the Messages API) and `stub` (a deterministic decision table). The vocabulary is
- * the Messages API's own (text, tool_use and tool_result blocks), so the Anthropic adapter is a thin wire layer and
- * the stub produces exactly what a model would. A model proposes; the catalog decides. Nothing a model returns is
- * executed outside `Catalog.invoke`, and nothing it says is recorded in the store or the evidence except by hash.
+ * The model layer of the runner (design memo, Phase 3, section 8, "L4"): one interface, `propose`, and two kinds of
+ * model behind it — the program's deterministic runner (`stub`, a decision table) and a model the cell reaches at an
+ * endpoint it configured itself (`endpoint`, in one of two open wire formats: `chat-completions.ts`, `messages.ts`).
+ * Which model a cell thinks with is its own matter: the endpoint, the model's name and its key stay on its own machine,
+ * and nothing the cell shows the world names them (`identity.ts`). The vocabulary here is that of the formats' common
+ * ground (text, tool_use and tool_result blocks, and a thinking model's thinking blocks), so an adapter is a thin wire
+ * layer and the stub produces exactly what a model would. A model proposes; the catalog decides. Nothing a model
+ * returns is executed outside `Catalog.invoke`, and nothing it says is recorded in the store or the evidence except by
+ * hash.
  */
 export interface ToolSpec {
   name: string;
@@ -12,10 +16,20 @@ export interface ToolSpec {
   inputSchema: Record<string, unknown>;
 }
 
+/** The kinds of model a runner can have (`runtime.model.provider`): the program's deterministic runner, or a model at an endpoint the cell configured. */
+export const MODEL_PROVIDERS = ["stub", "endpoint"] as const;
+export type ModelProvider = (typeof MODEL_PROVIDERS)[number];
+
+/** The open wire formats an endpoint can speak (`runtime.model.protocol`). */
+export const MODEL_PROTOCOLS = ["chat-completions", "messages"] as const;
+export type ModelProtocol = (typeof MODEL_PROTOCOLS)[number];
+
 export type ContentBlock =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
-  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean };
+  | { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }
+  /** A thinking model's reasoning, kept in its turn as it came and sent back with it (never acted on, never recorded but by hash). */
+  | { type: "thinking"; thinking: string; signature?: string };
 
 export interface ModelMessage {
   role: "user" | "assistant";
@@ -41,7 +55,7 @@ export interface ProposeResult {
 }
 
 export interface ModelAdapter {
-  readonly provider: "stub" | "anthropic";
+  readonly provider: ModelProvider;
   readonly model: string;
   propose(request: ProposeRequest): Promise<ProposeResult>;
 }

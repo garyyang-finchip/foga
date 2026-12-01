@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { buildBundle } from "./build/bundle.js";
 import { syncVendor, verifyVendor } from "./build/vendor.js";
 import { anvilBinary, launchAnvil, portProblem } from "./demo/anvil.js";
-import { LOOP_D_MODELS, type LoopDModel } from "./demo/loop-d.js";
+import { LOOP_D_MODELS, type LoopDEndpoint, type LoopDModel } from "./demo/loop-d.js";
 import { runDoctor } from "./doctor/doctor.js";
 import { exists, readJson, repoRoot, writeJson } from "./util/fs.js";
 import { fail, log } from "./util/log.js";
@@ -57,17 +57,17 @@ usage:
                                                  the wallet's keys and its two skills, two tenders, the node serving HTTP and MCP, and the MCP client configurations
                                                  printed with every path filled in (~/.foga/quickstart)
   foga join [--chain sepolia | --world <deployed.json | https://…>] [--rpc <url>] [--name <cell>] [--dir <dir>] [--wallet <dir>]
-            [--listen <host:port> | --no-serve] [--public-url <url>] [--run stub|anthropic] [--no-wait] [--min-wei <n>] [--capital-wei <n>] [--exit]
+            [--listen <host:port> | --no-serve] [--public-url <url>] [--run stub|model] [--no-wait] [--min-wei <n>] [--capital-wei <n>] [--exit]
                                                  one command to a cell that lives on a public chain: the wallet (made once, the same address on every chain), the
                                                  chain's world from the package, a wait for the identity to be funded, the birth, the skills minted and offered, the
                                                  documents on chain, the node served (or run with a model); resumable, in ~/.foga/cells/<network>/<name>, never cleared.
                                                  --world takes a path or an https:// URL of a published address book (fetched once, kept in ~/.foga/worlds/): a
                                                  world on a chain FOGA's table does not know is joined with --world <url> --rpc <that chain's rpc>
   foga demo [--port <n>] [--keep] [--genesis <T0..T11>]   start anvil, deploy the local world, run the doctor (and the genesis)
-  foga demo --loop-d [--model stub|anthropic|external] [--model-name <name>] [--seed <n>] [--no-recovery] [--port <n>] [--keep]
+  foga demo --loop-d [--model stub|endpoint|external] [--protocol chat-completions|messages --endpoint <url> --model-name <name>] [--seed <n>] [--no-recovery] [--port <n>] [--keep]
                                                  the above, then Loop D: a new cell born, a demander minting cases a-g, the node with a model (or served for an
                                                  outside agent), the recovery drill, the guardian's suspension; evidence to deployments/loop-d.local.json, judged by the doctor
-  foga loop-d run --world <world.json | https://…> --rpc <url> [--dir <dir>] [--out <evidence.json>] [--model stub|anthropic|external] [--model-name <name>] [--seed <n>] [--no-recovery]
+  foga loop-d run --world <world.json | https://…> --rpc <url> [--dir <dir>] [--out <evidence.json>] [--model stub|endpoint|external] [--protocol … --endpoint … --model-name …] [--seed <n>] [--no-recovery]
                   [--listen <host:port>] [--wait <s>] [--idle <s>]
                                                  Loop D on a world that exists (FOGA_FUNDER_KEY funds the cell's roles on a non-local chain); with --model external the
                                                  node is served and an outside agent — any model, any runtime — works the tenders through /mcp or /api with the key printed
@@ -94,9 +94,13 @@ usage:
   foga geo status | declare --config <cell.config.json>
                                                  the cell's object record (ERC-8501, 2.0.3): the version declared and how often engines cited it, a new version
                                                  when what the cell is changed; foga cell extend --covenants 8501 brings a running cell onto it
-  foga inference status | report | issue | authorize | bind | probe --config <cell.config.json>
+  foga model [set | show | test | price | clear] --config <cell.config.json>
+                                                 the model the cell thinks with (2.1.1), entered by you: a menu (the format its endpoint speaks —
+                                                 chat-completions or messages —, the endpoint, the model's name, the key kept in a 0600 file, a test
+                                                 request, the price); the program names no model, and the world sees only an opaque label (foga model help)
+  foga inference status | report | issue | authorize | revoke | bind | probe --config <cell.config.json>
                                                  the cell's inference metering (ERC-8506, 2.0.5): its series and authorizations, every model request held,
-                                                 claimed and settled, the reconciliation and the price; foga cell extend --covenants 8506 brings a running cell onto it
+                                                 claimed and settled, the reconciliation and the cost; foga cell extend --covenants 8506 brings a running cell onto it
   foga economics report | replenish --config <cell.config.json>
                                                  the three-layer economics report (2.0.5): known revenue and costs, coverage, conclusion; the owner's
                                                  replenishment by the declared path from the cell's own income
@@ -192,6 +196,11 @@ async function main(): Promise<void> {
   if (group === "geo") {
     const { geoCommand } = await import("./cli-cell.js");
     await geoCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "model") {
+    const { modelCommand } = await import("./cli-model.js");
+    await modelCommand(cmd, positional.slice(2), flags);
     return;
   }
   if (group === "inference") {
@@ -585,7 +594,7 @@ async function main(): Promise<void> {
   if (group === "join") {
     const { runJoin } = await import("./node/join.js");
     const run = str(flags, "run");
-    if (run && run !== "stub" && run !== "anthropic") fail("--run must be stub or anthropic");
+    if (run && run !== "stub" && run !== "model") fail("--run must be stub (the program's deterministic runner) or model (the model the cell configured with foga model)");
     let result;
     try {
       const worldSrc = str(flags, "world") ? await resolveWorldSource(str(flags, "world")!, { log: (line) => console.error(`join: ${line}`) }) : null;
@@ -599,7 +608,7 @@ async function main(): Promise<void> {
         wallet: str(flags, "wallet"),
         listen: flags["no-serve"] ? null : str(flags, "listen"),
         publicUrl: str(flags, "public-url"),
-        run: (run as "stub" | "anthropic" | undefined) ?? null,
+        run: (run as "stub" | "model" | undefined) ?? null,
         wait: !flags["no-wait"],
         minWei: str(flags, "min-wei") ? BigInt(str(flags, "min-wei")!) : undefined,
         capitalWei: str(flags, "capital-wei") ? BigInt(str(flags, "capital-wei")!) : undefined,
@@ -628,11 +637,18 @@ async function main(): Promise<void> {
 }
 
 /** The Loop D options the flags name (shared by `foga demo --loop-d` and `foga loop-d run`). */
-function loopDFlags(flags: Args["flags"]): { model: LoopDModel; modelName?: string; seed?: number; recovery: boolean; listen?: string; waitMs?: number; idleMs?: number } {
+function loopDFlags(flags: Args["flags"]): { model: LoopDModel; endpoint?: LoopDEndpoint; modelName?: string; seed?: number; recovery: boolean; listen?: string; waitMs?: number; idleMs?: number } {
   const model = (str(flags, "model") ?? "stub") as LoopDModel;
   if (!LOOP_D_MODELS.includes(model)) fail(`--model must be one of ${LOOP_D_MODELS.join(", ")}`);
   const seconds = (key: string) => (str(flags, key) ? Number(str(flags, key)) * 1000 : undefined);
-  return { model, modelName: str(flags, "model-name") ?? process.env.FOGA_MODEL, seed: str(flags, "seed") ? Number(str(flags, "seed")) : undefined, recovery: !flags["no-recovery"], listen: str(flags, "listen"), waitMs: seconds("wait"), idleMs: seconds("idle") };
+  let endpoint: LoopDEndpoint | undefined;
+  if (model === "endpoint") {
+    const protocol = str(flags, "protocol") ?? fail("--model endpoint needs --protocol chat-completions|messages");
+    if (protocol !== "chat-completions" && protocol !== "messages") fail("--protocol is chat-completions or messages");
+    const headers = str(flags, "headers") ? (JSON.parse(str(flags, "headers")!) as Record<string, string>) : undefined;
+    endpoint = { protocol, endpoint: str(flags, "endpoint") ?? fail("--model endpoint needs --endpoint <base url>"), model: str(flags, "model-name") ?? fail("--model endpoint needs --model-name <name, as the endpoint knows it>"), keyHeader: str(flags, "key-header"), keyless: Boolean(flags.keyless), headers };
+  }
+  return { model, endpoint, modelName: model === "external" ? (str(flags, "model-name") ?? process.env.FOGA_MODEL) : undefined, seed: str(flags, "seed") ? Number(str(flags, "seed")) : undefined, recovery: !flags["no-recovery"], listen: str(flags, "listen"), waitMs: seconds("wait"), idleMs: seconds("idle") };
 }
 
 async function demo(opts: { port: number; keep: boolean; genesis?: string; loopD?: ReturnType<typeof loopDFlags> }): Promise<void> {

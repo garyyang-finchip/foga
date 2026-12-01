@@ -198,20 +198,9 @@ curl -s https://foga.finchip.ai/documents/completeness/economics.json | jq .conc
 
 The report says what an OG's report should say today (docs/economics.md, "What an OG cell reports today"): no income, the gas measured, nothing bought, the host undeclared — the cost basis incomplete, surplus and solvency undetermined. Declaring the host makes the basis more complete, never the cell more solvent: `economics.costs["compute-and-hosting"]` with the amount, the currency, the period and what it is, and `economics.rates` with the rate of that currency in ETH, its source and when it was read; a resource used for free is declared zero with its reason and its supplier.
 
-**One real model request, metered end to end.** The probe sends one fixed one-line prompt, with no tools, to a real model under a relayed series of the cell's own, and reconciles it against the ledger: held, called, the supplier's usage claimed and settled as reported, the deduction recomputed from the series' schedule, the receipt one the ledger recorded, the cost priced at the declared price. The price is the supplier's, read from its pricing page, in the configuration with where and when it was read (`inference.pricing["anthropic/<model>"]`: per million input and output tokens, a currency), and the currency's rate in ETH (`economics.rates`). Then, with the node stopped (both acts sign with the OG's one key):
+**One real model request, metered end to end.** The probe sends one fixed one-line prompt, with no tools, to the cell's own model under its series, and reconciles it against the ledger: held, called, the endpoint's usage claimed and settled as reported, the deduction recomputed from the series' schedule, the receipt one the ledger recorded, the cost at the price the owner declared. Since 2.1.1 the model is the OG's own to enter, and nothing the OG shows names it (docs/inference.md, "The model a cell thinks with"); the steps are in "The OG's own model (2.1.1)" below.
 
-```
-sudo systemctl stop foga-og
-node bin/foga.js inference issue --provider anthropic --model <model> --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: a relayed series for anthropic/<model> (provider-metered), the operator authorized
-read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY                              # the key from the terminal, not the history
-node bin/foga.js inference probe --provider anthropic --model <model> --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the operator's key: one request held, called, claimed, settled, reconciled, priced
-unset ANTHROPIC_API_KEY
-sudo systemctl start foga-og
-node bin/foga.js inference report --config /home/ec2-user/foga-og/og.config.json     # the request reconciled against the ledger, the window's cost at the declared price
-node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.config.json
-```
-
-The receipt is served at `https://foga.finchip.ai/documents/inference/receipts/<receipt hash>.json` and its evidence document under `/documents/inference/evidence/`: the request, the usage and who reported it, the outcome, the hashes of the prompt and the answer — never their text. A response without a usage report is released and never claimed as zero; the probe then says so and the cost stays unknown. The key never reaches a record, a log or the store. A served node in host mode calls no model whatever series it holds; a node run with a model (`foga node run --model anthropic`) meters every call under the model's series, and refuses a model it holds no series and authorization for.
+The receipt is served at `https://foga.finchip.ai/documents/inference/receipts/<receipt hash>.json` and its evidence document under `/documents/inference/evidence/`: the request, the usage and who reported it, the outcome, the hashes of the prompt and the answer — never their text. A response without a usage report is released and never claimed as zero; the probe then says so and the cost stays unknown. The key never reaches a record, a log or the store. A served node in host mode calls no model whatever series it holds; a node run with a model (`foga node run --model endpoint`) meters every call under the model's series, and refuses a model it holds no series and authorization for.
 
 ## The seventeen-covenant cell: ERC-8525 and FOGA-Cell-v3 (2.1.0)
 
@@ -231,6 +220,34 @@ curl -s https://foga.finchip.ai/api/confidential_status | jq .output            
 ```
 
 A cell that has not taken the earlier covenants of 2.0 takes them in the same `extend` (`--covenants 8523,8507,8501,8506,8525`, in that order); `foga cell advise` names exactly the ones it lacks. The card then says three facts apart (`facts`): the specification the OG operates under (the binding registry judges it), the program's integration of the seventeen covenants (its genesis T0–T11 and the doctor's layer 5 judge it, not the OG), and the OG's completeness (the ERC-8523 registry computes it under a policy — its own view honestly not complete on the economic axis). The OG serves in host mode and takes part in no confidential interaction of its own; its `confidential` row says the profile is declared and nothing is claimed.
+
+## The OG's own model (2.1.1)
+
+The OG thinks with a model of its host's choosing, entered on the host and named nowhere else: any model whose endpoint speaks `chat-completions` or `messages`. With the 2.1.1 build in place and the node stopped (the owner's acts and the probe sign with the OG's one key), from the checkout. First, a series an earlier version issued for a named model — every read shows it as `withheld/<the start of its id>` and its records are no longer served — is withdrawn by revoking the operator's authorization under it, by its id (`foga inference status` lists the ids):
+
+```
+sudo systemctl stop foga-og
+node bin/foga.js inference status --config /home/ec2-user/foga-og/og.config.json | jq '.output.series[] | {model, seriesId}'
+node bin/foga.js inference revoke --series <series id> --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet
+```
+
+Then the model, in the menu (on the terminal: the format its endpoint speaks, the endpoint's base URL, the model's name, the key — not shown, kept in `/home/ec2-user/foga-og/keys/model.api-key`, mode 0600 —, any other header the endpoint asks for, one short test request that is not metered, and the price per million tokens, kept in the configuration and shown nowhere):
+
+```
+node bin/foga.js model --config /home/ec2-user/foga-og/og.config.json
+```
+
+and the series for it, the metered request, the node back:
+
+```
+node bin/foga.js inference issue --provider endpoint --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: the series for endpoint/<label> (provider-metered), the operator authorized
+node bin/foga.js inference probe --provider endpoint --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the operator's key: one request held, called, claimed, settled, reconciled, costed
+sudo systemctl start foga-og
+node bin/foga.js inference report --config /home/ec2-user/foga-og/og.config.json
+node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.config.json
+```
+
+The service keeps serving in host mode (`node serve`): a configured model is called by `foga node run` and by the probe, never by a served node. The price can also be declared apart from the menu (`foga model price --input <per million> --output <per million> --config …`), with the currency's rate in ETH (`economics.rates`). A model changed later (`foga model` again) gets another label, and a metering cell issues the series for it before the runner may call it.
 
 ## The MCP registry listing
 

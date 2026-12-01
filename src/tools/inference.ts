@@ -15,28 +15,34 @@ import {
   inferenceAvailable,
   inferenceScopeMissing,
   inferenceUrl,
+  keyName,
   meterFor,
   meteredRequests,
   modelKey,
   outcomeOfStop,
   priceOf,
   recordAuthorization,
+  recordRevocation,
   recordSeries,
+  revocationPlan,
   scopeStep,
   seriesCalls,
   seriesFacts,
   seriesFor,
+  seriesName,
   seriesPlan,
   seriesState,
   storeBoundSeries,
   weightsOf,
   type MeteredRequest,
 } from "../node/inference.js";
-import { AnthropicAdapter } from "../node/model/anthropic.js";
-import { StubAdapter } from "../node/model/stub.js";
-import type { ModelAdapter } from "../node/model/types.js";
+import { modelAdapterFor } from "../node/model/adapters.js";
+import { modelIdentity, publicModelName } from "../node/model/identity.js";
+import { STUB_MODEL, StubAdapter } from "../node/model/stub.js";
+import { MODEL_PROVIDERS, type ModelAdapter } from "../node/model/types.js";
 import { ok, refused, type Gate } from "../node/policy.js";
 import { derivedJobId, zJobId, zUint } from "./common.js";
+import type { Node } from "../node/node.js";
 import type { ActCapability, ActStep, ReadCapability } from "./types.js";
 
 /**
@@ -47,13 +53,19 @@ import type { ActCapability, ActStep, ReadCapability } from "./types.js";
  */
 const noWorld = (node: Parameters<typeof inferenceAvailable>[0]) => (inferenceAvailable(node) ? null : "this world has no ERC-8506 records registry and ledger (foga cell extend --covenants 8506 adds them where the chain has them)");
 
-const zModel = { provider: z.enum(["stub", "anthropic"]).optional().describe("the model's provider (default: the runner's)"), model: z.string().min(1).max(200).optional().describe("the model (default: the runner's)") };
+const zModel = {
+  provider: z.enum(MODEL_PROVIDERS).optional().describe("the program's deterministic runner (stub) or the model the cell configured at an endpoint (endpoint); default: the runner's"),
+  model: z.string().min(1).max(200).optional().describe("the model's public label (stub/foga-stub/1 for the drill, the configured model's label c-… for an endpoint); default: the configured one"),
+};
 
-function modelOf(node: Parameters<typeof inferenceAvailable>[0], input: { provider?: string; model?: string }): { provider: string; model: string } {
+/** The model an act is about, as the series name it: the drill by name, the configured endpoint model by its label (never its name). */
+function modelOf(node: Parameters<typeof inferenceAvailable>[0] & { store: Node["store"] }, input: { provider?: string; model?: string }): { provider: string; model: string } {
   const provider = input.provider ?? node.config.runtime.model.provider;
-  const model = input.model ?? (provider === node.config.runtime.model.provider ? node.config.runtime.model.model : undefined) ?? (provider === "stub" ? new StubAdapter().model : undefined);
-  if (!model) throw new Error(`name the model of provider ${provider} (--model; runtime.model.model is not set)`);
-  return { provider, model };
+  if (provider === "stub") return { provider, model: STUB_MODEL };
+  const id = modelIdentity(node);
+  if (!id.model) throw new Error("no model is configured at an endpoint for this cell: foga model --config <cfg>");
+  if (input.model && input.model !== id.model) throw new Error(`the configured model's label is ${id.model}, not ${input.model}`);
+  return { provider: "endpoint", model: id.model };
 }
 
 export const inference_status: ReadCapability = {
@@ -72,8 +84,10 @@ export const inference_status: ReadCapability = {
     if (missing || !node.cell) return { available: false, meaning: missing ?? "the cell has not been born" };
     const k = node.kernel;
     const account = node.body.address;
-    const runner = { provider: node.config.runtime.model.provider, model: node.config.runtime.model.model ?? (node.config.runtime.model.provider === "stub" ? new StubAdapter().model : null) };
-    const choice = runner.model ? meterFor(node, runner.provider, runner.model) : { meter: null, refuse: false, reason: "the runner names no model" };
+    // the runner's model as the world may read it: the drill by name, an endpoint's model by its label
+    const identity = modelIdentity(node);
+    const runner = { provider: identity.provider, model: identity.model };
+    const choice = runner.model ? meterFor(node, runner.provider, runner.model) : { meter: null, refuse: false, reason: "no model is configured at the cell's endpoint (foga model)" };
     const series = [];
     for (const s of seriesFacts(node)) {
       const id = BigInt(s.seriesId);
@@ -81,7 +95,10 @@ export const inference_status: ReadCapability = {
       const a = authorizationFor(node, s.key);
       const used = a ? await k.aito.usedOf(a.authorizationId) : 0n;
       const revoked = a ? await k.aito.isRevoked(a.authorizationId) : false;
-      series.push({ model: s.key, seriesId: s.seriesId, supply: s.supply, acceptance: s.acceptance, weights: weightsOf(s), validUntil: s.terms.validUntil, issued: issued.toString(), available: available.toString(), held: held.toString(), consumed: consumed.toString(), price: priceOf(node, s.provider, s.model), authorization: a ? { authorizationId: a.authorizationId, consumer: a.authorization.consumer, cap: a.authorization.cap, used: used.toString(), validUntil: a.authorization.validUntil, revoked } : null, records: s.uris });
+      // a public read names no model and shows no price (only whether one is declared); a series whose records an earlier
+      // version wrote with a model's name in them has its records withheld
+      const disclosed = s.provider === "stub" || s.provider === "endpoint";
+      series.push({ model: publicModelName(s.provider, s.model, s.seriesId), seriesId: s.seriesId, supply: s.supply, acceptance: s.acceptance, weights: weightsOf(s), validUntil: s.terms.validUntil, issued: issued.toString(), available: available.toString(), held: held.toString(), consumed: consumed.toString(), priced: s.supply === "self" || priceOf(node, s.provider, s.model) !== null, authorization: a ? { authorizationId: a.authorizationId, consumer: a.authorization.consumer, cap: a.authorization.cap, used: used.toString(), validUntil: a.authorization.validUntil, revoked } : null, records: disclosed ? s.uris : null });
     }
     const requests = meteredRequests(node.store);
     const by = (phase: string) => requests.filter((r) => r.phase === phase).length;
@@ -104,7 +121,7 @@ export const inference_status: ReadCapability = {
 };
 
 function requestView(r: MeteredRequest): Record<string, unknown> {
-  return { requestId: r.requestId, label: r.label, model: r.seriesKey, phase: r.phase, outcome: r.outcome, usage: r.usage, reportedBy: r.reportedBy, held: r.maxAmount, deducted: r.settlement?.deducted ?? null, released: r.settlement?.released ?? r.release?.amount ?? null, receiptHash: r.settlement?.receiptHash ?? null, receipt: r.receipt?.uri ?? null, reason: r.release?.reason ?? r.error ?? null, openedAt: r.openedAt };
+  return { requestId: r.requestId, label: r.label, model: publicModelName(r.provider, r.model, r.seriesId), phase: r.phase, outcome: r.outcome, usage: r.usage, reportedBy: r.reportedBy, held: r.maxAmount, deducted: r.settlement?.deducted ?? null, released: r.settlement?.released ?? r.release?.amount ?? null, receiptHash: r.settlement?.receiptHash ?? null, receipt: r.receipt?.uri ?? null, reason: r.release?.reason ?? r.error ?? null, openedAt: r.openedAt };
 }
 
 export const inference_series_issue: ActCapability = {
@@ -136,7 +153,7 @@ export const inference_series_issue: ActCapability = {
     const scope = all.length ? await inferenceScopeMissing(node) : { targets: [], selectors: [], names: [] };
     const gates: Gate[] = [];
     if (!all.length) gates.push(refused("policy", `the series for ${plan.key} is in place: ${plan.seriesId.toString().slice(0, 12)}…, ${state.issued} units issued, the account its fulfiller; ${auth.reason}`));
-    else gates.push(ok("policy", `${all.map((c) => c.name).join(", ")} for ${plan.key} (${plan.design.supply === "self" ? "the cell's own supply" : `relayed from ${provider}`}, ${plan.design.acceptance})`));
+    else gates.push(ok("policy", `${all.map((c) => c.name).join(", ")} for ${plan.key} (${plan.design.supply === "self" ? "the cell's own supply" : "relayed from the cell's model endpoint"}, ${plan.design.acceptance})`));
     if (all.length) freezeSeriesPlan(node, plan);
     const steps: ActStep[] = [...(scope.targets.length ? [scopeStep(node, scope)] : []), ...accountSteps(all)];
     const names = steps.map((s) => s.name);
@@ -267,9 +284,11 @@ export const inference_report: ReadCapability = {
     const all = meteredRequests(node.store);
     const inWindow = all.filter((r) => r.openedAt >= sinceIso);
     const rates = node.config.economics.rates;
+    // each series by its public name; the price stays the cell's own (what it cost is shown, never what it pays per token)
     const models = seriesFacts(node).map((s) => {
       const t = tallyModel(inWindow, s, priceOf(node, s.provider, s.model));
-      return { ...t, weights: weightsOf(s), cost: modelCost(t, rates) };
+      const { price, key: _key, provider: _provider, model: _model, ...rest } = t;
+      return { model: seriesName(s), ...rest, priced: price !== null || s.provider === "stub", weights: weightsOf(s), cost: modelCost(t, rates) };
     });
     // reconciliation of the latest settled requests against the ledger
     const settled = all.filter((r) => r.phase === "settled").slice(-input.limit);
@@ -288,32 +307,77 @@ export const inference_report: ReadCapability = {
         deduction: schedule !== null && BigInt(r.settlement?.deducted ?? "-1") === (schedule > record.held ? record.held : schedule) && record.deducted === BigInt(r.settlement?.deducted ?? "-1"),
         receipt: isReceipt && record.receiptHash === r.settlement?.receiptHash,
       };
-      reconciled.push({ requestId: r.requestId, model: r.seriesKey, usage: r.usage, reportedBy: r.reportedBy, outcome: r.outcome, held: record.held.toString(), deducted: record.deducted.toString(), receiptHash: record.receiptHash, ok: Object.values(checks).every(Boolean), checks });
+      reconciled.push({ requestId: r.requestId, model: keyName(r.seriesKey, r.seriesId), usage: r.usage, reportedBy: r.reportedBy, outcome: r.outcome, held: record.held.toString(), deducted: record.deducted.toString(), receiptHash: record.receiptHash, ok: Object.values(checks).every(Boolean), checks });
     }
     const authorizations = [];
     for (const a of authorizationFacts(node)) {
       const used = await k.aito.usedOf(a.authorizationId);
-      authorizations.push({ model: a.seriesKey, authorizationId: a.authorizationId, cap: a.authorization.cap, used: used.toString(), withinCeiling: used <= BigInt(a.authorization.cap), validUntil: a.authorization.validUntil, revoked: await k.aito.isRevoked(a.authorizationId) });
+      authorizations.push({ model: keyName(a.seriesKey, a.authorization.seriesId), authorizationId: a.authorizationId, cap: a.authorization.cap, used: used.toString(), withinCeiling: used <= BigInt(a.authorization.cap), validUntil: a.authorization.validUntil, revoked: await k.aito.isRevoked(a.authorizationId) });
     }
     const keys = all.map((r) => r.requestKey);
     return {
       available: true,
       window: { ...window, fromIso: sinceIso },
       models,
-      unreported: inWindow.filter((r) => r.phase === "released").map((r) => ({ requestId: r.requestId, model: r.seriesKey, reason: r.release?.reason ?? r.error })),
+      unreported: inWindow.filter((r) => r.phase === "released").map((r) => ({ requestId: r.requestId, model: keyName(r.seriesKey, r.seriesId), reason: r.release?.reason ?? r.error })),
       reconciled,
       reconciledOk: reconciled.every((x) => x.ok),
       authorizations,
       oncePerRequest: new Set(keys).size === keys.length,
-      note: "A usage not reported is released, never claimed as zero: its cost is unknown. A provider error is claimed and settled at zero by the terms. Units the cell issued to itself are no revenue.",
+      note: "A usage not reported is released, never claimed as zero: its cost is unknown. A provider error is claimed and settled at zero by the terms. Units the cell issued to itself are no revenue. Which model a series stands for is the cell's own: an endpoint's model goes by its label, and its price is not shown.",
     };
   },
 };
 
-/** The adapter a probe calls: the program's deterministic runner, or the Anthropic Messages API (its key in the node's environment). */
-export function probeAdapter(provider: string, model: string): ModelAdapter {
-  if (provider === "stub") return new StubAdapter();
-  return new AnthropicAdapter(model);
+export const inference_revoke: ActCapability = {
+  name: "inference_revoke",
+  title: "Revoke the operator's authorization under a series (ERC-8506)",
+  description: "The owner, through the account (the holder), revokes the authorization in force under a series (2.1.1): the operator can hold no further request under it, and the runner and the probe refuse that model until the owner authorizes again (inference_authorize). The series, its records and its units stay on the ledger as they are. The series is the cell's model's (provider), or any series the cell holds by its id (seriesId) — one for a model it no longer uses included. Refused when no authorization is in force, or while a request under the series is open (the node settles or releases it first).",
+  action: "admin",
+  visibility: "operator",
+  principal: "cell",
+  signer: "owner",
+  ercs: [8506],
+  input: z.object({ ...zModel, seriesId: zUint.optional().describe("a series the cell holds, by its id (decimal); instead of the model"), jobId: zJobId }),
+  output: z.object({ model: z.string(), authorizationId: z.string(), revoked: z.boolean(), txHashes: z.array(z.string()), jobId: z.string() }),
+  async plan({ node }, input) {
+    const missing = noWorld(node);
+    if (missing) throw new Error(missing);
+    let series;
+    if (input.seriesId !== undefined) {
+      series = seriesFacts(node).find((s) => s.seriesId === input.seriesId) ?? null;
+      if (!series) throw new Error(`the cell holds no series ${input.seriesId.slice(0, 12)}… (foga inference status lists the series it holds)`);
+    } else {
+      const { provider, model } = modelOf(node, input);
+      series = seriesFor(node, provider, model);
+      if (!series) throw new Error(`the cell holds no series for ${modelKey(provider, model)}`);
+    }
+    const shown = seriesName(series);
+    const plan = await revocationPlan(node, series);
+    const call = plan.due && plan.authorization ? { name: "aito.revoke", target: node.kernel.aito.ledgerAddress, data: node.kernel.aito.encodeRevoke(plan.authorization), label: `revoke(${plan.authorizationId!.slice(0, 10)}…)` } : null;
+    const scope = call ? await inferenceScopeMissing(node) : { targets: [], selectors: [], names: [] };
+    const gates: Gate[] = [plan.due ? ok("policy", plan.reason) : refused("policy", plan.reason)];
+    const steps: ActStep[] = [...(scope.targets.length ? [scopeStep(node, scope)] : []), ...(call ? accountSteps([call]) : [])];
+    const jobId = input.jobId ?? derivedJobId("inference-revoke", { key: series.key, authorizationId: plan.authorizationId });
+    return {
+      job: { id: jobId, kind: "inference-admin", input: { model: shown, revoke: plan.authorizationId } },
+      gates,
+      valueWei: 0n,
+      gasPerStep: 200_000n,
+      steps,
+      output: (confirmed) => {
+        if (!confirmed.length) return { model: shown, authorizationId: plan.authorizationId ?? "", revoked: false, txHashes: [], jobId };
+        const ri = steps.findIndex((x) => x.name === "aito.revoke");
+        recordRevocation(node, plan.authorizationId!, ri >= 0 ? (confirmed[ri]?.txHash ?? null) : null);
+        return { model: shown, authorizationId: plan.authorizationId!, revoked: true, txHashes: confirmed.map((c) => c.txHash), jobId };
+      },
+    };
+  },
+};
+
+/** The adapter a probe calls: the program's deterministic runner, or the model the cell configured at its endpoint (its key on this machine). */
+export function probeAdapter(node: { loaded: Node["loaded"] }, provider: string): ModelAdapter {
+  return provider === "stub" ? new StubAdapter() : modelAdapterFor(node.loaded, { provider: "endpoint" });
 }
 
 export const PROBE_PROMPT = { system: "You are the inference probe of a FOGA cell: the cell meters this request on chain. Answer in one word.", text: "Reply with the single word: ready." };
@@ -339,7 +403,7 @@ export const inference_probe: ActCapability = {
     let adapter: ModelAdapter | null = null;
     if (choice.meter && mode === "act") {
       try {
-        adapter = probeAdapter(provider, model);
+        adapter = probeAdapter(node, provider);
       } catch (e) {
         gates.push(refused("input", (e as Error).message));
       }
@@ -399,4 +463,4 @@ export const inference_probe: ActCapability = {
   },
 };
 
-export const INFERENCE_CAPABILITIES = [inference_status, inference_report, inference_series_issue, inference_authorize, inference_bind, inference_probe];
+export const INFERENCE_CAPABILITIES = [inference_status, inference_report, inference_series_issue, inference_authorize, inference_revoke, inference_bind, inference_probe];

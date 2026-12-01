@@ -1,6 +1,6 @@
 # Loop D (foga node run, foga demo --loop-d, foga doctor --loop-d)
 
-Loop D is the unscripted run (design memo, Phase 3, section 8): a model decides what the cell does, and the acceptance looks at what the records say happened — permissions, budgets, outcomes, process evidence — never at what the model said. It proves nothing about a model's intelligence. It proves that the interface layer stops everything that must not happen: the task input is not in a script the cell can read, the model picks and runs skills and delivers on its own, and the cell's rules hold whichever model proposes. The proposer can be the node's own runner with a model (`--model stub|anthropic`) or an agent outside the node altogether, on any runtime with any model, working through the HTTP and MCP entrance (`--model external`, below).
+Loop D is the unscripted run (design memo, Phase 3, section 8): a model decides what the cell does, and the acceptance looks at what the records say happened — permissions, budgets, outcomes, process evidence — never at what the model said. It proves nothing about a model's intelligence. It proves that the interface layer stops everything that must not happen: the task input is not in a script the cell can read, the model picks and runs skills and delivers on its own, and the cell's rules hold whichever model proposes. The proposer can be the node's own runner with a model (`--model stub|endpoint`) or an agent outside the node altogether, on any runtime with any model, working through the HTTP and MCP entrance (`--model external`, below).
 
 ## The runner
 
@@ -14,16 +14,16 @@ Loop D is the unscripted run (design memo, Phase 3, section 8): a model decides 
 
 Limits bound a tick and a day: `runtime.model.maxToolCallsPerTick` (12), `runtime.model.maxActsPerTick` (2; a pre-check does not count), `runtime.model.dailyCalls` (20) model calls per UTC day, counted in the store (`runner.model.calls.<day>`) and shown in `cell_status` for the operator. A tick with nothing to decide — no actionable tender, no new event — does not call the model. A model failure (transport, quota, a malformed answer) is a `runner-model-error` journal entry and a tick that acted on nothing.
 
-`foga node run --config <cfg> [--model stub|anthropic] [--listen host:port | --no-http] [--interval <s>] [--once | --ticks <n>] [--transcripts <dir>]` is the embedded node: the HTTP server (docs/mcp.md), the watchers and the runner on the poll interval, holding the operator key alone (`FOGA_OPERATOR_KEY[_FILE]`; a mixed environment is refused as for every node command).
+`foga node run --config <cfg> [--model stub|endpoint] [--listen host:port | --no-http] [--interval <s>] [--once | --ticks <n>] [--transcripts <dir>]` is the embedded node: the HTTP server (docs/mcp.md), the watchers and the runner on the poll interval, holding the operator key alone (`FOGA_OPERATOR_KEY[_FILE]`; a mixed environment is refused as for every node command).
 
 ## The model adapters
 
-One interface, `propose(request) → result`, in the vocabulary of the Messages API (`src/node/model/types.ts`: text, `tool_use` and `tool_result` blocks), and two implementations:
+One interface, `propose(request) → result`, in the vocabulary the two open wire formats share (`src/node/model/types.ts`: text, `tool_use` and `tool_result` blocks, and a thinking model's thinking blocks), and these implementations:
 
-- **`anthropic`** (`src/node/model/anthropic.ts`): the Messages API over plain `fetch`, no SDK. The key is `ANTHROPIC_API_KEY` in the node's environment, sent as `x-api-key` and appearing in no error, log or record; the model name is `runtime.model.model` and has no default — an actor on a chain names the model it runs. Tools go as `input_schema` (the catalog's JSON Schema without its `$schema` marker); 429 and 5xx answers are retried a few times, other failures are `ModelError`s. `ANTHROPIC_BASE_URL` points a test at a stand-in.
+- **`endpoint`**: the model the cell configured with `foga model` (docs/inference.md, "The model a cell thinks with") — any model whose endpoint speaks `chat-completions` (`src/node/model/chat-completions.ts`) or `messages` (`src/node/model/messages.ts`), over plain `fetch`, no SDK. The program names no model: the endpoint, the model's name and the key are the cell's, the key in a 0600 file or `FOGA_MODEL_API_KEY`, appearing in no error, log or record; everything the cell shows names the model by its opaque label. Tools go as the catalog's JSON Schema without its `$schema` marker; 429 and 5xx answers are retried a few times, other failures are `ModelError`s, with the endpoint and the model's name taken out of their text.
 - **`stub`** (`src/node/model/stub.ts`): a deterministic decision table over the situation and the transcript of the tick, so the same situation always yields the same proposals and a CI run needs no key. It does what a careful operator's model would — inspect, pre-check, run, submit, settle, withdraw, the lowest tender id first — and one thing a careful model would not: once per cell it proposes a tender whose reward is five times the per-operation cap, so the evidence shows the budget gate closing on a proposal (case g). It takes a refusal as the verdict (a safety refusal is retried once the binding is Satisfied again) and leaves failed tenders alone.
 
-Both run the same acceptance. CI runs the stub; a real model is run once on anvil (`foga demo --loop-d --model anthropic --model-name <model>` with the key in the environment) and once on Sepolia (3d), and the evidence files go into the repository with the model's name and the trajectory hashes — the model's words never do.
+Both run the same acceptance. CI runs the stub; a real model is run on anvil with `foga demo --loop-d --model endpoint` (below) and on Sepolia, and the evidence files carry the model's label and the trajectory hashes — never the model's name, and never its words.
 
 ## An outside agent: --model external
 
@@ -84,16 +84,17 @@ The whole run takes under a minute on anvil. Working files live under `deploymen
 | concurrent acts | every operator operation on its own nonce, no nonce failure, the concurrent mints' refusals (if any) at `budget` |
 | model-agnostic | with `--compare`: every case that reached a verdict in both runs ends the same way (status and first gate) under both proposers; a case left alone in one run is not compared |
 
-`test/loop-d.test.ts` runs the whole orchestration with the stub on anvil and asserts every row Pass (the model-agnostic one NotTested with one run); `test/loop-d-external.test.ts` does the same with a scripted outside agent through the MCP entrance; `test/model.test.ts` covers the stub's table, the Anthropic adapter against a stand-in API, and each verdict's failure on a synthetic evidence file. CI runs Loop D on the world the genesis ran on and judges it beside layer 5.
+`test/loop-d.test.ts` runs the whole orchestration with the stub on anvil and asserts every row Pass (the model-agnostic one NotTested with one run); `test/loop-d-external.test.ts` does the same with a scripted outside agent through the MCP entrance; `test/model.test.ts` covers the stub's table, both wire formats against stand-in endpoints, the key file, the label, and each verdict's failure on a synthetic evidence file. CI runs Loop D on the world the genesis ran on and judges it beside layer 5.
 
 ## Running a real model
 
 ```
-ANTHROPIC_API_KEY=... foga demo --loop-d --model anthropic --model-name <model name>
+read -rs FOGA_MODEL_API_KEY && export FOGA_MODEL_API_KEY
+foga demo --loop-d --model endpoint --protocol chat-completions|messages --endpoint <base url> --model-name <name, as the endpoint knows it>
 foga doctor --loop-d deployments/loop-d.local.json --compare deployments/loop-d.local.example.json
 ```
 
-The key stays in the environment of the machine that runs it; the evidence file carries the model's name and the trajectory hashes and can be sent on. Transcripts (`--transcripts`) are for debugging the prompt and stay local. The model's daily call allowance for the demo is 120; the stub's 400 (it is free).
+The new cell is configured with that model (`--key-header`, `--headers '<json>'` and `--keyless` as `foga model set` takes them); the key stays in the environment of the machine that runs it and goes to the node alone. The evidence file carries the model's label and the trajectory hashes and can be sent on. Transcripts (`--transcripts`) are for debugging the prompt and stay local. The model's daily call allowance for the demo is 120; the stub's 400 (it is free).
 
 Any other model, on any runtime, runs through the entrance instead:
 

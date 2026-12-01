@@ -165,8 +165,8 @@ test("the self-assessment of a healthy cell: infrastructure and protocol satisfi
   assert.deepEqual(byKey.maintenance.refs.map((r) => r.erc), [8490]);
   assert.deepEqual(byKey.safety.refs.map((r) => r.erc), [8468]);
   assert.deepEqual(byKey.identity.refs.map((r) => r.erc), [8419]);
-  // an anthropic model without its key, a lapsed grant, no gas: the rules say so
-  const sick = Object.fromEntries(assessSelf(facts({ model: { provider: "anthropic", model: "m", credential: false }, grant: null, operator: { ...facts().operator, balanceWei: "1" } })).map((x) => [x.key, x.result]));
+  // a model at an endpoint without its key, a lapsed grant, no gas: the rules say so
+  const sick = Object.fromEntries(assessSelf(facts({ model: { provider: "endpoint", model: "c-0123456789abcdef", credential: false }, grant: null, operator: { ...facts().operator, balanceWei: "1" } })).map((x) => [x.key, x.result]));
   assert.equal(sick.intelligence, "not-satisfied");
   assert.equal(sick.control, "not-satisfied");
   assert.equal(sick.authority, "not-satisfied");

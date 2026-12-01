@@ -36,6 +36,7 @@ import type { ActStep } from "../tools/types.js";
 import { ensureDir, writeJson } from "../util/fs.js";
 import { PACKAGE_NAME } from "../util/version.js";
 import { configPath } from "./config.js";
+import { modelIdentity, publicModelName } from "./model/identity.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 import { budgetGate } from "./policy.js";
@@ -56,9 +57,10 @@ import { budgetGate } from "./policy.js";
  * settled. A request is settled once: its key is used once on the ledger and its operations once in the store.
  *
  * The deterministic runner (provider stub) is the self-supply drill: a hold of a positive amount, a claim of zero usage,
- * a settlement deducting nothing — a receipt that proves the pipeline and nothing about a model. A relayed supplier
- * (provider anthropic) is metered by the supplier's own usage report; its price, declared in the configuration, turns the
- * usage into the cost the economics report carries.
+ * a settlement deducting nothing — a receipt that proves the pipeline and nothing about a model. A model the cell reaches
+ * at an endpoint (provider endpoint) is a relayed supply, metered by the endpoint's own usage report; its price, declared
+ * by the owner, turns the usage into the cost the economics report carries. Which model it is stays the cell's own: the
+ * series, its records and its receipts name it by an opaque label and a commitment (`model/identity.ts`).
  */
 export const INFERENCE_FACTS = { series: "aito.series", authorizations: "aito.authorizations", plan: "aito.plan" } as const;
 export const INFERENCE_JOB = "inference";
@@ -102,12 +104,26 @@ export interface AuthorizationFact {
   txHash: string | null;
   /** The authorization this one replaced (revoked in the same act, when it was still running). */
   replaces: string | null;
+  /** Revoked by the owner on its own (`inference_revoke`, 2.1.1): the transaction and when; the ledger is the authority. */
+  revoked?: { txHash: string | null; at: string };
 }
 
 export const authorizationOf = (a: AuthorizationJson): Authorization => ({ holder: a.holder, consumer: a.consumer, seriesId: BigInt(a.seriesId), cap: BigInt(a.cap), validAfter: a.validAfter, validUntil: a.validUntil, scope: a.scope, nonce: BigInt(a.nonce) });
 export const authorizationJson = (a: Authorization): AuthorizationJson => ({ holder: getAddress(a.holder), consumer: getAddress(a.consumer), seriesId: a.seriesId.toString(), cap: a.cap.toString(), validAfter: a.validAfter, validUntil: a.validUntil, scope: a.scope, nonce: a.nonce.toString() });
 
 export const modelKey = (provider: string, model: string) => `${provider}/${model}`;
+
+/** Whether a provider's name may appear in a record: the drill and an endpoint (whose model goes by its label) only. */
+const disclosed = (provider: string): boolean => provider === "stub" || provider === "endpoint";
+
+/** A series as anything public names it: the drill and an endpoint's label as they are, a series of an earlier version's naming withheld. */
+export const seriesName = (s: { provider: string; model: string; seriesId: string }): string => publicModelName(s.provider, s.model, s.seriesId);
+
+/** The same from a series key (`provider/model`) and its id. */
+export function keyName(key: string, seriesId: string): string {
+  const i = key.indexOf("/");
+  return publicModelName(i > 0 ? key.slice(0, i) : key, i > 0 ? key.slice(i + 1) : "", seriesId);
+}
 /** The program's deterministic runner is the cell's own supply; any other provider is a supplier the node relays. */
 export const supplyOf = (provider: string): SupplyMode => (provider === "stub" ? "self" : "relay");
 export const defaultAcceptance = (supply: SupplyMode): AcceptanceName => (supply === "self" ? "optimistic" : "provider-metered");
@@ -147,8 +163,24 @@ export function inferenceUrl(node: Node, rel: string): string | null {
 /** The file behind `/documents/inference/<rel>`: a record, an evidence document or a receipt, by its id. */
 export function publicInferenceFile(node: Node, rel: string): string | null {
   const parts = rel.split("/").filter(Boolean);
-  if (parts.length === 2 && ["records", "evidence", "receipts"].includes(parts[0]) && /^0x[0-9a-f]{64}\.json$/.test(basename(parts[1]))) return join(inferenceDir(node), parts[0], basename(parts[1]));
+  if (parts.length === 2 && ["records", "evidence", "receipts"].includes(parts[0]) && /^0x[0-9a-f]{64}\.json$/.test(basename(parts[1]))) {
+    if (withheldInference(node, parts[0], basename(parts[1]).slice(0, -5))) return null;
+    return join(inferenceDir(node), parts[0], basename(parts[1]));
+  }
   return null;
+}
+
+/**
+ * Whether a document belongs to a series whose records an earlier version wrote with a model's name in them (2.1.1): its
+ * records, and the evidence and receipts of requests under it, are not served. The ledger keeps their ids; their text
+ * stays on the node's disk.
+ */
+export function withheldInference(node: { store: Node["store"] }, dir: string, id: string): boolean {
+  const named = seriesFacts(node).filter((s) => !disclosed(s.provider));
+  if (!named.length) return false;
+  if (dir === "records") return named.some((s) => Object.values(s.records).includes(id));
+  const keys = new Set(named.map((s) => s.key));
+  return meteredRequests(node.store).some((r) => keys.has(r.seriesKey) && (r.evidenceRoot === id || r.settlement?.receiptHash === id));
 }
 
 /**
@@ -185,6 +217,12 @@ export interface SeriesPlan {
 }
 
 const designOf = (d: SeriesDesignJson): SeriesDesign => ({ ...d, cap: BigInt(d.cap), weights: { input: BigInt(d.weights.input), output: BigInt(d.weights.output) } });
+/** The commitment a relayed series carries: the configured model's, when the series is for it (its label is the commitment's start). */
+function identityFor(node: Node, provider: string, model: string): string {
+  const id = modelIdentity(node);
+  if (provider !== "endpoint" || id.model !== model || !id.commitment) throw new Error(`no configured model has the label ${model}: a relayed series is issued for the model this cell is configured with (foga model)`);
+  return id.commitment;
+}
 
 /**
  * The series the cell would issue for a model: the design fixed the first time it is planned (its start is the chain's
@@ -214,6 +252,8 @@ export async function seriesPlan(node: Node, provider: string, model: string): P
       cap: cfg.series.cap,
       weights: { input: weightOf(cfg.series.weights.input).toString(), output: weightOf(cfg.series.weights.output).toString() },
       program: PACKAGE_NAME,
+      // a relayed series carries the commitment to the model, never its name (the label in `model` is the commitment's start)
+      ...(supply === "relay" ? { identity: identityFor(node, provider, model) } : {}),
     };
   }
   const records = seriesRecords(designOf(design));
@@ -380,6 +420,44 @@ export function authorizationCalls(k: Kernel, plan: AuthorizationPlan): AccountC
   return calls;
 }
 
+/** The revocation the owner can make of the authorization in force under a series, or why there is none to make. */
+export interface RevocationPlan {
+  series: SeriesRef;
+  authorizationId: string | null;
+  authorization: Authorization | null;
+  due: boolean;
+  reason: string;
+}
+
+/**
+ * Revoking the operator's authorization under a series (2.1.1): due when one is in force — not revoked, not ended — and no
+ * request under the series is open (an open request is settled or released first: the node resumes it). The series, its
+ * records and its units stay as they are; a revoked authorization holds no further request, and the runner and the probe
+ * refuse the model until the owner authorizes again.
+ */
+export async function revocationPlan(node: Node, series: SeriesRef): Promise<RevocationPlan> {
+  const k = node.kernel;
+  const last = authorizationFor(node, series.key);
+  if (!last) return { series, authorizationId: null, authorization: null, due: false, reason: `no authorization under ${keyName(series.key, series.seriesId)}: nothing to revoke` };
+  const a = authorizationOf(last.authorization);
+  const [revoked, used, now] = await Promise.all([k.aito.isRevoked(last.authorizationId), k.aito.usedOf(last.authorizationId), node.now()]);
+  const base = { series, authorizationId: last.authorizationId, authorization: a };
+  if (revoked) return { ...base, due: false, reason: `the authorization ${last.authorizationId.slice(0, 10)}… is revoked already` };
+  if (now > a.validUntil) return { ...base, due: false, reason: `the authorization ${last.authorizationId.slice(0, 10)}… ended at ${a.validUntil}: nothing to revoke` };
+  const open = meteredRequests(node.store).filter((r) => r.seriesKey === series.key && ["opened", "held", "called", "claimed"].includes(r.phase));
+  if (open.length) return { ...base, due: false, reason: `${open.length} request(s) under ${keyName(series.key, series.seriesId)} are open (${open.map((r) => r.requestId.slice(0, 10) + "…").join(", ")}): the node settles or releases them first` };
+  return { ...base, due: true, reason: `the authorization ${last.authorizationId.slice(0, 10)}… is in force (${used} of ${a.cap} units used, until ${a.validUntil}): revoke it` };
+}
+
+export function recordRevocation(node: { store: Node["store"] }, authorizationId: string, txHash: string | null): AuthorizationFact | null {
+  const all = authorizationFacts(node);
+  const i = all.findIndex((a) => a.authorizationId === authorizationId);
+  if (i < 0) return null;
+  const fact: AuthorizationFact = { ...all[i], revoked: { txHash, at: new Date().toISOString() } };
+  node.store.setFact(INFERENCE_FACTS.authorizations, [...all.slice(0, i), fact, ...all.slice(i + 1)]);
+  return fact;
+}
+
 export function recordAuthorization(node: { store: Node["store"] }, plan: AuthorizationPlan, txHash: string | null): AuthorizationFact {
   const fact: AuthorizationFact = { seriesKey: plan.series.key, authorization: authorizationJson(plan.authorization), authorizationId: plan.authorizationId, txHash, replaces: plan.replaces?.authorizationId ?? null };
   const others = authorizationFacts(node).filter((a) => a.authorizationId !== plan.authorizationId);
@@ -409,12 +487,13 @@ export function meterFor(node: Node, provider: string, model: string): MeterChoi
   if (!cfg.meter) return { meter: null, refuse: false, reason: "inference.meter is off: the cell's model requests are not metered" };
   if (!all.length) return { meter: null, refuse: false, reason: "the cell holds no series: nothing is metered (foga cell extend --covenants 8506)" };
   const series = seriesFor(node, provider, model);
-  if (!series) return { meter: null, refuse: true, reason: `the cell meters its inference but holds no series for ${modelKey(provider, model)} (it holds ${all.map((s) => s.key).join(", ")}): foga inference issue --provider ${provider} --model ${model} (the owner), then foga inference authorize` };
+  if (!series) return { meter: null, refuse: true, reason: `the cell meters its inference but holds no series for ${publicModelName(provider, model)} (it holds ${all.map(seriesName).join(", ")}): foga inference issue --provider ${provider} (the owner), then foga inference authorize` };
   const auth = authorizationFor(node, series.key);
-  if (!auth) return { meter: null, refuse: true, reason: `the series for ${series.key} has no authorization of the operator: foga inference authorize (the owner)` };
+  if (!auth) return { meter: null, refuse: true, reason: `the series for ${seriesName(series)} has no authorization of the operator: foga inference authorize (the owner)` };
+  if (auth.revoked) return { meter: null, refuse: true, reason: `the owner revoked the operator's authorization under ${seriesName(series)} (${auth.authorizationId.slice(0, 10)}…): no request is held under it until a new one (foga inference authorize)` };
   if (getAddress(auth.authorization.consumer) !== getAddress(node.config.identity.operator)) return { meter: null, refuse: true, reason: `the authorization names ${auth.authorization.consumer} as the consumer, not the operator ${node.config.identity.operator}: foga inference authorize (the owner)` };
   if (!node.hasKey("operator")) return { meter: null, refuse: true, reason: "the meter signs with the operator's key, which this process does not hold" };
-  return { meter: new Meter(nodeMeterContext(node, series, auth)), refuse: false, reason: `metered under series ${series.seriesId.slice(0, 12)}… (${series.key})` };
+  return { meter: new Meter(nodeMeterContext(node, series, auth)), refuse: false, reason: `metered under series ${series.seriesId.slice(0, 12)}… (${seriesName(series)})` };
 }
 
 export function nodeMeterContext(node: Node, series: SeriesFact, authorization: AuthorizationFact): MeterContext {
@@ -647,8 +726,9 @@ export class Meter {
       requestId: r.requestId,
       requestKey: r.requestKey,
       series: r.seriesId,
-      provider: r.provider,
-      model: r.model,
+      // the drill by name, an endpoint's model by its label; a name an earlier version kept is withheld
+      provider: disclosed(r.provider) ? r.provider : "withheld",
+      model: disclosed(r.provider) ? r.model : "withheld",
       supply: this.lookup(r.seriesKey)?.supply ?? null,
       usage: result.outcome === "provider-error" ? null : { input: vector[0].toString(), output: vector[1].toString() },
       reportedBy: result.outcome === "provider-error" ? null : result.reportedBy,
@@ -758,11 +838,12 @@ export class Meter {
       unit: series?.records.unit ?? ZeroHash,
       usage: r.usage!.map((u) => BigInt(u)),
       outcome: OUTCOME[r.outcome!],
-      executionObject: series ? { provider: series.provider, model: series.model } : "undisclosed",
+      // a relayed model is the cell's own matter: the receipt says it is undisclosed (the series' Grade carries its commitment)
+      executionObject: series && series.supply === "self" ? { provider: series.provider, model: series.model } : "undisclosed",
       claimHash: r.claim!.claimHash,
       evidenceRoot: r.evidenceRoot!,
       supply: series?.supply ?? "self",
-      provider: r.provider,
+      provider: disclosed(r.provider) ? r.provider : "withheld",
       reported: r.reportedBy !== null,
       acceptance: { rule: ruleText, by, amount: BigInt(r.settlement!.deducted) },
       effect: { deducted: BigInt(r.settlement!.deducted), released: BigInt(r.settlement!.released), receiptHash: r.settlement!.receiptHash, transaction: r.settlement!.txHash },
@@ -969,6 +1050,8 @@ export interface DeclaredPrice {
 }
 
 export function priceOf(node: Node, provider: string, model: string): DeclaredPrice | null {
+  // the configured model's price is declared beside it (runtime.model.price); a series of another label keeps the one under its key
+  if (provider === "endpoint" && node.config.runtime.model.price && modelIdentity(node).model === model) return node.config.runtime.model.price as DeclaredPrice;
   return (node.config.inference.pricing[modelKey(provider, model)] as DeclaredPrice | undefined) ?? null;
 }
 

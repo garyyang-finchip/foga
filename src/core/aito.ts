@@ -348,6 +348,12 @@ export interface SeriesDesign {
   weights: { input: bigint; output: bigint };
   /** The program and its version: the execution object of a self-supplied series is the program's runner. */
   program: string;
+  /**
+   * A relayed series (2.1.1): the commitment to the model the cell reaches (its wire format, endpoint and name under the
+   * cell's private salt). The records name no supplier and no model — which model a cell thinks with is its own — and
+   * carry this commitment as the execution object's identity, which the cell can open to prove what it relayed.
+   */
+  identity?: string;
 }
 
 export interface SeriesRecords {
@@ -365,7 +371,11 @@ export function outcomeMasksOf(supply: SupplyMode): bigint[] {
   return supply === "relay" ? [3n, 3n, 3n, 0n, 3n, 0n] : [3n, 3n, 1n, 0n, 3n, 0n];
 }
 
-/** The Unit, Grade, Source and Terms of a cell's series (ERC-8506 section 3), each a canonical record with its id. */
+/**
+ * The Unit, Grade, Source and Terms of a cell's series (ERC-8506 section 3), each a canonical record with its id. A
+ * self-supplied series (the program's deterministic runner) is described by name; a relayed one names no supplier and
+ * no model (2.1.1): the cell's own intelligence, reached at an endpoint it configured, identified by a commitment.
+ */
 export function seriesRecords(d: SeriesDesign): SeriesRecords {
   const account = accountRef(d.chainId, d.account);
   const fulfiller = accountRef(d.chainId, d.fulfiller);
@@ -374,11 +384,11 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
   const unit = {
     aito: "1",
     kind: "unit",
-    name: `Text inference tokens of ${self ? "the cell's own runner" : `${d.provider} ${d.model}`}`,
-    description: self ? "Tokens of the requests the FOGA runner makes to its model, as the model adapter counts them." : `Tokens of the requests the FOGA runner makes to ${d.provider} ${d.model}, as the supplier reports them in each response.`,
+    name: `Text inference tokens of ${self ? "the cell's own runner" : "the cell's own intelligence"}`,
+    description: self ? "Tokens of the requests the FOGA runner makes to its model, as the model adapter counts them." : "Tokens of the requests the FOGA runner makes to the model the cell reaches at its endpoint, as the endpoint reports them in each response.",
     quantityKind: "inference-usage",
     modality: "text",
-    basis: self ? "Tokens as counted per request by the counter named in counterRef." : `Tokens as the supplier's API reports them per request (its usage report: input and output tokens).`,
+    basis: self ? "Tokens as counted per request by the counter named in counterRef." : "Tokens as the endpoint's usage report states them per request (input and output tokens).",
     denomination: "One denomination unit equals one unit of the component output; an input token is scheduled at the weight the series states.",
     components: [
       { id: "input", description: "Tokens read: the system prompt, the tool definitions and the conversation so far." },
@@ -388,25 +398,29 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
     boundary: { scope: "request", counted: ["system-prompt", "tool-definitions", "tool-results"], notCounted: ["provider-retries"] },
     precision: "1",
     rounding: "up",
-    counterRef: self ? { name: stub ? "foga-stub counter (counts nothing: the stub runs no model)" : `${d.provider} adapter counter`, version: "1" } : { name: `${d.provider} usage report`, version: "1" },
+    counterRef: self ? { name: stub ? "foga-stub counter (counts nothing: the stub runs no model)" : `${d.provider} adapter counter`, version: "1" } : { name: "the endpoint's usage report", version: "1" },
   };
   const unitId = recordIdOf(unit);
   const acceptanceText = d.acceptance === "cosign" ? "the consumer's signature over the claim" : d.acceptance === "optimistic" ? `the consumer's signature, or no objection within ${d.objectionWindow} seconds` : "the claim as made, bounded by the hold";
   const grade = {
     aito: "1",
     kind: "grade",
-    name: self ? `${d.provider === "stub" ? "The FOGA deterministic runner" : `${d.provider} ${d.model}`} run by the cell itself` : `${d.provider} ${d.model}, relayed by the cell's node`,
-    description: self ? (stub ? "A drill of the metering: the deterministic runner runs no model, so every request is metered at zero usage. Every proposition is self-attested." : "Every proposition is self-attested. Nothing is promised beyond the execution object.") : "The supplier runs the model; the cell relays each request and the supplier's usage report. Nothing is promised beyond the execution object.",
+    name: self ? `${stub ? "The FOGA deterministic runner" : `${d.provider} ${d.model}`} run by the cell itself` : "The cell's own intelligence, relayed by its node",
+    description: self
+      ? stub
+        ? "A drill of the metering: the deterministic runner runs no model, so every request is metered at zero usage. Every proposition is self-attested."
+        : "Every proposition is self-attested. Nothing is promised beyond the execution object."
+      : "The model is reached at an endpoint the cell configured; which model it is stays the cell's own, committed to by the execution object's identity. The cell relays each request and the endpoint's usage report. Nothing is promised beyond the execution object.",
     unit: unitId,
     ordering: "none",
     executionObject: self
       ? { kind: "fixed-model", identity: { model: d.model, provider: d.provider, program: d.program }, config: { sampling: "the adapter's", systemPromptPolicy: "the FOGA runner's", tools: "the cell's capability catalog" } }
-      : { kind: "service-version", identity: { provider: d.provider, model: d.model }, config: { systemPromptPolicy: "the FOGA runner's", tools: "the cell's capability catalog", reasoningBudget: "undeclared" } },
+      : { kind: "service-version", identity: { commitment: d.identity ?? "undisclosed", scheme: "keccak256 of the canonical {kind: foga.model-identity/1, protocol, endpoint, model, salt}; the salt is the cell's own" }, config: { systemPromptPolicy: "the FOGA runner's", tools: "the cell's capability catalog", reasoningBudget: "undeclared" } },
     requirements: [],
     obligations: [],
     verificationPolicy: {
       origin: { evidence: "self-attested" },
-      metering: self ? { evidence: "self-attested", acceptance: acceptanceText } : { evidence: "supplier-reported, relayed by the fulfiller", acceptance: acceptanceText },
+      metering: self ? { evidence: "self-attested", acceptance: acceptanceText } : { evidence: "endpoint-reported, relayed by the fulfiller", acceptance: acceptanceText },
       execution: { evidence: "self-attested" },
       quality: { evidence: "self-attested" },
       deliverySettlement: { evidence: "onchain" },
@@ -415,9 +429,9 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
   };
   const gradeId = recordIdOf(grade);
   const basis = {
-    id: self ? "cell-own-supply" : `cell-account-with-${d.provider}`,
+    id: self ? "cell-own-supply" : "cell-account-at-its-model-endpoint",
     origin: self ? "own-capacity" : "upstream-service-account",
-    description: self ? "The cell's own node; the cell's account is the fulfiller of record." : `The cell's own account with ${d.provider}: the supplier serves and bills the cell's requests, the cell's account relays them as the fulfiller of record; the units are issued to the cell itself and consumed by it.`,
+    description: self ? "The cell's own node; the cell's account is the fulfiller of record." : "The cell's own account at the endpoint it configured: whoever serves the endpoint serves and bills the cell's requests, the cell's account relays them as the fulfiller of record; the units are issued to the cell itself and consumed by it.",
     issuanceRight: "issuer",
     supplyObligation: "responsible-party",
     authorization: "not-applicable",
@@ -429,12 +443,12 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
   const source = {
     aito: "1",
     kind: "source",
-    name: self ? "The cell's own supply" : `The cell's account with ${d.provider}`,
+    name: self ? "The cell's own supply" : "The cell's own account at its model endpoint",
     issuer: account,
     responsibleParty: account,
     fulfillers: [fulfiller],
     issuanceBases: [basis],
-    ...(self ? {} : { upstream: { supplier: d.provider, model: d.model, relation: "the cell's own account; the supplier has not authorized any resale, and none takes place" } }),
+    ...(self ? {} : { upstream: { supplier: "undisclosed", model: "undisclosed", relation: "the cell's own account; no resale takes place" } }),
     capacity: { mode: "best-effort", total: d.cap.toString() },
     exclusivity: "undeclared",
     collateral: "none",
@@ -445,7 +459,7 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
   const terms = {
     aito: "1",
     kind: "terms",
-    name: `Inference quota of the cell ${getAddress(d.account)}: ${d.provider} ${d.model}`,
+    name: `Inference quota of the cell ${getAddress(d.account)}: ${self ? `${d.provider} ${d.model}` : "its own intelligence"}`,
     description: "Stock quota of text inference the cell issues to itself and consumes, one hold and one settlement per logical request of its runner; not transferable.",
     profile: "stock-quota",
     denomination: "One unit entitles its holder to the supply of one output token, or the scheduled equivalent, under the named Grade.",
@@ -457,7 +471,7 @@ export function seriesRecords(d: SeriesDesign): SeriesRecords {
       authorizedBy: "holder",
       heldBy: "registered-fulfiller",
       maxHoldSeconds: String(d.maxHoldDuration),
-      metering: { by: "fulfiller", source: self ? "the fulfiller's own count" : "the supplier's usage report, relayed by the fulfiller", tolerance: "none" },
+      metering: { by: "fulfiller", source: self ? "the fulfiller's own count" : "the endpoint's usage report, relayed by the fulfiller", tolerance: "none" },
       acceptance: d.acceptance === "optimistic" ? { rule: "optimistic", objectionWindowSeconds: String(d.objectionWindow), resolver: "none", onObjection: "release" } : { rule: d.acceptance, resolver: "none" },
       executionTrigger: "The fulfiller starts execution after the hold is included in a block.",
       riskOfReorganization: "holder",
@@ -534,7 +548,7 @@ export function receiptRecord(p: ReceiptInput): Record<string, unknown> {
     evidence: [
       self
         ? { proposition: "metering", mechanism: p.provider === "stub" ? "the deterministic runner's own count (it runs no model and counts nothing)" : "the model adapter's own count, kept by the fulfiller", reliesOn: "the fulfiller's own count", doesNotShow: "that the declared model produced the output, or that no undisclosed computation took place", ref: p.evidenceRoot }
-        : { proposition: "metering", mechanism: `the usage report in ${p.provider}'s response, relayed by the fulfiller`, reliesOn: "the supplier's report as the fulfiller received it", doesNotShow: "that the fulfiller relayed the report unaltered, beyond the evidence document it committed to; the supplier's bill is the supplier's", ref: p.evidenceRoot },
+        : { proposition: "metering", mechanism: "the usage report in the model endpoint's response, relayed by the fulfiller", reliesOn: "the endpoint's report as the fulfiller received it", doesNotShow: "that the fulfiller relayed the report unaltered, beyond the evidence document it committed to; the endpoint's bill is its own", ref: p.evidenceRoot },
     ],
     acceptance: { rule: p.acceptance.rule, by: p.acceptance.by, amount: p.acceptance.amount.toString() },
     effect: { deducted: p.effect.deducted.toString(), released: p.effect.released.toString(), receiptHash: p.effect.receiptHash, transaction: p.effect.transaction },
