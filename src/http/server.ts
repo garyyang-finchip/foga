@@ -9,7 +9,7 @@ import { DOCUMENT_FILES, documentsDir, readManifest } from "../node/documents.js
 import { publicAdmissionFile } from "../node/admission.js";
 import { publicCompletenessFile } from "../node/completeness.js";
 import { publicGeoFile } from "../node/geo.js";
-import { publicInferenceFile } from "../node/inference.js";
+import { namesWithheld, publicInferenceFile } from "../node/inference.js";
 import { publicConfidentialFile } from "../node/confidential.js";
 import { publicFlowFile } from "../node/flows.js";
 import { publicMaintenanceFile } from "../node/meditation.js";
@@ -122,6 +122,17 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
     },
     { legacy: "stateless", maxRequestBodySize: http.maxBodyBytes, onerror: (e) => log(`mcp: ${e.message}`) },
   );
+
+  /**
+   * A document as the node serves it, unless it carries a name an earlier version wrote for a series of a named model
+   * (2.1.1): such a document is withheld like one that does not exist. Every document route ends here.
+   */
+  function sendDocument(res: ServerResponse, file: string): void {
+    const text = readFileSync(file);
+    if (namesWithheld(node, text.toString("utf8"))) return json(res, 404, { ok: false, reason: "no such document" });
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
+    res.end(text);
+  }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
@@ -243,20 +254,14 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       if (level === 0 || (level === 1 && rel.startsWith("state/"))) return json(res, 404, { ok: false, reason: `disclosure level ${level}: ${level === 0 ? "commitments only; no maintenance document is served" : "cycle records and the policy are served; the state documents are not"}` });
       const file = publicMaintenanceFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such maintenance document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the flow documents (ERC-8489, docs/flows.md): the channel's and the market's metadata, the paradigms as registered; public
     if (method === "GET" && url.pathname.startsWith("/documents/flows/")) {
       const rel = decodeURIComponent(url.pathname.slice("/documents/flows/".length));
       const file = publicFlowFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such flow document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the completeness documents (ERC-8523, docs/completeness.md): the descriptor, the manifest, the profile, the self policy,
     // the transition records, the statements and the facts they commit to; public, like the records that commit to them
@@ -264,10 +269,7 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/completeness/".length));
       const file = publicCompletenessFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such completeness document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the admission documents (ERC-8507, docs/admission.md): the scope, the criteria, the two list documents and the policy
     // the binding commits to; public, like the records that commit to them
@@ -275,20 +277,14 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/admission/".length));
       const file = publicAdmissionFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such admission document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the object record (ERC-8501, docs/geo.md): the current version and every version by its content hash, as declared
     if (method === "GET" && url.pathname.startsWith("/documents/geo/")) {
       const rel = decodeURIComponent(url.pathname.slice("/documents/geo/".length));
       const file = publicGeoFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such object record" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // confidential interactions (ERC-8525, docs/confidential.md): the profile, the objects proposed, the re-execution reports and
     // the release records, by their ids — all of the test-only profile, which protects nothing
@@ -296,20 +292,14 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/confidential/".length));
       const file = publicConfidentialFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such confidential-interaction document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the inference metering (ERC-8506, docs/inference.md): the series' records, the evidence documents and the receipts, by their ids
     if (method === "GET" && url.pathname.startsWith("/documents/inference/")) {
       const rel = decodeURIComponent(url.pathname.slice("/documents/inference/".length));
       const file = publicInferenceFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such inference document" });
-      const text = readFileSync(file);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, file);
     }
     // the published documents (foga cell docs build): served as built, by their file names, and at the well-known paths
     if (method === "GET" && (url.pathname.startsWith("/.well-known/") || url.pathname.startsWith("/documents/"))) {
@@ -325,10 +315,7 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       }
       const path = file ? join(dir, file) : null;
       if (!path || !existsSync(path)) return json(res, 404, { ok: false, reason: "no such document" });
-      const text = readFileSync(path);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
-      res.end(text);
-      return;
+      return sendDocument(res, path);
     }
     json(res, 404, { ok: false, reason: "no such path" });
   }

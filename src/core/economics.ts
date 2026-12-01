@@ -183,6 +183,8 @@ export function inEth(amount: bigint, currency: string, rates: Record<string, Ra
 /** The cost of one model's metered requests: usage × the declared price, into ETH by the declared rate. */
 export function modelCost(m: InferenceModelInput, rates: Record<string, Rate>): ModelReport["cost"] {
   if (m.provider === "stub") return { status: "zero", amount: "0", known: "0", currency: null, inCurrency: null, rate: null, basis: "the deterministic runner runs no model and buys nothing: its receipts deduct nothing (the drill proves the metering, not a model)" };
+  // a series the cell made no request under in the window bought nothing: its cost is zero, whatever its price (none needed)
+  if (m.settled === 0 && m.unreported === 0 && m.interrupted === 0) return { status: "zero", amount: "0", known: "0", currency: null, inCurrency: null, rate: null, basis: "no request under this series in the window: nothing was bought" };
   if (!m.price) return { status: "unknown", amount: null, known: null, currency: null, inCurrency: null, rate: null, basis: "no price is declared for the cell's model (foga model price): its cost is unknown" };
   const priced = (BigInt(m.usage.input) * toFixed18(m.price.perMillion.input) + BigInt(m.usage.output) * toFixed18(m.price.perMillion.output)) / 1_000_000n;
   const converted = inEth(priced, m.price.currency, rates);

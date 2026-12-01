@@ -69,7 +69,7 @@ import { PACKAGE_NAME, version as programVersion } from "../util/version.js";
 import { admissionFact } from "./admission.js";
 import { ECONOMICS_FILE, economicsReport, replenishmentRules } from "./economics.js";
 import { geoFact, nodeScopeGroups } from "./geo.js";
-import { inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
+import { inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./inference.js";
 import { profileFact } from "./confidential.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
@@ -256,7 +256,7 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     scopeGroups: nodeScopeGroups(node),
     grant: { scopes: ACCOUNT_GRANT_SCOPES, days: cfg.completeness.grantDays },
     identity: { agentId: id.agentId ?? null, identityRegistry: node.world.has("identity8004") ? k.identity.address : null, anchorRegistry: k.aid.address, recordId: id.recordId ?? null, economicUnit: id.unitId ?? null },
-    inference: series.length ? { ledger: k.aito.ledgerAddress, consumer: getAddress(id.operator), series: series.map((x) => ({ model: x.key, seriesId: x.seriesId, supply: x.supply, acceptance: x.acceptance })) } : null,
+    inference: series.length ? { ledger: k.aito.ledgerAddress, consumer: getAddress(id.operator), series: series.map((x) => ({ model: seriesName(x), seriesId: x.seriesId, supply: x.supply, acceptance: x.acceptance })) } : null,
     economics: { windowDays: cfg.economics.windowDays, replenishment: rules ? { gas: rules.gas ?? null, inference: rules.inference, hosting: rules.hosting } : null },
     endpoints: endpointsOf(node),
   };
@@ -717,7 +717,7 @@ export async function gatherFacts(node: Node, o: { keepEconomics?: boolean } = {
     world: { tenders: node.world.has("8414/TaskToken"), disputes: node.world.has("8471/ADRFDisputeRegistry"), swarms: node.world.has("8447/SwarmRegistry") },
     adapters,
     probes,
-    economic: { windowFrom, windowTo: asOf, withdrawnWei: withdrawnWei.toString(), withdrawals: withdrawals.length, gasWei: books.gasWei.toString(), figures: report.figures, inference: { metered: report.inference.metered, series: seriesFacts(node).map((x) => x.key), receipts: requests.filter((r) => r.phase === "settled").length, unreported: requests.filter((r) => r.phase === "released").length } },
+    economic: { windowFrom, windowTo: asOf, withdrawnWei: withdrawnWei.toString(), withdrawals: withdrawals.length, gasWei: books.gasWei.toString(), figures: report.figures, inference: { metered: report.inference.metered, series: seriesFacts(node).map(seriesName), receipts: requests.filter((r) => r.phase === "settled").length, unreported: requests.filter((r) => r.phase === "released").length } },
     commitments: { open: node.store.countJobs("tender", ["accepted", "running"]) },
   };
 }

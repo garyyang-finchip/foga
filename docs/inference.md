@@ -70,7 +70,7 @@ The program names no model and no endpoint. Which model a cell thinks with is en
 
 `foga node run --model endpoint` runs the cell with its model; `foga join --run model` does too, and asks for the model on a terminal when the cell has none.
 
-**A configuration of an earlier version.** A provider named by 2.1.0 or before reads as `endpoint`, not configured until `foga model` is run: nothing runs on a name the program no longer knows. A series an earlier version issued for a named model keeps its place on the ledger; every read shows it as `withheld/<the start of its id>`, its records and the evidence and receipts of requests under it are not served, and the owner revokes the operator's authorization under it by its id (`foga inference revoke --series <id>`).
+**A configuration of an earlier version.** A provider named by 2.1.0 or before reads as `endpoint`, not configured until `foga model` is run: nothing runs on a name the program no longer knows. A series an earlier version issued for a named model keeps its place on the ledger; every read, the card and the completeness manifest and facts show it as `withheld/<the start of its id>`, its records and the evidence and receipts of requests under it are not served, and the owner revokes the operator's authorization under it by its id (`foga inference revoke --series <id>`). Since 2.1.2 no document the node serves is sent when it carries that series' key, provider or model, as the cell's own store keeps them — an older completeness manifest or older facts among them; the ledger and the registry keep their commitments, and the text stays on the node's disk. A series not drawn on in a window costs nothing, priced or not.
 
 ## Reading it
 

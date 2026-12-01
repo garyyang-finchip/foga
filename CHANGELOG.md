@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.2 — 2026-12-01 (the completeness record names the model by its label too; documents an earlier version wrote with a model's name withheld)
+
+Found walking the Sepolia reference cell after 2.1.1: its ERC-8523 manifest, committed again when the series for its model was issued, listed the series the cell holds by their keys, so a series an earlier version issued for a named model appeared there under that name.
+
+- **The completeness manifest and the self-assessment facts** (`src/node/completeness.ts`) name each series as the reads do: `stub/foga-stub/1`, `endpoint/<label>`, or `withheld/<the start of its id>`.
+- **A document an earlier version wrote with a model's name in it is not served.** Every document route of the node (`src/http/server.ts`: the completeness, inference, maintenance, flow, admission, object-record, confidential and published documents) withholds a document that carries the key, the provider or the model of a series an earlier version issued for a named model, as the cell's own store keeps them (`withheldNames`; the program knows no name): an older manifest, older facts. The ledger and the registry keep their commitments; the text stays on the node's disk.
+- **A series not drawn on costs nothing** (`src/core/economics.ts`): a series with no request in the window is a zero cost whether a price is declared or not, so a series kept for a model the cell no longer uses no longer leaves the inference cost unknown.
+- The route of the confidential documents answered with headers and never ended the response; every route now sends its document the same way.
+- **Tests**: the earlier-version case on anvil (`test/inference-node.test.ts`) also checks the manifest, the facts and the served documents; `test/economics.test.ts` the series not drawn on; `test/confidential-node.test.ts` a served profile document. 208 tests.
+- docs/inference.md, docs/economics.md; README; package.json, package-lock.json, server.json, the alias: 2.1.2.
+
 ## 2.1.1 — 2026-12-01 (the cell's own model, entered by the node and named by an opaque label; a series' authorization revoked by the owner)
 
 Which model a cell thinks with is the cell's own matter: whether its intelligence is strong or weak, costly or cheap shows in what it earns and spends, not in a name. Until now the program carried a list of model providers, their key variables, and series records that named a supplier and a model for good. 2.1.1 takes every provider out of the program: the model is entered by the one who runs the node, over one of two open wire formats, and nothing the cell shows names it.

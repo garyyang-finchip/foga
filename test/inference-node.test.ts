@@ -8,7 +8,10 @@ import { test } from "node:test";
 import { getAddress, parseEther } from "ethers";
 import { OUTCOME, claimHashOf, recordIdOf } from "../src/core/aito.js";
 import { cellCard, formatCard } from "../src/node/card.js";
-import { INFERENCE_FACTS, authorizationFacts, authorizationFor, meterFor, meteredRequests, publicInferenceFile, readInference, seriesFacts, seriesFor, type MeteredRequest } from "../src/node/inference.js";
+import { INFERENCE_FACTS, authorizationFacts, authorizationFor, meterFor, meteredRequests, publicInferenceFile, readInference, seriesFacts, seriesFor, withheldNames, type MeteredRequest } from "../src/node/inference.js";
+import { cellPictureOf, gatherFacts, keepByCommitment } from "../src/node/completeness.js";
+import { cellManifest } from "../src/core/completeness.js";
+import { createHttpServer } from "../src/http/server.js";
 import { ChatCompletionsAdapter } from "../src/node/model/chat-completions.js";
 import { StubAdapter } from "../src/node/model/stub.js";
 import { Node } from "../src/node/node.js";
@@ -386,6 +389,25 @@ test("ERC-8506: the series through the account, the roles, per-request metering,
       assert.equal(shownB.model, `withheld/${seriesB.seriesId.slice(0, 12)}`);
       assert.equal(shownB.records, null);
       assert.ok(!JSON.stringify(st).includes("some-model") && !JSON.stringify(cellCard(n5, { version: "test" })).includes("some-model"));
+      // the completeness manifest and the self-assessment facts name it as the reads do (2.1.2)
+      const picture = await cellPictureOf(n5);
+      assert.ok(picture.inference!.series.some((x) => x.model === `withheld/${seriesB.seriesId.slice(0, 12)}`));
+      assert.ok(!JSON.stringify(cellManifest(picture)).includes("some-model"), "the manifest names no model");
+      const facts = await gatherFacts(n5);
+      assert.ok(!JSON.stringify(facts).includes("some-model") && !JSON.stringify(facts).includes("someprovider"), "the facts name no model");
+      // a document an earlier version wrote with the name in it is not served; any other is
+      assert.deepEqual(withheldNames(n5).sort(), ["some-model", "someprovider", "someprovider/some-model"]);
+      const leftover = keepByCommitment(n5, "facts", { schema: "foga.assessment-facts/1", economic: { inference: { series: ["someprovider/some-model"] } } });
+      const clean = keepByCommitment(n5, "facts", { schema: "foga.assessment-facts/1", economic: { inference: { series: [`endpoint/${label}`] } } });
+      const http = await createHttpServer({ node: n5, catalog, version: "test", log: () => {} }).listen("127.0.0.1:0");
+      try {
+        const get = (path: string) => fetch(`${http.url}${path}`);
+        assert.equal((await get(`/documents/completeness/facts/${leftover.commitment}.json`)).status, 404, "withheld");
+        assert.equal((await get(`/documents/completeness/facts/${clean.commitment}.json`)).status, 200);
+        assert.equal((await get(`/documents/inference/records/${named.records.unit}.json`)).status, 404);
+      } finally {
+        await http.close();
+      }
       // the configured model has no series now: the runner and the probe refuse it, and say so by labels alone
       const choice = meterFor(n5, "endpoint", labelB);
       assert.equal(choice.refuse, true);

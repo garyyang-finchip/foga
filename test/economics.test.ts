@@ -88,7 +88,7 @@ test("a complete cost basis: every class an amount or a declared zero, both sett
   assert.deepEqual(checkEconomicStatement({ economic: r.figures, findings: [{ baselineClass: "surplus", result: "satisfied" }, { baselineClass: "solvency", result: "satisfied" }, { baselineClass: "replenishment", result: "satisfied" }] }), []);
 });
 
-test("inference: priced from the receipts at the declared price and rate; unknown without a price, a rate, a usage report, or metering", () => {
+test("inference: priced from the receipts at the declared price and rate; unknown without a price, a rate, a usage report, or metering; zero for a series not drawn on", () => {
   const rates = { USD: { eth: "0.0004", source: "s", asOf: "d" } };
   const priced = modelCost(relay(), rates);
   assert.equal(priced.status, "priced");
@@ -102,6 +102,14 @@ test("inference: priced from the receipts at the declared price and rate; unknow
   assert.equal(gaps.status, "unknown", "a request without a usage report has an unknown cost");
   assert.equal(gaps.known, "0.00002", "the reported part is still priced");
   assert.equal(modelCost(relay({ provider: "stub", key: "stub/foga-stub/1", supply: "self", price: null }), rates).status, "zero", "the drill buys nothing");
+  // a series with no request in the window bought nothing: zero without a price (one for a model the cell no longer uses)
+  const idle = relay({ key: "withheld/123456789012", provider: "withheld", model: "123456789012", settled: 0, reported: 0, usage: { input: "0", output: "0" }, unitsDeducted: "0", price: null });
+  assert.equal(modelCost(idle, rates).status, "zero");
+  assert.match(modelCost(idle, rates).basis, /no request under this series in the window/);
+  assert.equal(modelCost({ ...idle, unreported: 1 }, rates).status, "unknown", "a request without a usage report is still a cost unknown");
+  const withIdle = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "endpoint", model: "c-0123456789abcdef" }, calls: { total: 3, metered: 3 }, models: [relay(), idle] } }));
+  assert.equal(withIdle.known.costs.find((l) => l.class === "inference")!.status, "priced", "an idle series without a price leaves the inference cost known");
+  assert.equal(withIdle.known.costs.find((l) => l.class === "inference")!.amount, "0.00002");
   // in the report
   const metered = computeEconomics(base({ rates, inference: { metered: true, runner: { provider: "endpoint", model: "c-0123456789abcdef" }, calls: { total: 3, metered: 3 }, models: [relay()] } }));
   assert.equal(metered.known.costs.find((l) => l.class === "inference")!.status, "priced");

@@ -171,6 +171,23 @@ export function publicInferenceFile(node: Node, rel: string): string | null {
 }
 
 /**
+ * The names an earlier version wrote into documents for a series of a named model — its key, its provider and its model —
+ * as the cell's own store keeps them (2.1.1). Nothing here knows a name: they come from the series the cell holds.
+ */
+export function withheldNames(node: { store: Node["store"] }): string[] {
+  const names = seriesFacts(node)
+    .filter((s) => !disclosed(s.provider))
+    .flatMap((s) => [s.key, s.provider, s.model])
+    .filter((n) => typeof n === "string" && n.length >= 3);
+  return [...new Set(names)];
+}
+
+/** Whether a document's text carries one of those names: such a document is not served (it is kept on the node's disk). */
+export function namesWithheld(node: { store: Node["store"] }, text: string): boolean {
+  return withheldNames(node).some((n) => text.includes(n));
+}
+
+/**
  * Whether a document belongs to a series whose records an earlier version wrote with a model's name in them (2.1.1): its
  * records, and the evidence and receipts of requests under it, are not served. The ledger keeps their ids; their text
  * stays on the node's disk.

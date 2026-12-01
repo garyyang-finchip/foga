@@ -7,10 +7,13 @@ import { ZeroHash, getAddress } from "ethers";
 import { dataUriJcs, keccakJcs, keccakUtf8 } from "../src/core/canonical.js";
 import { MATCHING_CLASSES, testOnlyKeyContextDocument } from "../src/core/confidential.js";
 import { AUDIENCE_PUBLIC, CAP, EVAL, PROGRAM_IDENTITY, RECORD_MODE, SUCCESSOR, TEST_ONLY_BANNER, classIdOf, disclosureIdOf, inputObjectIdOf, keyContextIdOf, operationIdOf, scopeIdOf, viewIdOf, type DisclosureRequest, type GrantTerms, type OperationRequest } from "../src/core/fheif.js";
-import { objectCommitmentOf, programHashOf, testOnlyEncrypt, testOnlyExecute, testOnlyProfileId } from "../src/core/fheif-testonly.js";
+import { objectCommitmentOf, programHashOf, testOnlyEncrypt, testOnlyExecute, testOnlyProfile, testOnlyProfileId } from "../src/core/fheif-testonly.js";
 import { Node } from "../src/node/node.js";
 import { cellCard, formatCard } from "../src/node/card.js";
 import { cellPictureOf } from "../src/node/completeness.js";
+import { keepProfile } from "../src/node/confidential.js";
+import { createHttpServer } from "../src/http/server.js";
+import { defaultCatalog } from "../src/tools/index.js";
 import { anvilPath, bornCell, foga, ok, startAnvil } from "./helpers/anvil-cell.js";
 
 /**
@@ -70,6 +73,16 @@ test("ERC-8525: the profile at birth, the executor, the re-execution, the holder
         const picture = await cellPictureOf(node);
         assert.ok(picture.covenants.includes("ERC-8525"), "the manifest lists ERC-8525 among the covenants the cell uses once it declares the profile");
         assert.ok(picture.scopeGroups.includes("confidential"));
+        // the profile document is served (2.1.2: the route answered with headers and never ended the response)
+        keepProfile(node);
+        const http = await createHttpServer({ node, catalog: defaultCatalog(), version: "test", log: () => {} }).listen("127.0.0.1:0");
+        try {
+          const served = await fetch(`${http.url}/documents/confidential/profile/${keccakJcs(testOnlyProfile())}.json`, { signal: AbortSignal.timeout(10_000) });
+          assert.equal(served.status, 200);
+          assert.match(await served.text(), /test-only|TEST-ONLY/i);
+        } finally {
+          await http.close();
+        }
       } finally {
         node.close();
       }

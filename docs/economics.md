@@ -10,7 +10,7 @@ ERC-8523 makes economic completeness a computed result: income from attributable
 |---|---|
 | revenue (`service-revenue`) | the ERC-8414 rewards settled to the account: paid at settlement, or credited and withdrawn — two branches of one settlement, each reward counted once |
 | `network-fees` (measured) | the gas the operator paid for the cell's operations, as the store recorded it from the receipts |
-| `inference` (priced) | the cell's ERC-8506 receipts: the usage reported, at the price the owner declared for the cell's model (`foga model price`; what it came to is shown, never the price), in ETH at the declared rate (docs/inference.md); zero when no model was called or the runner is the deterministic one, with the reason |
+| `inference` (priced) | the cell's ERC-8506 receipts: the usage reported, at the price the owner declared for the cell's model (`foga model price`; what it came to is shown, never the price), in ETH at the declared rate (docs/inference.md); a series with no request in the window is zero, priced or not; zero when no model was called or the runner is the deterministic one, with the reason |
 | `compute-and-hosting`, `labor`, `depreciation`, `obligations` (declared) | what the owner declares in `economics.costs`: an amount per day, month or year in a currency, spread over the window by days, with what it is and who pays it — or zero with the reason |
 | `maintenance` | the cycles' gas is in the network fees (the program states this); a person's time spent on the cell is labor |
 
