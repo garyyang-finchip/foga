@@ -19,10 +19,23 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install Foundry (pinned)
-        uses: foundry-rs/foundry-toolchain@v1
-        with:
-          version: v1.7.1
+      # The release's own archive and its sha256, every download retried on any error (foundryup's attestation fetch
+      # failed with HTTP 618 under the release check's parallel jobs; the same install here, the same way).
+      - name: Install Foundry v1.7.1 (pinned) - the release's tarball, checked against its sha256, its folder on PATH
+        run: |
+          asset="foundry_v1.7.1_linux_amd64"
+          base="https://github.com/foundry-rs/foundry/releases/download/v1.7.1"
+          dir="$RUNNER_TEMP/foundry"
+          mkdir -p "$dir"
+          for f in "$asset.tar.gz" "$asset.sha256"; do
+            curl -sSfL --retry 8 --retry-delay 15 --retry-all-errors --connect-timeout 20 -o "$RUNNER_TEMP/$f" "$base/$f"
+          done
+          expected="$(awk '{print $1}' "$RUNNER_TEMP/$asset.sha256")"
+          actual="$(sha256sum "$RUNNER_TEMP/$asset.tar.gz" | awk '{print $1}')"
+          if [ "$expected" != "$actual" ]; then echo "checksum mismatch for $asset.tar.gz: expected $expected, got $actual"; exit 1; fi
+          tar -xzf "$RUNNER_TEMP/$asset.tar.gz" -C "$dir"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/forge" --version
 
       - name: Install dependencies
         run: npm ci
