@@ -13,7 +13,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -109,10 +109,20 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
   // ERC-8501 (2.0.3): the cell's object record, declared again through the account when what it says changes (the account is
   // the declarant; a declaration confers no control over anything)
   discovery: [{ contract: "8501/GEOFRegistry", fn: "declareObject(bytes32,bytes32,bytes32,string)" }],
+  // ERC-8506 (2.0.5): the metering of the cell's model requests — the account is the fulfiller of record of its own series,
+  // so its operator places each hold, claims the usage, submits the consumer's acceptance (or finalizes after the window)
+  // and releases a request through it. Creating a series, registering the fulfiller, issuing and authorizing are the owner's.
+  inference: [
+    { contract: "8506/AITOLedger", fn: "hold((address,address,uint256,uint256,uint64,uint64,bytes32,uint256),bytes,(bytes32,bytes32,address,uint256,uint64,bytes32),bytes)" },
+    { contract: "8506/AITOLedger", fn: "claimUsage(bytes32,uint256[],uint8,bytes32)" },
+    { contract: "8506/AITOLedger", fn: "accept(bytes32,bytes)" },
+    { contract: "8506/AITOLedger", fn: "finalize(bytes32)" },
+    { contract: "8506/AITOLedger", fn: "release(bytes32)" },
+  ],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
@@ -126,10 +136,10 @@ export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-
  * The groups each genesis cell plays. A-prime (T9) takes the successor's groups: identity and what it inherits by
  * adoption. Since 1.0.0 every cell also keeps its own maintenance (ERC-8490) and takes part in the flows (ERC-8489),
  * where the world has the registries (`operatorScope` leaves a group out otherwise); since 2.0.3 A and A-prime, the
- * cells that offer services, keep their object record (ERC-8501).
+ * cells that offer services, keep their object record (ERC-8501); since 2.0.5 A meters its model requests (ERC-8506).
  */
 export const CELL_GROUPS: Record<CellName | "A-prime", ScopeGroup[]> = {
-  A: ["identity", "standing", "skills-provider", "labour", "organization-member", "service-provider", "maintenance", "flows", "completeness", "discovery"],
+  A: ["identity", "standing", "skills-provider", "labour", "organization-member", "service-provider", "maintenance", "flows", "completeness", "discovery", "inference"],
   B: ["identity", "demander", "organization-coordinator", "organization-member", "maintenance", "flows", "completeness"],
   C: ["identity", "organization-member", "service-client", "maintenance", "flows", "completeness"],
   "A-prime": ["identity", "skills-provider", "labour", "service-provider", "maintenance", "flows", "completeness", "discovery"],
@@ -163,7 +173,8 @@ export function operatorScope(k: Kernel, groups: ScopeGroup[]): ScopeList {
 
 /**
  * The owner's acts through `execute` on the extension registries: ERC-8490's `enroll`, `setPolicy` and `setController`
- * (0.8.0); ERC-8489's `openChannel`, `declareBinding`, `setState`, `grant` and `registerParadigm` (0.9.0). With the roles
+ * (0.8.0); ERC-8489's `openChannel`, `declareBinding`, `setState`, `grant` and `registerParadigm` (0.9.0); later the
+ * ERC-8468 adoption, the ERC-8523 claim, the ERC-8507 setup (2.0.3) and the ERC-8506 series (2.0.5). With the roles
  * separated they need no allow-list entry: the account does not scope-check its owner. In a one-key cell the owner *is*
  * the operator and `execute` checks the scope for that address, so these pairs are opened for such a cell alone — at
  * birth, by the enrolling and opening capabilities and by `scope_complete` — and closed again by `operator_rotate` when
@@ -192,6 +203,16 @@ export const OWNER_EXECUTE_SCOPE: ScopeEntry[] = [
   { contract: "8507/AAFRegistry", fn: "revokeEntry(bytes32,bytes32,bytes32)" },
   { contract: "8507/AAFGuard", fn: "adopt(((address,bytes32,bytes32),uint8,(bytes32,uint8)[],(address,bytes32,bytes32)[],uint8,(address,bytes32,bytes32)[],uint8,uint8,uint8,uint8,uint8,address,bytes32),bytes32,string)" },
   { contract: "8507/AAFGuard", fn: "amend(bytes32,((address,bytes32,bytes32),uint8,(bytes32,uint8)[],(address,bytes32,bytes32)[],uint8,(address,bytes32,bytes32)[],uint8,uint8,uint8,uint8,uint8,address,bytes32),string)" },
+  // 2.0.5: the cell's inference series (ERC-8506): the account anchors the series' records, creates the series (it is the
+  // issuer and the party responsible for the supply), registers itself as its fulfiller of record, issues the units to itself
+  // and authorizes the operator as the consumer — the owner's acts through the account. The holds, claims, acceptances and
+  // releases are the operator's, through the account under the `inference` group; the operator signs as the consumer.
+  { contract: "8506/AITORecords", fn: "anchor(bytes32,uint8,bytes32,string)" },
+  { contract: "8506/AITOLedger", fn: "createSeries((address,address,bytes32,bytes32,bytes32,bytes32,uint256,uint64,uint64,bool,bool,bool,uint8,uint32,uint32,uint32,address,bytes32[],uint256[],uint256[],(bytes32,bool,bytes)[]),string)" },
+  { contract: "8506/AITOLedger", fn: "setFulfiller(uint256,address,bool)" },
+  { contract: "8506/AITOLedger", fn: "issue(uint256,address,uint256,bytes32)" },
+  { contract: "8506/AITOLedger", fn: "authorize((address,address,uint256,uint256,uint64,uint64,bytes32,uint256))" },
+  { contract: "8506/AITOLedger", fn: "revoke((address,address,uint256,uint256,uint64,uint64,bytes32,uint256))" },
 ];
 
 /** The owner-through-operator pairs on this world: the entries whose registry the world has (empty without any extension). */

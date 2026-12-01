@@ -13,6 +13,8 @@ test("checks are attributed to the standards their names exercise, with the step
   assert.deepEqual(ercsOf({ step: "T3", name: "A.aaf.denied", pass: true, detail: "" }), ["8507"]);
   assert.deepEqual(ercsOf({ step: "T2", name: "A.geo.updated", pass: true, detail: "" }), ["8501"]);
   assert.deepEqual(ercsOf({ step: "T9", name: "Aprime.geo.declared", pass: true, detail: "" }), ["8501"]);
+  // 2.0.5: the metering drill of T3 is about ERC-8506 alone
+  for (const n of ["series", "zero", "once", "unreported", "recovered"]) assert.deepEqual(ercsOf({ step: "T3", name: `A.aito.${n}`, pass: true, detail: "" }), ["8506"], n);
   assert.ok(ercsOf({ step: "T7", name: "bypass.reverted", pass: true, detail: "" }).includes("8468"));
   assert.ok(ercsOf({ step: "T5", name: "nd.claimUnjudged", pass: true, detail: "" }).includes("8436"));
   assert.deepEqual(ercsOf({ step: "T8", name: "something.else", pass: true, detail: "" }), ["8454"]);

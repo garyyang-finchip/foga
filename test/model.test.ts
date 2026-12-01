@@ -176,6 +176,9 @@ test("the anthropic adapter speaks the Messages API: headers, tools, tool result
     const wire = seen[2].body.messages[2].content;
     assert.deepEqual(wire[0], { type: "tool_result", tool_use_id: "toolu_1", content: "{\"name\":\"D\"}" });
     assert.deepEqual(wire[1], { type: "tool_result", tool_use_id: "toolu_x", content: "refused", is_error: true });
+    // a request without tools (the inference probe) carries no tools field
+    await adapter.propose({ system: "sys", messages: [{ role: "user", content: [{ type: "text", text: "Reply with the single word: ready." }] }], tools: [] });
+    assert.equal("tools" in seen[3].body, false, "no empty tools array is sent");
     // a 4xx is final and the message never carries the key
     const bad = new AnthropicAdapter("claude-test", { apiKey: "sk-ant-test-secret", baseUrl: `http://127.0.0.1:${port}/nowhere`, retries: 0 });
     await assert.rejects(bad.propose({ system: "", messages: [], tools: [] }), (e: unknown) => e instanceof ModelError && e.status === 404 && !/secret/.test(e.message));

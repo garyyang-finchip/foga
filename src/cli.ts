@@ -94,6 +94,12 @@ usage:
   foga geo status | declare --config <cell.config.json>
                                                  the cell's object record (ERC-8501, 2.0.3): the version declared and how often engines cited it, a new version
                                                  when what the cell is changed; foga cell extend --covenants 8501 brings a running cell onto it
+  foga inference status | report | issue | authorize | bind | probe --config <cell.config.json>
+                                                 the cell's inference metering (ERC-8506, 2.0.5): its series and authorizations, every model request held,
+                                                 claimed and settled, the reconciliation and the price; foga cell extend --covenants 8506 brings a running cell onto it
+  foga economics report | replenish --config <cell.config.json>
+                                                 the three-layer economics report (2.0.5): known revenue and costs, coverage, conclusion; the owner's
+                                                 replenishment by the declared path from the cell's own income
 
 environment:
   FOGA_SOLC_DIR   directory with solc-<version> static binaries (offline builds; otherwise forge downloads solc)
@@ -183,6 +189,16 @@ async function main(): Promise<void> {
   if (group === "geo") {
     const { geoCommand } = await import("./cli-cell.js");
     await geoCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "inference") {
+    const { inferenceCommand } = await import("./cli-cell.js");
+    await inferenceCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "economics") {
+    const { economicsCommand } = await import("./cli-cell.js");
+    await economicsCommand(cmd, positional.slice(2), flags);
     return;
   }
 

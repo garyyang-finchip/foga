@@ -5,7 +5,8 @@ import type { Catalog } from "../tools/catalog.js";
 import { RUN_ATTEMPTS, transientRunFailure } from "../tools/common.js";
 import type { Caller } from "../tools/types.js";
 import { chooseTender } from "./model/stub.js";
-import { ModelError, type ContentBlock, type ModelAdapter, type ModelMessage, type Situation, type SituationTender, type ToolSpec } from "./model/types.js";
+import { ModelError, type ContentBlock, type ModelAdapter, type ModelMessage, type ProposeResult, type Situation, type SituationTender, type ToolSpec } from "./model/types.js";
+import { meterFor, outcomeOfStop, type CallResult, type Meter, type MeteredRequest } from "./inference.js";
 import type { Node } from "./node.js";
 
 /** The model's proposals arrive through this caller: act level, the operator's view, entrance `runner`. */
@@ -34,6 +35,11 @@ export interface RunnerTickReport {
   trajectoryHash: string | null;
   error: string | null;
   tenders: { tokenId: string; status: SituationTender["status"]; gate?: string }[];
+  /**
+   * ERC-8506 (2.0.5): whether the model's requests were metered, the requests opened this tick (one per model call, held
+   * before the call), how they ended, and what an earlier run left open that this tick resumed.
+   */
+  inference: { metered: boolean; reason: string; requests: string[]; settled: number; released: number; recovered: { resumed: number; settled: number; released: number; abandoned: number; pending: number } | null };
 }
 
 /** The key under which the runner counts the model calls of one UTC day. */
@@ -247,9 +253,13 @@ export class Runner {
   async tick(): Promise<RunnerTickReport> {
     const node = this.node;
     this.ticks++;
+    // ERC-8506 (2.0.5): a cell that meters its inference calls its model only under its series and the owner's authorization,
+    // one request held before each call; what an earlier run left open is resumed first (released or settled)
+    const metering = meterFor(node, this.adapter.provider, this.adapter.model);
+    const recovered = metering.meter ? await metering.meter.recover() : null;
     const situation = await this.situation();
     const lastSeq = Math.max(node.store.getFact<number>(JOURNAL_SEQ_FACT) ?? 0, ...situation.events.map((e) => e.seq));
-    const report: RunnerTickReport = { at: situation.at, block: situation.block, skipped: null, modelCalls: 0, toolCalls: 0, acts: 0, decisions: [], refusals: [], trajectoryHash: null, error: null, tenders: situation.tenders.map((t) => ({ tokenId: t.tokenId, status: t.status, ...(t.gate ? { gate: t.gate } : {}) })) };
+    const report: RunnerTickReport = { at: situation.at, block: situation.block, skipped: null, modelCalls: 0, toolCalls: 0, acts: 0, decisions: [], refusals: [], trajectoryHash: null, error: null, tenders: situation.tenders.map((t) => ({ tokenId: t.tokenId, status: t.status, ...(t.gate ? { gate: t.gate } : {}) })), inference: { metered: Boolean(metering.meter), reason: metering.reason, requests: [], settled: 0, released: 0, recovered: recovered && recovered.resumed ? recovered : null } };
 
     // event-driven: the model is called when something asks for a decision — an actionable tender or a new event
     if (!chooseTender(situation) && situation.events.length === 0) {
@@ -259,6 +269,12 @@ export class Runner {
     }
     if (situation.budget.model.callsToday >= situation.budget.model.dailyCalls) {
       report.skipped = `the day's ${situation.budget.model.dailyCalls} model calls are spent`;
+      node.store.journal("runner-skipped", { at: situation.at, block: situation.block, reason: report.skipped });
+      node.store.setFact(JOURNAL_SEQ_FACT, lastSeq);
+      return report;
+    }
+    if (metering.refuse) {
+      report.skipped = `the model is not called: ${metering.reason}`;
       node.store.journal("runner-skipped", { at: situation.at, block: situation.block, reason: report.skipped });
       node.store.setFact(JOURNAL_SEQ_FACT, lastSeq);
       return report;
@@ -273,10 +289,30 @@ export class Runner {
       for (let round = 0; round < maxRounds; round++) {
         const request = { system, messages, tools };
         const promptHash = sha256Hex(jcs(request));
+        // one logical request: held before the call when the cell meters; a request that cannot be held is not made
+        let opened: MeteredRequest | null = null;
+        if (metering.meter) {
+          const o = await metering.meter.open(`runner:${situation.at}:${round}`, { promptHash });
+          if (!o.ok) {
+            report.error = `inference: ${o.reason}`;
+            node.store.journal("runner-not-metered", { at: situation.at, block: situation.block, round, reason: o.reason, pending: o.pending ?? false });
+            this.log(`runner: the model is not called this round: ${o.reason}`);
+            break;
+          }
+          opened = o.request;
+          report.inference.requests.push(opened.requestId);
+        }
         this.countModelCall();
         report.modelCalls++;
-        const res = await this.adapter.propose(request);
+        let res: ProposeResult;
+        try {
+          res = await this.adapter.propose(request);
+        } catch (e) {
+          if (opened) await this.closeMetered(metering.meter!, opened, { usage: null, reportedBy: this.adapter.provider === "stub" ? "self" : "supplier", outcome: "provider-error", error: (e as Error).message }, report);
+          throw e;
+        }
         const responseHash = sha256Hex(jcs(res.content));
+        if (opened) await this.closeMetered(metering.meter!, opened, { usage: res.usage ?? null, reportedBy: this.adapter.provider === "stub" ? "self" : "supplier", outcome: outcomeOfStop(res.stopReason), responseHash, stopReason: res.stopReason }, report);
         messages.push({ role: "assistant", content: res.content });
         const uses = res.content.filter((b): b is Extract<ContentBlock, { type: "tool_use" }> => b.type === "tool_use");
         if (uses.length === 0) break;
@@ -328,13 +364,28 @@ export class Runner {
     }
 
     report.trajectoryHash = sha256Hex(jcs({ system, tools: tools.map((t) => t.name), messages }));
-    node.store.journal("runner-tick", { at: situation.at, block: situation.block, provider: this.adapter.provider, model: this.adapter.model, modelCalls: report.modelCalls, toolCalls: report.toolCalls, acts: report.acts, decisions: report.decisions, refusals: report.refusals, trajectoryHash: report.trajectoryHash, tenders: report.tenders, error: report.error });
+    node.store.journal("runner-tick", { at: situation.at, block: situation.block, provider: this.adapter.provider, model: this.adapter.model, modelCalls: report.modelCalls, toolCalls: report.toolCalls, acts: report.acts, decisions: report.decisions, refusals: report.refusals, trajectoryHash: report.trajectoryHash, tenders: report.tenders, error: report.error, inference: { metered: report.inference.metered, requests: report.inference.requests, settled: report.inference.settled, released: report.inference.released } });
     node.store.setFact(JOURNAL_SEQ_FACT, lastSeq);
     if (this.opts.transcriptsDir) {
       mkdirSync(this.opts.transcriptsDir, { recursive: true });
       writeFileSync(join(this.opts.transcriptsDir, `${situation.at.replace(/[:.]/g, "-")}-tick-${String(this.ticks).padStart(4, "0")}.json`), JSON.stringify({ at: situation.at, system, tools: tools.map((t) => t.name), messages, report }, null, 2));
     }
-    this.log(`runner tick ${this.ticks} at block ${report.block}: ${report.modelCalls} model call(s), ${report.toolCalls} tool call(s), ${report.acts} act(s), decisions [${report.decisions.join(", ")}]${report.refusals.length ? `, refused at ${report.refusals.map((r) => `${r.capability}:${r.gate}`).join(", ")}` : ""}; trajectory ${report.trajectoryHash.slice(0, 18)}…`);
+    this.log(`runner tick ${this.ticks} at block ${report.block}: ${report.modelCalls} model call(s), ${report.toolCalls} tool call(s), ${report.acts} act(s), decisions [${report.decisions.join(", ")}]${report.refusals.length ? `, refused at ${report.refusals.map((r) => `${r.capability}:${r.gate}`).join(", ")}` : ""}${report.inference.metered ? `; ${report.inference.requests.length} metered request(s): ${report.inference.settled} settled, ${report.inference.released} released` : ""}; trajectory ${report.trajectoryHash.slice(0, 18)}…`);
     return report;
+  }
+
+  /**
+   * Close a metered request after its call. A failure here (a transaction pending or refused) does not undo the call or stop
+   * the tick: the request stays open in the store and the next tick's recovery finishes it.
+   */
+  private async closeMetered(meter: Meter, r: MeteredRequest, result: CallResult, report: RunnerTickReport): Promise<void> {
+    try {
+      const done = await meter.close(r, result);
+      if (done.phase === "settled") report.inference.settled++;
+      if (done.phase === "released") report.inference.released++;
+    } catch (e) {
+      this.node.store.journal("runner-metering-open", { requestId: r.requestId, error: (e as Error).message.slice(0, 300) });
+      this.log(`runner: request ${r.requestId.slice(0, 10)}… stays open (${(e as Error).message.slice(0, 160)}); the next tick resumes it`);
+    }
   }
 }

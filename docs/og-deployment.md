@@ -151,7 +151,7 @@ A joined cell carries its own copy of the skill packages (`skills/` in its direc
 
 ## The cell's completeness record (2.0.1)
 
-ERC-8523 enters the OG the way the covenants before it did: in place, no migration (docs/completeness.md). Its registries on Sepolia are the upstream instances, attached; the packaged Sepolia book (`deployments/sepolia.example.json`) does not carry the five covenants of 2.0 until the maintainer extends it, so the maintainer extends the chain's world file first — W's key; ERC-8523's registries and adapters attach, the one contract deployed is ERC-8507's relation source (seam 4) — and the owner then extends the cell from that file. With the 2.0.1 build in place (`git pull`, `npm ci`, `npm run build`), from the checkout:
+ERC-8523 enters the OG the way the covenants before it did: in place, no migration (docs/completeness.md). Its registries on Sepolia are the upstream instances, attached; the packaged Sepolia book (`deployments/sepolia.example.json`) did not carry the five covenants of 2.0 before 2.0.5 (it does since: the maintainer's extended book, merged), so the maintainer extended the chain's world file first — W's key; ERC-8523's registries and adapters attach, the one contract deployed is ERC-8507's relation source (seam 4) — and the owner then extends the cell from that file. With the 2.0.1 build in place (`git pull`, `npm ci`, `npm run build`), from the checkout:
 
 ```
 node bin/foga.js world deploy --world worlds/sepolia.json --rpc "$SEPOLIA_RPC_URL" --out deployments/sepolia.json --resume --gas-multiplier 1.5   # W's key: the five added in place, nothing that was in the file changed (copy deployments/sepolia.example.json there first if the file is absent)
@@ -164,7 +164,7 @@ curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq .completeness
 curl -s https://foga.finchip.ai/documents/completeness/manifest.json | jq .entries.capability
 ```
 
-The documents are kept under `<configuration directory>/completeness/` and served at `https://foga.finchip.ai/documents/completeness/`, where anyone recomputes every commitment the registries hold; with the public URL the commitments name URLs, not `data:` URIs, so the calldata stays small. A separated cell leaves its first self-assessment to its node's watcher (`completeness.auto`, every 900 s) or makes it with `foga accf assess` and the operator's key. The day's gas budget (`policy.budget.dailyGasWei`) must hold a full assessment, three transactions; the watcher says so in the tick line when it does not. A cell joined with `foga join` is extended the same way with its own configuration and wallet, after stopping the join, from the extended book (`--from`) until the packaged one carries the five. The self view the card shows is I satisfied · P satisfied · E not satisfied: not cell-complete, and saying so is the point.
+The documents are kept under `<configuration directory>/completeness/` and served at `https://foga.finchip.ai/documents/completeness/`, where anyone recomputes every commitment the registries hold; with the public URL the commitments name URLs, not `data:` URIs, so the calldata stays small. A separated cell leaves its first self-assessment to its node's watcher (`completeness.auto`, every 900 s) or makes it with `foga accf assess` and the operator's key. The day's gas budget (`policy.budget.dailyGasWei`) must hold a full assessment, three transactions; the watcher says so in the tick line when it does not. A cell joined with `foga join` before 2.0.5 is extended the same way with its own configuration and wallet, after stopping the join, from the extended book (`--from`; since 2.0.5 the packaged one carries the five, and a cell joined from it is born with ERC-8523, ERC-8507 and ERC-8501). The self view the card shows is I satisfied · P satisfied · E not satisfied: not cell-complete, and saying so is the point.
 
 ## Who the OG takes tenders from, and what it declares (2.0.3)
 
@@ -181,6 +181,37 @@ curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.admission, .ge
 ```
 
 The admission sends nothing when the OG asks it: a tender from a denied demander is simply not taken. `foga admission deny --demander <address> --config … --wallet …` bars one (the owner's key), `foga admission lift` restores it; `admission.unidentified: refuse` in the configuration followed by `foga admission setup` takes identified demanders only. The record is declared again by the node's watcher whenever what it says changes (a skill offered, the public URL); its versions are served at `https://foga.finchip.ai/documents/geo/objects/<content hash>.json`. The node is stopped while the owner extends the cell and started afterwards: on a one-key cell both sign with the same key, and two processes taking nonces from one address can collide. Each extension is a change of the covenants the cell uses, so the manifest is committed again (an upgrade transition) and what depended on it is reassessed. A cell not yet extended with ERC-8523 (the section above) takes all three in one run, in this order: `foga cell extend --covenants 8507,8501,8523 …` — the admission and, for a one-key cell, the first declaration come before the unit's registration, so the unit is registered with a manifest that already lists both and no transition follows (`test/admission-extend.test.ts`).
+
+## What the OG's inference costs, and what it earns and spends (2.0.5)
+
+ERC-8506 enters the OG the same way: in place, no migration (docs/inference.md). Its records registry and ledger on Sepolia are the upstream instances, attached since 2.0.0, and FOGA deploys nothing for it, so the chain's world file needs no new step. The owner issues the series of the runner's model through the account — for the OG's deterministic runner, the self-supply drill: the records anchored, the series created, the account its fulfiller of record, the units issued, the operator authorized as the consumer — and opens the operator's `inference` scope. The OG serves in host mode and calls no model, so nothing is metered until a model is called; the drill's series makes the pipeline ready and visible. With the 2.0.5 build in place, from the checkout:
+
+```
+sudo systemctl stop foga-og                                                          # one-key cell: one process at a time
+node bin/foga.js cell extend --covenants 8506 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the registry and the ledger into the cell's world file, the series of stub/foga-stub/1 issued through the account, the operator authorized, the inference scope; the manifest committed again (ERC-8506 among the covenants it uses)
+sudo systemctl start foga-og
+node bin/foga.js inference status --config /home/ec2-user/foga-og/og.config.json     # the series (issued, available, held, consumed), the authorization, the requests
+node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.config.json   # the three layers; kept at /documents/completeness/economics.json
+curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq .inference
+curl -s https://foga.finchip.ai/documents/completeness/economics.json | jq .conclusion
+```
+
+The report says what an OG's report should say today (docs/economics.md, "What an OG cell reports today"): no income, the gas measured, nothing bought, the host undeclared — the cost basis incomplete, surplus and solvency undetermined. Declaring the host makes the basis more complete, never the cell more solvent: `economics.costs["compute-and-hosting"]` with the amount, the currency, the period and what it is, and `economics.rates` with the rate of that currency in ETH, its source and when it was read; a resource used for free is declared zero with its reason and its supplier.
+
+**One real model request, metered end to end.** The probe sends one fixed one-line prompt, with no tools, to a real model under a relayed series of the cell's own, and reconciles it against the ledger: held, called, the supplier's usage claimed and settled as reported, the deduction recomputed from the series' schedule, the receipt one the ledger recorded, the cost priced at the declared price. The price is the supplier's, read from its pricing page, in the configuration with where and when it was read (`inference.pricing["anthropic/<model>"]`: per million input and output tokens, a currency), and the currency's rate in ETH (`economics.rates`). Then, with the node stopped (both acts sign with the OG's one key):
+
+```
+sudo systemctl stop foga-og
+node bin/foga.js inference issue --provider anthropic --model <model> --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: a relayed series for anthropic/<model> (provider-metered), the operator authorized
+read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY                              # the key from the terminal, not the history
+node bin/foga.js inference probe --provider anthropic --model <model> --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the operator's key: one request held, called, claimed, settled, reconciled, priced
+unset ANTHROPIC_API_KEY
+sudo systemctl start foga-og
+node bin/foga.js inference report --config /home/ec2-user/foga-og/og.config.json     # the request reconciled against the ledger, the window's cost at the declared price
+node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.config.json
+```
+
+The receipt is served at `https://foga.finchip.ai/documents/inference/receipts/<receipt hash>.json` and its evidence document under `/documents/inference/evidence/`: the request, the usage and who reported it, the outcome, the hashes of the prompt and the answer — never their text. A response without a usage report is released and never claimed as zero; the probe then says so and the cost stays unknown. The key never reaches a record, a log or the store. A served node in host mode calls no model whatever series it holds; a node run with a model (`foga node run --model anthropic`) meters every call under the model's series, and refuses a model it holds no series and authorization for.
 
 ## The MCP registry listing
 

@@ -3,6 +3,7 @@ import { chainById, packagedWorldId } from "../core/chains.js";
 import { COMPLETENESS_FACTS, formatEvaluation, profileChoice, type EvaluationFact, type ManifestFact, type PolicyFact, type UnitFact } from "./completeness.js";
 import { admissionAvailable, admissionFact } from "./admission.js";
 import { geoAvailable, geoFact } from "./geo.js";
+import { authorizationFor, inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
@@ -65,6 +66,13 @@ export interface CellCard {
    * (geo_status).
    */
   geo: { registry: string; declarationId: string | null; contentHash: string | null; declaredAt: number | null; version: number | null; status: string } | null;
+  /**
+   * The cell's inference metering (ERC-8506, 2.0.5), from what the node keeps — the series it meters under (one per model),
+   * the owner's authorization of the operator for each, the requests by how they ended — with no chain call; null on a world
+   * without the records registry and the ledger. A served node in host mode calls no model and meters nothing; the
+   * deterministic runner's receipts deduct nothing (the drill).
+   */
+  inference: { ledger: string; series: { model: string; seriesId: string; supply: string; acceptance: string; authorization: { cap: string; validUntil: number } | null }[]; requests: { settled: number; released: number; open: number }; status: string } | null;
   program: { package: string; version: string; join: string };
 }
 
@@ -111,8 +119,23 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     completeness: completenessOf(node),
     admission: admissionOf(node),
     geo: geoOf(node),
+    inference: inferenceOf(node),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
   };
+}
+
+function inferenceOf(node: Node): CellCard["inference"] {
+  if (!inferenceAvailable(node)) return null;
+  const series = seriesFacts(node).map((s) => {
+    const a = authorizationFor(node, s.key);
+    return { model: s.key, seriesId: s.seriesId, supply: s.supply, acceptance: s.acceptance, authorization: a ? { cap: a.authorization.cap, validUntil: a.authorization.validUntil } : null };
+  });
+  const requests = meteredRequests(node.store);
+  const counts = { settled: requests.filter((r) => r.phase === "settled").length, released: requests.filter((r) => r.phase === "released").length, open: requests.filter((r) => ["opened", "held", "called", "claimed"].includes(r.phase)).length };
+  const status = series.length
+    ? `metered: ${series.map((s) => `${s.model} under series ${s.seriesId.slice(0, 12)}… (${s.supply === "self" ? (s.model.startsWith("stub/") ? "the self-supply drill: receipts deduct nothing" : "the cell's own supply") : "relayed, metered by the supplier's report"})`).join("; ")}; ${counts.settled} request(s) settled, ${counts.released} released (usage not reported or interrupted); host mode calls no model`
+    : "no series as far as this node knows: the cell's model requests are not metered (foga cell extend --covenants 8506)";
+  return { ledger: node.kernel.aito.ledgerAddress, series, requests: counts, status };
 }
 
 function geoOf(node: Node): CellCard["geo"] {
@@ -228,6 +251,7 @@ export function formatCard(c: CellCard): string {
   else lines.push("  reach me  on chain (no public URL); a tender is the handshake");
   if (c.maintenance) lines.push(`  upkeep    ERC-8490 registry ${c.maintenance.registry}: ${c.maintenance.stateVersion ? `state version ${c.maintenance.stateVersion}, policy v${c.maintenance.policyVersion ?? "?"}${c.maintenance.lastCycle ? `, last cycle ${c.maintenance.lastCycle}` : ""}` : "not enrolled"} — the registry judges timeliness, the record says what was checked`);
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
+  if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
   if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
   lines.push(`  program   ${c.program.package} ${c.program.version} — become one too:  ${c.program.join}`);
   return lines.join("\n");

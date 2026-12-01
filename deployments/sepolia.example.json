@@ -5,7 +5,7 @@
   "network": "sepolia",
   "chainId": 11155111,
   "mode": "attached",
-  "bundleHash": "0x29340bc3fb0a3a5c93d9ecb1bfc5d63393fe62b9bbd6cdcc739d8644bdb10275",
+  "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a",
   "batch": "2026-11-01T04:31:53.856Z",
   "forkSourceBlock": null,
   "deployer": "0x3D177ecaa56402335fC7C6449d35bC1Fa68Bc1b8",
@@ -447,6 +447,97 @@
         "0x01C05738eebD20DC80bBb9Fa1Ceb1165af8dA00F"
       ],
       "note": "FOGA's identity predicate verifier (ERC-8489 kind 7) over the official ERC-8004 Identity Registry and aid-standard's AIDRegistry (0x01C0\u2026), deployed from the bundle by the OG cell's owner key with foga flow bootstrap on 2026-11-09 (block 12098307); the maintainer's contract, not an upstream one. Added in FOGA 0.9.1."
+    },
+    "8501/GEOFRegistry": {
+      "address": "0xe725180476760B4012D8Eb9aD1De3337B5e40478",
+      "bundleKey": "geo-framework:GEOFRegistry",
+      "note": "ERC-8501 GEOFRegistry deployed by the upstream repository on 2026-11-14 (block 12134766) (deployer 0x87fd31695C1cef8e247967c174E4c6275Eb55FD5); geo-framework deployments/sepolia.json"
+    },
+    "8506/AITORecords": {
+      "address": "0x7863F072581A96C3E147b7e366299EAc49D6E726",
+      "bundleKey": "ai-inference-token:AITORecords",
+      "note": "ERC-8506 AITORecords deployed by the upstream repository on 2026-11-20 (block read back at 12172585) (deployer 0x745a127396A148865A0d54e5bA4fc0c2C35C48aC); ai-inference-token deployments/sepolia/evidence.json"
+    },
+    "8506/AITOLedger": {
+      "address": "0xF6c40A9821a8105e550d695B153b64c34b2f89Ca",
+      "bundleKey": "ai-inference-token:AITOLedger",
+      "note": "ERC-8506 AITOLedger deployed by the upstream repository on 2026-11-20 (block read back at 12172585) (deployer 0x745a127396A148865A0d54e5bA4fc0c2C35C48aC); ai-inference-token deployments/sepolia/evidence.json; two series and one wrapper (0xb3428103825aDDE885036ab01c84a85E9a4bAE01, case A) exist from the upstream run"
+    },
+    "8507/AAFRegistry": {
+      "address": "0xBCD17Ac576A675a29F78176209289B72c1b122C7",
+      "bundleKey": "agent-allowlist-framework:AAFRegistry",
+      "note": "ERC-8507 AAFRegistry deployed by the upstream repository on 2026-11-22 (block 12190415-12190525) (deployer 0xcdd5b0439B3bcEEb8DF51cCC5567d0e4D3dab060); agent-allowlist-framework deployments/sepolia/evidence.json"
+    },
+    "8507/AAFGuard": {
+      "address": "0x1e977Eae5dc102bDc72c6E6aE14654257ec787b7",
+      "bundleKey": "agent-allowlist-framework:AAFGuard",
+      "note": "ERC-8507 AAFGuard deployed by the upstream repository on 2026-11-22 (block 12190415-12190525) (deployer 0xcdd5b0439B3bcEEb8DF51cCC5567d0e4D3dab060); agent-allowlist-framework deployments/sepolia/evidence.json"
+    },
+    "8523/ACCFUnitRegistry": {
+      "address": "0xE60891306B6a2f72F2744cC15d7EDB694AAbdF54",
+      "bundleKey": "ai-cell-completeness:ACCFUnitRegistry",
+      "note": "ERC-8523 ACCFUnitRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); links the upstream run's ACCFManifestLib and ACCFGrantLib, so the two library steps are skipped here (Seam 4); ai-cell-completeness deployments/sepolia/evidence.json"
+    },
+    "8523/ACCFProfileRegistry": {
+      "address": "0x9b5df56D83687fe14FFC21c2b2D8C54F7a87BF46",
+      "bundleKey": "ai-cell-completeness:ACCFProfileRegistry",
+      "note": "ERC-8523 ACCFProfileRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B)"
+    },
+    "8523/ACCFStatementRegistry": {
+      "address": "0xc8e307353F65Bd3dC06B52786Ae65627993aC050",
+      "bundleKey": "ai-cell-completeness:ACCFStatementRegistry",
+      "note": "ERC-8523 ACCFStatementRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); constructed over the two registries above"
+    },
+    "8523/ACCFAdapter8419": {
+      "address": "0x6B67B9AdCA39e81ed4897Bb02a092E18b1C15b9d",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8419",
+      "note": "ERC-8523 ACCFAdapter8419 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the assertion registry is named per probe"
+    },
+    "8523/ACCFAdapter8468": {
+      "address": "0x61F45b2B4d39AbFA5AE7c74E094760294c795890",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8468",
+      "note": "ERC-8523 ACCFAdapter8468 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the binding registry is named per probe"
+    },
+    "8523/ACCFAdapter8490": {
+      "address": "0xF4E26F75Aebde20c8993C9Be0c272359184cA73B",
+      "bundleKey": "ai-cell-completeness:ACCFAdapter8490",
+      "note": "ERC-8523 ACCFAdapter8490 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the meditation registry is named per probe"
+    },
+    "8525/FHEIFRegistry": {
+      "address": "0xD88620Cba11BEf4DBA65C3fa7Cb81E7753AC8B8b",
+      "bundleKey": "fhe-interaction-framework:FHEIFRegistry",
+      "note": "ERC-8525 FHEIFRegistry deployed by the upstream repository on 2026-11-29 (block 12235135) (deployer the run's controller account); fhe-interaction-framework deployments/sepolia/evidence.json"
+    },
+    "8525/FHEIFLedger": {
+      "address": "0x3b625A50134b77bF9C22FF09e7089659fDC06841",
+      "bundleKey": "fhe-interaction-framework:FHEIFLedger",
+      "note": "ERC-8525 FHEIFLedger deployed by the upstream repository on 2026-11-29 (block 12235136) (deployer the run's controller account); constructed over the registry above"
+    },
+    "8525/FHEIFGrantAuthorizer": {
+      "address": "0x3b626279BEf96Ad34F2E0Ad1b85192679fe8f6C7",
+      "bundleKey": "fhe-interaction-framework:FHEIFGrantAuthorizer",
+      "note": "ERC-8525 FHEIFGrantAuthorizer deployed by the upstream repository on 2026-11-29 (block 12235137) (deployer the run's controller account); constructed over the registry above"
+    },
+    "8507/AAFBoundAnchorRelation": {
+      "address": "0xFF4D0362aCD65ba750eeA41DefE894B0f83AF928",
+      "bundleKey": "agent-allowlist-framework:AAFBoundAnchorRelation",
+      "txHash": "0xb96fd786db6c52bf37e74176966d0a8c4b12f7f6d6c2d99e36e469cfa8074d3f",
+      "block": 12247481,
+      "args": [
+        "0x01C05738eebD20DC80bBb9Fa1Ceb1165af8dA00F"
+      ],
+      "note": "deployed by FOGA from the bundle (not provided upstream at the locked revision); relation source: the anchor bound to an agent identity, over the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to AAF's own fixture registry)"
+    },
+    "8507/FogaIdentityEvaluator": {
+      "address": "0x590a27684585ACE85988f9339CF5d41570e1A727",
+      "bundleKey": "foga:FogaIdentityEvaluator",
+      "txHash": "0x4b0c5da6ee8d9adc3d39707c32cb12557024cc8d048cdc778295e3cef2a9b52d",
+      "block": 12247483,
+      "args": [
+        "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+        "0x01C05738eebD20DC80bBb9Fa1Ceb1165af8dA00F"
+      ],
+      "note": "deployed by FOGA from the bundle (not provided upstream at the locked revision); FOGA's ERC-8507 evaluator: the subject account owns an agent in the world's ERC-8004 registry (rules registered, active, bound over the world's ERC-8434 registry); the allow list of a cell's default admission"
     }
   },
   "wiring": {
@@ -772,6 +863,101 @@
       "status": "wired",
       "txHash": "0x90dda53437eb3b1abd005b469ee50bfc520f86a8b4abca7afbee2f1323bacf6b",
       "note": "bootstrapped by 0xD7155E48f83e1fEa9eAFED0200671638f290ED49 (flow_bootstrap): paradigms foga:cell-source/v1, foga:tender-market/v1; market 0x32643288989f5880736477938988ffa6ccf79177c0fbb067ad4108ccc855a393"
+    },
+    {
+      "id": "8501/GEOFRegistry",
+      "status": "attached",
+      "note": "ERC-8501 GEOFRegistry deployed by the upstream repository on 2026-11-14 (block 12134766) (deployer 0x87fd31695C1cef8e247967c174E4c6275Eb55FD5); geo-framework deployments/sepolia.json"
+    },
+    {
+      "id": "8506/AITORecords",
+      "status": "attached",
+      "note": "ERC-8506 AITORecords deployed by the upstream repository on 2026-11-20 (block read back at 12172585) (deployer 0x745a127396A148865A0d54e5bA4fc0c2C35C48aC); ai-inference-token deployments/sepolia/evidence.json"
+    },
+    {
+      "id": "8506/AITOLedger",
+      "status": "attached",
+      "note": "ERC-8506 AITOLedger deployed by the upstream repository on 2026-11-20 (block read back at 12172585) (deployer 0x745a127396A148865A0d54e5bA4fc0c2C35C48aC); ai-inference-token deployments/sepolia/evidence.json; two series and one wrapper (0xb3428103825aDDE885036ab01c84a85E9a4bAE01, case A) exist from the upstream run"
+    },
+    {
+      "id": "8507/AAFRegistry",
+      "status": "attached",
+      "note": "ERC-8507 AAFRegistry deployed by the upstream repository on 2026-11-22 (block 12190415-12190525) (deployer 0xcdd5b0439B3bcEEb8DF51cCC5567d0e4D3dab060); agent-allowlist-framework deployments/sepolia/evidence.json"
+    },
+    {
+      "id": "8507/AAFGuard",
+      "status": "attached",
+      "note": "ERC-8507 AAFGuard deployed by the upstream repository on 2026-11-22 (block 12190415-12190525) (deployer 0xcdd5b0439B3bcEEb8DF51cCC5567d0e4D3dab060); agent-allowlist-framework deployments/sepolia/evidence.json"
+    },
+    {
+      "id": "8523/ACCFUnitRegistry",
+      "status": "attached",
+      "note": "ERC-8523 ACCFUnitRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); links the upstream run's ACCFManifestLib and ACCFGrantLib, so the two library steps are skipped here (Seam 4); ai-cell-completeness deployments/sepolia/evidence.json"
+    },
+    {
+      "id": "8523/ACCFProfileRegistry",
+      "status": "attached",
+      "note": "ERC-8523 ACCFProfileRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B)"
+    },
+    {
+      "id": "8523/ACCFStatementRegistry",
+      "status": "attached",
+      "note": "ERC-8523 ACCFStatementRegistry (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); constructed over the two registries above"
+    },
+    {
+      "id": "8523/ACCFAdapter8419",
+      "status": "attached",
+      "note": "ERC-8523 ACCFAdapter8419 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the assertion registry is named per probe"
+    },
+    {
+      "id": "8523/ACCFAdapter8468",
+      "status": "attached",
+      "note": "ERC-8523 ACCFAdapter8468 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the binding registry is named per probe"
+    },
+    {
+      "id": "8523/ACCFAdapter8490",
+      "status": "attached",
+      "note": "ERC-8523 ACCFAdapter8490 (v0.1.2) deployed by the upstream repository on 2026-11-29 (block 12234501-12234626) (deployer 0x4307c00dbF459267d727C28079fB13015C47701B); stateless: the meditation registry is named per probe"
+    },
+    {
+      "id": "8525/FHEIFRegistry",
+      "status": "attached",
+      "note": "ERC-8525 FHEIFRegistry deployed by the upstream repository on 2026-11-29 (block 12235135) (deployer the run's controller account); fhe-interaction-framework deployments/sepolia/evidence.json"
+    },
+    {
+      "id": "8525/FHEIFLedger",
+      "status": "attached",
+      "note": "ERC-8525 FHEIFLedger deployed by the upstream repository on 2026-11-29 (block 12235136) (deployer the run's controller account); constructed over the registry above"
+    },
+    {
+      "id": "8525/FHEIFGrantAuthorizer",
+      "status": "attached",
+      "note": "ERC-8525 FHEIFGrantAuthorizer deployed by the upstream repository on 2026-11-29 (block 12235137) (deployer the run's controller account); constructed over the registry above"
+    },
+    {
+      "id": "8507/AAFBoundAnchorRelation",
+      "status": "deployed",
+      "txHash": "0xb96fd786db6c52bf37e74176966d0a8c4b12f7f6d6c2d99e36e469cfa8074d3f"
+    },
+    {
+      "id": "8507/FogaIdentityEvaluator",
+      "status": "deployed",
+      "txHash": "0x4b0c5da6ee8d9adc3d39707c32cb12557024cc8d048cdc778295e3cef2a9b52d"
+    },
+    {
+      "id": "8523/ACCFManifestLib",
+      "status": "skipped",
+      "note": "8523/ACCFUnitRegistry is attached: its libraries were linked upstream"
+    },
+    {
+      "id": "8523/ACCFGrantLib",
+      "status": "skipped",
+      "note": "8523/ACCFUnitRegistry is attached: its libraries were linked upstream"
+    },
+    {
+      "id": "8489/setParticipationRegistry",
+      "status": "skipped",
+      "note": "channel registry attached: wired upstream"
     }
   ],
   "notes": [
@@ -782,6 +968,7 @@
     "Layer-4 expectations below record the upstream wiring as it is, so a Pass means 'matches the recorded upstream state', not 'matches what FOGA would deploy'.",
     "15 reference contracts the upstream records do not provide at the locked revision are deployed from the bundle by 0x3D177ecaa56402335fC7C6449d35bC1Fa68Bc1b8: 8447/ERC8004Eligibility, 8447/IdentityStateEligibility, 8471/ADRFPolicyRegistry, 8471/ADRFBindingModule, 8471/ADRFFilingModule, 8471/ADRFResolutionModule, 8471/ADRFDecisionModule, 8471/ADRFRecordModule, 8471/ADRFOutcomeModule, 8471/ADRFDisputeRegistry, 8471/DuplicateSettlementVerifier, 8471/DeclaredVersionVerifier, 8471/AttestorQuorumRule, 8471/ADRFACDFBridge, 8471/ADRFServiceEscrow",
     "ERC-8490 (0.8.0): the Agent Meditation Mechanism registry is attached as an extension; it is not part of the ten-covenant base set and the doctor's layer 5 reports it NotTested until a scenario exercises it.",
-    "ERC-8489 (0.9.0): the Agent Information Flow Paradigm stack is attached as an extension; since 0.9.1 FOGA's identity predicate verifier and the chain's `flows` block (the family's paradigms, the default market channel) are recorded here as the OG cell bootstrapped them on 2026-11-09 (foga flow bootstrap, through the account 0xD7155E48f83e1fEa9eAFED0200671638f290ED49); the doctor's layer 5 reports ERC-8489 NotTested until a scenario exercises it."
+    "ERC-8489 (0.9.0): the Agent Information Flow Paradigm stack is attached as an extension; since 0.9.1 FOGA's identity predicate verifier and the chain's `flows` block (the family's paradigms, the default market channel) are recorded here as the OG cell bootstrapped them on 2026-11-09 (foga flow bootstrap, through the account 0xD7155E48f83e1fEa9eAFED0200671638f290ED49); the doctor's layer 5 reports ERC-8489 NotTested until a scenario exercises it.",
+    "extended in place on 2026-12-01T02:43:27.522Z by foga 2.0.4: 8501/GEOFRegistry, 8506/AITORecords, 8506/AITOLedger, 8507/AAFRegistry, 8507/AAFGuard, 8507/AAFBoundAnchorRelation, 8507/FogaIdentityEvaluator, 8523/ACCFUnitRegistry, 8523/ACCFProfileRegistry, 8523/ACCFStatementRegistry, 8523/ACCFAdapter8419, 8523/ACCFAdapter8468, 8523/ACCFAdapter8490, 8525/FHEIFRegistry, 8525/FHEIFLedger, 8525/FHEIFGrantAuthorizer added; nothing that was in the file changed"
   ]
 }

@@ -481,6 +481,15 @@ export class OperationStore {
     return rows.map(rowToJob);
   }
 
+  /** The jobs of one kind (optionally in some statuses), oldest first: the in-flight requests of the inference meter, say. */
+  jobsOfKind(kind: string, statuses: JobStatus[] = [], limit = 10_000): JobRecord[] {
+    const marks = statuses.map(() => "?").join(", ");
+    const rows = statuses.length
+      ? this.db.prepare(`SELECT * FROM jobs WHERE kind = ? AND status IN (${marks}) ORDER BY created_at ASC LIMIT ?`).all(kind, ...statuses, limit)
+      : this.db.prepare("SELECT * FROM jobs WHERE kind = ? ORDER BY created_at ASC LIMIT ?").all(kind, limit);
+    return rows.map(rowToJob);
+  }
+
   // ---------------------------------------------------------------------------- decisions
 
   /** Write a decision record; returns its id. */

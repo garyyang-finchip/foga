@@ -26,7 +26,7 @@ export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "7";
+export const SCENARIO_VERSION = "8";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -1056,6 +1056,10 @@ export class Genesis {
     // the predicate-pattern proof over this completion (S_pred), see t3-zk.ts
     const settledAt = await k.memo("T3.A.settledAt", async () => (await this.world.provider.getBlock(settle.receipt.blockNumber))!.timestamp);
     await (await import("./t3-zk.js")).predicateProof(this, A, { tokenId, submissionId, settledAt });
+
+    // 2.0.5: A meters its model requests (ERC-8506): its series through the account, a zero-usage receipt, the same request
+    // refused, a usage not reported released, a request a stopped node left open released on resumption (aito.ts)
+    await (await import("./aito.js")).aitoDrill(this, A);
   }
 
   /** The kernel's pre-commitment check: liveness, safety verdict, budget, deadline. */

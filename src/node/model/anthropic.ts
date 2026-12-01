@@ -48,7 +48,8 @@ export class AnthropicAdapter implements ModelAdapter {
       model: this.model,
       max_tokens: this.maxTokens,
       system: req.system,
-      tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: inputSchema(t.inputSchema) })),
+      // a request without tools (the inference probe) carries no tools field at all
+      ...(req.tools.length ? { tools: req.tools.map((t) => ({ name: t.name, description: t.description, input_schema: inputSchema(t.inputSchema) })) } : {}),
       messages: req.messages.map((m) => ({ role: m.role, content: m.content.map(toWire) })),
     };
     let attempt = 0;
@@ -93,7 +94,12 @@ export class AnthropicAdapter implements ModelAdapter {
         if (raw.type === "text" && typeof raw.text === "string") content.push({ type: "text", text: raw.text });
         else if (raw.type === "tool_use" && typeof raw.id === "string" && typeof raw.name === "string") content.push({ type: "tool_use", id: raw.id, name: raw.name, input: (raw.input ?? {}) as Record<string, unknown> });
       }
-      return { content, stopReason: data.stop_reason ?? "end_turn", usage: { inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0 } };
+      // the supplier's own count, when it gave one: a missing or partial report is not reported (never read as zero), so the
+      // meter releases the request instead of claiming a usage nobody stated (docs/inference.md)
+      const input = data.usage?.input_tokens;
+      const output = data.usage?.output_tokens;
+      const reported = Number.isSafeInteger(input) && Number.isSafeInteger(output) && (input as number) >= 0 && (output as number) >= 0;
+      return { content, stopReason: data.stop_reason ?? "end_turn", ...(reported ? { usage: { inputTokens: input as number, outputTokens: output as number } } : {}) };
     }
   }
 }

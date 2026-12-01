@@ -9,6 +9,7 @@ import { DOCUMENT_FILES, documentsDir, readManifest } from "../node/documents.js
 import { publicAdmissionFile } from "../node/admission.js";
 import { publicCompletenessFile } from "../node/completeness.js";
 import { publicGeoFile } from "../node/geo.js";
+import { publicInferenceFile } from "../node/inference.js";
 import { publicFlowFile } from "../node/flows.js";
 import { publicMaintenanceFile } from "../node/meditation.js";
 import { buildPropagationManifest, servicesCatalogOf } from "../node/propagation.js";
@@ -283,6 +284,16 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/geo/".length));
       const file = publicGeoFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such object record" });
+      const text = readFileSync(file);
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
+      res.end(text);
+      return;
+    }
+    // the inference metering (ERC-8506, docs/inference.md): the series' records, the evidence documents and the receipts, by their ids
+    if (method === "GET" && url.pathname.startsWith("/documents/inference/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/inference/".length));
+      const file = publicInferenceFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such inference document" });
       const text = readFileSync(file);
       res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=300", "content-length": text.length });
       res.end(text);

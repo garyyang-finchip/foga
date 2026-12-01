@@ -96,11 +96,12 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
   }
   if (version >= 2) {
     try {
-      // a one-key cell's owner is its operator and is scope-checked: its allow-list also carries the owner's pairs through
-      // `execute` (operator-scope.ts); a separated cell's must not
+      // a one-key cell's owner is its operator and, on an account before revision 3, is scope-checked: its allow-list also
+      // carries the owner's pairs through `execute` (operator-scope.ts); a revision-3 account asks its owner first and needs
+      // none; a separated cell's must not hold them
       const oneKey = getAddress(cfg.identity.owner) === getAddress(cfg.identity.operator);
       const ownerPairs = ownerExecuteScope(k);
-      const scope = oneKey ? mergeScope(operatorScope(k, NODE_SCOPE_GROUPS), ownerPairs) : operatorScope(k, NODE_SCOPE_GROUPS);
+      const scope = oneKey && version < 3 ? mergeScope(operatorScope(k, NODE_SCOPE_GROUPS), ownerPairs) : operatorScope(k, NODE_SCOPE_GROUPS);
       const missing: string[] = [];
       for (let i = 0; i < scope.targets.length; i++) if (!(await cell.contract().operatorAllowed(scope.targets[i], scope.selectors[i]))) missing.push(scope.names[i]);
       row("account", "the operator allow-list covers the node's capabilities", missing.length ? "Fail" : "Pass", missing.length ? `${missing.length} of ${scope.names.length} missing: ${missing.join(", ")} (the owner adds them with scope_complete; a cell born before they were part of the scope)` : `${scope.names.length} (target, selector) pairs allowed`);

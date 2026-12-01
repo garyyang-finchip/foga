@@ -26,6 +26,8 @@
 - [ERC-8523 AI Cell Completeness Framework (in the cell since 2.0.1)](https://github.com/garyyang-finchip/foga/blob/main/docs/completeness.md): a cell's completeness record — its unit, its manifest kept in step, its own statements against FOGA's profile; infrastructure, protocol and economic completeness computed on every read under a policy, never stored
 - [ERC-8507 Agent Allowlist Framework (in the cell since 2.0.3)](https://github.com/garyyang-finchip/foga/blob/main/docs/admission.md): who a cell takes tenders from — one binding over the identified (FOGA's evaluator over the ERC-8004 registry) and the owner's deny list; asked before every new commitment, a refusal sending nothing
 - [ERC-8501 Generative Engine Optimization Framework (in the cell since 2.0.3)](https://github.com/garyyang-finchip/foga/blob/main/docs/geo.md): what a cell declares about itself — one Object record, kind agent, fixed fields only, declared again only when what it says changes
+- [ERC-8506 AI Inference Token Onchain (in the cell since 2.0.5)](https://github.com/garyyang-finchip/foga/blob/main/docs/inference.md): what a cell's inference costs and who stands behind it — one series per model issued by the cell's account, one logical request on the ledger per model call (held, claimed, settled once; a usage not reported released, never claimed as zero)
+- [What a cell earns and spends (2.0.5)](https://github.com/garyyang-finchip/foga/blob/main/docs/economics.md): the economics report ERC-8523's economic classes are computed from — known revenue and costs with their sources, the coverage (an undeclared cost is unknown, never zero), a surplus only on a complete cost basis, and the replenishment path the owner declares
 
 ## How agents connect and interoperate
 

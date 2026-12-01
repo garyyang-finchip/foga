@@ -416,7 +416,8 @@ async function runtimeRoutine(node: Node, r: LayerResult, doc: LayerDocument, _p
     const groups = applicableGroups(k, NODE_SCOPE_GROUPS);
     const oneKey = getAddress(auth.owner) === getAddress(auth.operator);
     const ownerPairs = ownerExecuteScope(k);
-    const scope = oneKey ? mergeScope(operatorScope(k, groups), ownerPairs) : operatorScope(k, groups);
+    // the owner's pairs through `execute` matter to a one-key account before revision 3 alone (a revision-3 account asks its owner first)
+    const scope = oneKey && auth.accountRevision < 3 ? mergeScope(operatorScope(k, groups), ownerPairs) : operatorScope(k, groups);
     const missing: string[] = [];
     for (let i = 0; i < scope.targets.length; i++) if (!(await cell.contract().operatorAllowed(scope.targets[i], scope.selectors[i]))) missing.push(scope.names[i]);
     r.checks.push({ name: "operator-allow-list", result: missing.length ? "finding" : "pass", details: missing.length ? `${missing.length} of ${scope.names.length} pairs missing: ${missing.join(", ")}` : `${scope.names.length} (target, selector) pairs allowed` });

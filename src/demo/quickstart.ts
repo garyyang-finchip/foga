@@ -266,6 +266,25 @@ export async function runQuickstart(o: QuickstartOptions = {}): Promise<Quicksta
       }
     }
 
+    // --- the self-supply drill (ERC-8506, 2.0.5): the owner issues the series of the cell's deterministic runner through the
+    // account and authorizes the operator; one request is metered end to end — held, claimed at zero usage, settled — a receipt
+    // that deducts nothing: it proves the metering, not a model (docs/inference.md)
+    {
+      const metering = await Node.open({ configPath, rpc, keys: { owner: ensuredKey(wallet, "owner"), operator: ensuredKey(wallet, "operator") }, log: () => {} });
+      try {
+        if (metering.kernel.aito.available) {
+          const issued = await defaultCatalog().invoke(metering, "inference_series_issue", {}, OPERATOR_CALLER, { mode: "act" });
+          if (!issued.ok && !/is in place/.test(issued.reason)) throw new Error(`inference_series_issue: ${issued.gate}: ${issued.reason}`);
+          const probe = await defaultCatalog().invoke(metering, "inference_probe", {}, OPERATOR_CALLER, { mode: "act" });
+          if (!probe.ok) throw new Error(`inference_probe: ${probe.gate}: ${probe.reason}`);
+          const o = probe.output as { model: string; phase: string; deducted: string; receiptHash: string | null };
+          log(`quickstart: inference metered (ERC-8506) — the drill's series for ${o.model}; one request ${o.phase}, ${o.deducted} units deducted, receipt ${o.receiptHash?.slice(0, 10) ?? "-"}… (the drill proves the metering, not a model)`);
+        }
+      } finally {
+        metering.close();
+      }
+    }
+
     // --- two tenders for the cell to find: a probe of the cell itself and an extraction over the fixture
     let minted: DemandCase[] = [];
     if (o.tenders ?? true) {

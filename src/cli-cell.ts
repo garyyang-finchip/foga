@@ -128,6 +128,20 @@ export const CELL_USAGE = `
                                                  the record, and the observation processes engines opened over it (declared and cited kept apart)
   foga geo declare --config … [--wallet <dir>] [--dry-run]   the operator declares the record through the account, superseding the last; refused
                                                  when the registry holds the record the cell would declare now
+  foga inference status | report [--limit <n>] --config … [--rpc <url>]   the ERC-8506 metering: the series (one per model), the owner's authorizations and
+                                                 their use, the requests by how they ended; the report reconciles the latest settled requests against the ledger
+                                                 and prices the window's receipts at the declared prices
+  foga inference issue | authorize [--force] [--provider stub|anthropic] [--model <m>] --config … [--wallet <dir>]   the owner's acts through the
+                                                 account: the records anchored, the series created and issued to the account, the account its fulfiller,
+                                                 the operator the authorized consumer (default: the runner's model; the deterministic runner is the self-supply drill)
+  foga inference bind --series <id> [--provider …] [--model …] --config …   bind a series the ledger holds for the account (the account its fulfiller)
+                                                 to a model, and find the owner's authorization for it on the ledger; sends nothing
+  foga inference probe [--provider stub|anthropic] [--model <m>] --config … [--wallet <dir>]   one real model request metered end to end (held,
+                                                 called, claimed, settled), reconciled against the ledger and priced (ANTHROPIC_API_KEY for anthropic)
+  foga economics report [--keep] --config … [--rpc <url>]   the three-layer economics report of the window: known revenue and costs, coverage,
+                                                 conclusion (--keep writes documents/completeness/economics.json where the node serves it)
+  foga economics replenish --resource gas|inference|hosting [--amount-wei <n>] --config … [--wallet <dir>]   the owner carries out the declared
+                                                 replenishment path from the cell's own income (economics.replenishment); refused when nothing is due
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -473,8 +487,29 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           const st = await catalog.invoke(node, "geo_status", { cited: false }, OPERATOR_CALLER);
           results[c] = { world: ext, declared, status: st.ok ? st.output : st.reason };
         }
-        if (!["8490", "8489", "8523", "8507", "8501"].includes(c)) {
-          // 2.0.0: the covenants enter the cell's address book; the acts under each (the metering, the backend) come with that
+        if (c === "8506") {
+          // 2.0.5: the owner issues, through the account, the series the runner's model is metered under (the deterministic
+          // runner gets the self-supply drill), registers the account as its fulfiller of record and authorizes the operator as
+          // the consumer: one keyed job; the runner then holds, claims and settles one request per model call
+          let issued: unknown;
+          const r = await catalog.invoke(node, "inference_series_issue", {}, OPERATOR_CALLER, { mode: "act" });
+          if (r.ok) {
+            issued = r.output;
+            const o = r.output as { model: string; seriesId: string; supply: string; steps: string[]; authorizationId: string | null };
+            log(`extend ${c}: ${o.steps.join(", ")} — series ${o.seriesId.slice(0, 16)}… for ${o.model} (${o.supply === "self" ? "the cell's own supply" : "relayed"})${o.authorizationId ? `, the operator authorized (${o.authorizationId.slice(0, 10)}…)` : ""} (job ${r.jobId})`);
+          } else if (/is in place/.test(r.reason)) {
+            issued = { complete: r.reason };
+            log(`extend ${c}: ${r.reason}; nothing sent`);
+          } else {
+            print({ ...results, [c]: { world: ext, issued: r } });
+            process.exitCode = r.gate === "pending" ? 3 : 2;
+            return;
+          }
+          const st = await catalog.invoke(node, "inference_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, issued, status: st.ok ? st.output : st.reason };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501", "8506"].includes(c)) {
+          // 2.0.0: the covenants enter the cell's address book; the acts under each (the backend of ERC-8525) come with that
           // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
           results[c] = { world: ext };
@@ -703,6 +738,101 @@ export async function admissionCommand(verb: string | undefined, _rest: string[]
   if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
   const node = await Node.open({ configPath, rpc, keys, log });
   try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** `foga inference <verb> …`: the ERC-8506 capabilities (docs/inference.md): the reads, the owner's series and authorization, the binding, the probe. */
+export async function inferenceCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "operator" | "owner" | "none" }> = {
+    status: { capability: "inference_status", role: "none" },
+    report: { capability: "inference_report", role: "none" },
+    issue: { capability: "inference_series_issue", role: "owner" },
+    authorize: { capability: "inference_authorize", role: "owner" },
+    bind: { capability: "inference_bind", role: "none" },
+    probe: { capability: "inference_probe", role: "operator" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga inference status/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 11).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of [["provider", "provider"], ["model", "model"], ["series", "seriesId"], ["job-id", "jobId"]] as const) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  if (str(flags, "limit") !== undefined) input.limit = Number(str(flags, "limit"));
+  if (flags.force) input.force = true;
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") {
+    keys[role] = keysFor(role, false, wallet);
+    // a one-key cell's owner is its operator: the manifest committed again after the series (the operator's follow-up) in the same run
+    if (role === "owner") {
+      const { loadCellConfig } = await import("./node/config.js");
+      const id = loadCellConfig(configPath).config.identity;
+      if (id.owner.toLowerCase() === id.operator.toLowerCase()) keys.operator = keys.owner;
+    }
+  }
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** `foga economics <verb> …`: the economics report (a read; --keep writes its document) and the owner's replenishment by the declared path. */
+export async function economicsCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "owner" | "none" }> = {
+    report: { capability: "economics_report", role: "none" },
+    replenish: { capability: "economics_replenish", role: "owner" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga economics report/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 4).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of [["resource", "resource"], ["amount-wei", "amountWei"], ["job-id", "jobId"]] as const) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    if (verb === "report" && flags.keep) {
+      const { keepEconomicsReport } = await import("./node/economics.js");
+      const { report, uri } = await keepEconomicsReport(node);
+      console.error(`economics report kept: ${uri}`);
+      print({ ok: true, output: report });
+      return;
+    }
     const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
     print(result);
     if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;

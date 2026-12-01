@@ -62,6 +62,8 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   // 2.0.3: the admission (ERC-8507) and the object record (ERC-8501)
   { test: tok("aaf"), ercs: ["8507"] },
   { test: tok("geo"), ercs: ["8501"] },
+  // 2.0.5: the metering of the model requests (ERC-8506)
+  { test: tok("aito"), ercs: ["8506"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */

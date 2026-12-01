@@ -150,6 +150,10 @@ export interface CellPicture {
   scopeGroups: string[];
   grant: { scopes: bigint; days: number };
   identity: { agentId: string | null; identityRegistry: string | null; anchorRegistry: string; recordId: string | null; economicUnit: string | null };
+  /** ERC-8506 (2.0.5): the series the cell meters its inference under, one per model; absent or empty when it meters nothing. */
+  inference?: { ledger: string; consumer: string; series: { model: string; seriesId: string; supply: string; acceptance: string }[] } | null;
+  /** The economics the owner declares (2.0.5): the report's window and the replenishment path, when one is declared. */
+  economics?: { windowDays: number; replenishment: { gas: { floorWei: string; targetWei: string; maxPerDayWei: string } | null; inference: boolean; hosting: boolean } | null };
   /** Not committed (the descriptor's and the manifest's metadata). */
   endpoints?: { mcp: string | null; a2a: string | null; web: string | null };
   /** For a successor: the identity it took over, said in its descriptor's boundary. */
@@ -246,6 +250,19 @@ export function cellManifest(p: CellPicture): ManifestDocument {
           substitute: "the deterministic runner (the node keeps serving and its watchers keep working without a model)",
           degraded: "the deterministic runner",
         },
+        // 2.0.5: each model request held, claimed and settled on the home ledger under the cell's own series (present only when it meters)
+        ...(p.inference && p.inference.series.length
+          ? {
+              metering: {
+                standard: "ERC-8506",
+                ledger: getAddress(p.inference.ledger),
+                holder: getAddress(p.account),
+                consumer: getAddress(p.inference.consumer),
+                series: [...p.inference.series].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : 0)),
+                rule: "one request per model call: held before the call, the reported usage claimed and settled under the series' rule; an unreported usage released, never claimed as zero",
+              },
+            }
+          : {}),
       },
       state: {
         mode: "persistent operation store: every keyed operation, fact, job and decision, journaled",
@@ -277,15 +294,22 @@ export function cellManifest(p: CellPicture): ManifestDocument {
         denomination: "ETH",
         accounts: [getAddress(p.account)],
         gasPayer: getAddress(p.operator),
-        method: "cash basis: settlements withdrawn to the account are income; gas the operator pays for the cell's operations is a cost",
-        window: "30 days",
+        method: "cash basis: ERC-8414 rewards settled to the account (paid at settlement, or credited and withdrawn, each counted once) are income; the gas the operator pays for the cell's operations, the inference its ERC-8506 receipts record at the declared prices, and the costs the owner declares are costs; a cost not declared is unknown, never zero",
+        window: `${p.economics?.windowDays ?? 30} days`,
         activityClasses: ["service-revenue", "work-reward"],
         costClasses: ["inference", "compute-and-hosting", "network-fees", "maintenance", "labor", "depreciation", "obligations"],
         budget: { dailyValueWei: budget.dailyValueWei, perOperationValueWei: budget.perOperationValueWei, dailyGasWei: budget.dailyGasWei },
         selfSustenance: "not established",
         paymentAutonomy: "budgeted: the operator acts within the daily value cap and the gas budget",
         supplyControl: "the owner funds the operator, the host and any model account",
-        replenishment: { executor: "controller-discretion", authorization: "the owner tops up the operator and pays the host at its discretion", path: "settlements accrue to the account; the owner withdraws them and funds the operator" },
+        replenishment: p.economics?.replenishment
+          ? {
+              executor: "fiduciary",
+              authorization: "the owner, as the cell's fiduciary, carries out the declared rules alone, from the cell's own income in the window",
+              rules: { gas: p.economics.replenishment.gas, inference: p.economics.replenishment.inference ? "the supplier's bill reimbursed up to the priced receipts" : "not covered", hosting: p.economics.replenishment.hosting ? "the declared hosting cost reimbursed" : "not covered" },
+              path: "foga economics replenish: the operator paid from the account, or the owner reimbursed by the account's sweep; every execution kept in the economics report",
+            }
+          : { executor: "controller-discretion", authorization: "the owner tops up the operator and pays the host at its discretion", path: "settlements accrue to the account; the owner withdraws them and funds the operator" },
       },
       control: {
         account: { address: getAddress(p.account), revision: p.accountRevision },
@@ -506,7 +530,7 @@ export interface SelfFacts {
   adapters: { 8419: string | null; 8468: string | null; 8490: string | null };
   /** What each adapter answered for the cell's record, read as the statement registry reads it; a reference is attached only when supported. */
   probes: { 8419: string | null; 8468: string | null; 8490: string | null };
-  economic: { windowFrom: number; windowTo: number; withdrawnWei: string; withdrawals: number; gasWei: string };
+  economic: { windowFrom: number; windowTo: number; withdrawnWei: string; withdrawals: number; gasWei: string; figures?: EconomicFigures; inference?: { metered: boolean; series: string[]; receipts: number; unreported: number } };
   commitments: { open: number };
 }
 
@@ -548,6 +572,9 @@ const eth = (wei: string) => `${etherDecimal(BigInt(wei))} ETH`;
  * the owner's discretion (not satisfied), no shared resource.
  */
 export function economicFigures(f: SelfFacts): EconomicFigures {
+  // 2.0.5: the node computes the figures from its economics report (src/core/economics.ts): every revenue branch, the priced
+  // inference, the declared costs and the replenishment path; facts written before carry the cash figures below alone
+  if (f.economic.figures) return f.economic.figures;
   const noCost: Record<string, string> = {
     labor: "no human work is billed to the cell; the owner's own time is not costed",
     depreciation: "no owned equipment; the host is the operator's",
@@ -626,10 +653,12 @@ export function assessSelf(f: SelfFacts): Finding[] {
 
   // --- economic: the classes the figures decide follow the economic rules of the Baseline, the others what is stated
   const e = assessEconomic(economicFigures(f));
-  add("accounting", "satisfied", "the boundary (the account; the operator's gas), the method (cash basis) and the window (30 days) are stated in the manifest and the figures");
+  const figures = economicFigures(f);
+  const windowDays = Math.max(1, Math.round((f.economic.windowTo - f.economic.windowFrom) / DAY));
+  add("accounting", "satisfied", `the boundary (the account; the operator's gas), the method (cash basis, every settlement branch counted once, the inference priced from its receipts) and the window (${windowDays} day(s)) are stated in the manifest and the figures`);
   add("surplus", e.surplusResult, `${e.surplusLabel}: activity income ${e.activityInflow} ETH, known costs ${e.fullCost} ETH; ${e.notes.filter((x) => x.startsWith("cost classes")).join("; ") || "every cost class addressed"}`);
-  add("solvency", e.solvencyResult, e.solvencyResult === "undetermined" ? `disposable ${etherDecimal(BigInt(f.accountBalanceWei) + BigInt(f.operator.balanceWei))} ETH; the obligations falling due and the minimum replenishment are not stated, so solvency cannot be determined` : "the figures decide");
-  add("replenishment", e.replenishmentResult, "the next period's gas, inference and hosting are paid by the owner at its discretion: no authorized path carried out from the cell's own funds yet");
+  add("solvency", e.solvencyResult, e.solvencyResult === "undetermined" ? `disposable ${etherDecimal(BigInt(f.accountBalanceWei) + BigInt(f.operator.balanceWei))} ETH; the obligations falling due and the minimum replenishment are known only with a complete cost basis, so solvency cannot be determined` : `disposable ${figures.disposable} ETH against the next window's projected costs ${figures.due} ETH and the minimum replenishment ${figures.minimumReplenishment} ETH`);
+  add("replenishment", e.replenishmentResult, figures.replenishment ? `${figures.replenishment.executor}: ${figures.replenishment.authorization}` : "no replenishment arrangement stated");
   add("lineage-resources", "satisfied", "the lineage scheme states what a successor receives, who bears the cost and who answers for what");
   add("interaction-resources", gasOk && capitalOk ? "satisfied" : "not-satisfied", `${gas}; ${capital}; the budget gate holds every act within the daily caps`);
   add("maintenance-resources", gasOk ? "satisfied" : "not-satisfied", `${gas}; maintenance runs within the daily gas budget`);

@@ -67,7 +67,9 @@ import type { ActStep } from "../tools/types.js";
 import { ensureDir, writeJson } from "../util/fs.js";
 import { PACKAGE_NAME, version as programVersion } from "../util/version.js";
 import { admissionFact } from "./admission.js";
+import { ECONOMICS_FILE, economicsReport, replenishmentRules } from "./economics.js";
 import { geoFact, nodeScopeGroups } from "./geo.js";
+import { inferenceAvailable, meteredRequests, seriesFacts } from "./inference.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
 import type { Node } from "./node.js";
@@ -162,7 +164,7 @@ export interface EvaluationFact {
 
 // ------------------------------------------------------------------------------------------------ documents
 
-export const COMPLETENESS_FILES = { descriptor: "descriptor.json", manifest: "manifest.json", profile: "profile.json", policy: "policy-self.json", transitions: "transitions", statements: "statements", facts: "facts", policies: "policies" } as const;
+export const COMPLETENESS_FILES = { descriptor: "descriptor.json", manifest: "manifest.json", profile: "profile.json", policy: "policy-self.json", economics: "economics.json", transitions: "transitions", statements: "statements", facts: "facts", policies: "policies" } as const;
 
 export function completenessDir(node: Node): string {
   return configPath(node.loaded, node.config.completeness.dir);
@@ -173,11 +175,11 @@ export function completenessUrl(node: Node, rel: string): string | null {
   return base ? `${base.replace(/\/+$/, "")}/documents/completeness/${rel}` : null;
 }
 
-/** The file behind `/documents/completeness/<rel>`: the descriptor, manifest, profile, self policy, or a transition record, statement, facts or policy document by its commitment. */
+/** The file behind `/documents/completeness/<rel>`: the descriptor, manifest, profile, self policy, economics report, or a transition record, statement, facts or policy document by its commitment. */
 export function publicCompletenessFile(node: Node, rel: string): string | null {
   const dir = completenessDir(node);
   const parts = rel.split("/").filter(Boolean);
-  const singles: string[] = [COMPLETENESS_FILES.descriptor, COMPLETENESS_FILES.manifest, COMPLETENESS_FILES.profile, COMPLETENESS_FILES.policy];
+  const singles: string[] = [COMPLETENESS_FILES.descriptor, COMPLETENESS_FILES.manifest, COMPLETENESS_FILES.profile, COMPLETENESS_FILES.policy, COMPLETENESS_FILES.economics];
   if (parts.length === 1 && singles.includes(parts[0])) return join(dir, parts[0]);
   const dirs: string[] = [COMPLETENESS_FILES.transitions, COMPLETENESS_FILES.statements, COMPLETENESS_FILES.facts, COMPLETENESS_FILES.policies];
   if (parts.length === 2 && dirs.includes(parts[0]) && /^0x[0-9a-f]{64}\.json$/.test(basename(parts[1]))) return join(dir, parts[0], basename(parts[1]));
@@ -221,8 +223,10 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   if (!account) throw new Error(`cell ${cfg.name} has no account yet`);
   const inWorld = node.world.covenants();
   // the covenants the cell uses: the base set its world carries, ERC-8501 once it declared its object record and ERC-8507 once
-  // its admission binding is adopted (2.0.3), ERC-8523
-  const covenants = [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523"];
+  // its admission binding is adopted (2.0.3), ERC-8506 once it holds a series to meter its inference under (2.0.5), ERC-8523
+  const series = inferenceAvailable(node) ? seriesFacts(node) : [];
+  const covenants = [...FOGA_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523"];
+  const rules = replenishmentRules(node);
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);
   return {
@@ -246,6 +250,8 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     scopeGroups: nodeScopeGroups(node),
     grant: { scopes: ACCOUNT_GRANT_SCOPES, days: cfg.completeness.grantDays },
     identity: { agentId: id.agentId ?? null, identityRegistry: node.world.has("identity8004") ? k.identity.address : null, anchorRegistry: k.aid.address, recordId: id.recordId ?? null, economicUnit: id.unitId ?? null },
+    inference: series.length ? { ledger: k.aito.ledgerAddress, consumer: getAddress(id.operator), series: series.map((x) => ({ model: x.key, seriesId: x.seriesId, supply: x.supply, acceptance: x.acceptance })) } : null,
+    economics: { windowDays: cfg.economics.windowDays, replenishment: rules ? { gas: rules.gas ?? null, inference: rules.inference, hosting: rules.hosting } : null },
     endpoints: endpointsOf(node),
   };
 }
@@ -598,8 +604,11 @@ export function recordReconcile(node: Node, plan: ReconcilePlan, txHash: string,
 
 // ------------------------------------------------------------------------------------------------ the self-assessment (the operator through the account)
 
-/** What the node reads about the cell for its self-assessment (the evidence document every self statement commits to). */
-export async function gatherFacts(node: Node): Promise<SelfFacts> {
+/**
+ * What the node reads about the cell for its self-assessment (the evidence document every self statement commits to).
+ * `keepEconomics` keeps the economics report the figures come from where the node serves it (an assessment that issues).
+ */
+export async function gatherFacts(node: Node, o: { keepEconomics?: boolean } = {}): Promise<SelfFacts> {
   const k = node.kernel;
   const cfg = node.config;
   const cell = node.body;
@@ -670,13 +679,17 @@ export async function gatherFacts(node: Node): Promise<SelfFacts> {
     if (adapters[8468] && status.verdictName === "Satisfied" && cfg.identity.bindingId) probes[8468] = (await k.completeness.probe(8468, unitId, k.asf.bindingRegistryAddress, cfg.identity.bindingId, accountSubjectKey(node.chainId, account))).status;
     if (adapters[8419] && standing?.active) probes[8419] = (await k.completeness.probe(8419, unitId, standing.registry, standing.assertionId, standing.schemeId)).status;
   }
-  // the economic window: thirty days, or since the unit was registered
+  // the economic window: the configured days (thirty by default), or since the unit was registered; the figures are the
+  // economics report's (src/node/economics.ts): every settlement branch, the gas, the priced inference, the declared costs
   const registeredAt = node.store.getFact<UnitFact>(COMPLETENESS_FACTS.unit)?.registeredAt ?? asOf;
-  const windowFrom = Math.min(asOf, Math.max(asOf - 30 * DAY, registeredAt));
+  const windowFrom = Math.min(asOf, Math.max(asOf - cfg.economics.windowDays * DAY, registeredAt));
   const sinceIso = new Date(windowFrom * 1000).toISOString();
   const withdrawals = node.store.jobs(null, 5000).filter((j) => j.kind === "withdraw" && j.status === "done" && j.updatedAt >= sinceIso);
   const withdrawnWei = withdrawals.reduce((sum, j) => sum + BigInt((j.result as { withdrawnWei?: string } | null)?.withdrawnWei ?? "0"), 0n);
   const books = node.store.budgetBooks(ROLE.operator, sinceIso);
+  const report = await economicsReport(node, { asOf });
+  if (o.keepEconomics) keepDocument(node, ECONOMICS_FILE, report);
+  const requests = meteredRequests(node.store).filter((r) => r.openedAt >= sinceIso);
   return {
     schema: "foga.assessment-facts/1",
     asOf,
@@ -698,7 +711,7 @@ export async function gatherFacts(node: Node): Promise<SelfFacts> {
     world: { tenders: node.world.has("8414/TaskToken"), disputes: node.world.has("8471/ADRFDisputeRegistry"), swarms: node.world.has("8447/SwarmRegistry") },
     adapters,
     probes,
-    economic: { windowFrom, windowTo: asOf, withdrawnWei: withdrawnWei.toString(), withdrawals: withdrawals.length, gasWei: books.gasWei.toString() },
+    economic: { windowFrom, windowTo: asOf, withdrawnWei: withdrawnWei.toString(), withdrawals: withdrawals.length, gasWei: books.gasWei.toString(), figures: report.figures, inference: { metered: report.inference.metered, series: seriesFacts(node).map((x) => x.key), receipts: requests.filter((r) => r.phase === "settled").length, unreported: requests.filter((r) => r.phase === "released").length } },
     commitments: { open: node.store.countJobs("tender", ["accepted", "running"]) },
   };
 }
@@ -737,7 +750,7 @@ export async function assessmentPlan(node: Node, o: { force?: boolean; persist?:
   if (!unitId) throw new Error("the cell has no ERC-8523 unit yet (foga cell owner accf_register, or foga cell extend --covenants 8523)");
   const profile = profileChoice(node);
   const assessor = getAddress(node.body.address);
-  const facts = await gatherFacts(node);
+  const facts = await gatherFacts(node, { keepEconomics: persist });
   const findings = assessSelf(facts);
   const view = await k.completeness.digestView(unitId);
   const profileDoc = fogaProfile();

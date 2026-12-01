@@ -32,6 +32,11 @@ export interface ProposeResult {
   /** The assistant's turn: text and tool_use blocks. */
   content: ContentBlock[];
   stopReason: "end_turn" | "tool_use" | "max_tokens" | string;
+  /**
+   * The tokens of the request as the model's supplier reported them (the stub: its own count, zero — it runs no model).
+   * Absent when the supplier reported no usage, or only part of it: an unreported usage is never read as zero (ERC-8506
+   * metering, docs/inference.md, releases such a request and deducts nothing).
+   */
   usage?: { inputTokens: number; outputTokens: number };
 }
 

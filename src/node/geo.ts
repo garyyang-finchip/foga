@@ -48,13 +48,15 @@ export function geoFact(node: Node): GeoFact | null {
 }
 
 /**
- * The node's operator scope groups: the base groups the world honours, and `discovery` once the cell declares its object
+ * The node's operator scope groups: the base groups the world honours, `discovery` once the cell declares its object
  * record — at birth when the world has the registry and `geo.auto` is on (the birth opens the pair before it declares), or
- * once the node keeps a declaration.
+ * once the node keeps a declaration — and `inference` once it holds a series to meter its model requests under.
  */
 export function nodeScopeGroups(node: Node, o: { birth?: boolean } = {}): ScopeGroup[] {
   const declares = o.birth ? node.kernel.geo.available && node.config.geo.auto : Boolean(geoFact(node));
-  return applicableGroups(node.kernel, declares ? [...NODE_SCOPE_GROUPS, "discovery"] : NODE_SCOPE_GROUPS);
+  // 2.0.5: `inference` once the cell holds a series to meter its model requests under (the account is its fulfiller of record)
+  const meters = !o.birth && node.kernel.aito.available && (node.store.getFact<unknown[]>("aito.series") ?? []).length > 0;
+  return applicableGroups(node.kernel, [...NODE_SCOPE_GROUPS, ...(declares ? (["discovery"] as ScopeGroup[]) : []), ...(meters ? (["inference"] as ScopeGroup[]) : [])]);
 }
 
 // ------------------------------------------------------------------------------------------------ documents

@@ -17,6 +17,7 @@ const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/, "an address (0x + 40 hex
 const bytes32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/, "a 32-byte hex value");
 const wei = z.string().regex(/^\d+$/, "a decimal amount in wei");
 const uint = z.string().regex(/^\d+$/, "a decimal integer");
+const decimal = z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/, "a non-negative decimal as a string");
 
 export const SafetySchema = z.object({
   /** The ASF specification the cell's account is bound to; `foga cell init` publishes the owner's specification (versions 1 and 2) and fills this in when absent (version 2 since 1.0.0). */
@@ -356,6 +357,99 @@ export const GeoSchema = z.object({
   dir: z.string().default("geo"),
 });
 
+/**
+ * ERC-8506 inference metering (2.0.5, docs/inference.md): the series the cell issues to itself for a model its runner calls
+ * (one per provider and model: the program's deterministic runner is the self-supply drill, an upstream supplier's model a
+ * relayed supply), the owner's authorization of the operator as the consumer, and one hold, claim and settlement per
+ * logical model request. Nothing is metered and nothing is sent until the cell holds a series for its runner's model and an
+ * authorization (foga cell extend --covenants 8506); a served node in host mode calls no model and meters nothing.
+ */
+export const InferenceSchema = z.object({
+  /** Meter the runner's model requests once the cell holds a series for the model and an authorization; a request that cannot be held is not made. */
+  meter: z.boolean().default(true),
+  /** The most one logical request may reserve (the hold), in units of the series. */
+  maxUnitsPerRequest: uint.default("50000"),
+  /** How long a hold lasts (seconds), within the series' longest. */
+  holdSeconds: z.number().int().min(60).max(86_400).default(1800),
+  /** What a series the cell issues gets (changing these makes another series: a series' terms never change). */
+  series: z
+    .object({
+      /** How a claim becomes a deduction. Absent: optimistic for the cell's own supply (the consumer accepts by signature at once; anyone finalizes after the window), provider-metered for a relayed supplier (its report is accepted as made, bounded by the hold). */
+      acceptance: z.enum(["cosign", "optimistic", "provider-metered"]).optional(),
+      objectionWindowSeconds: z.number().int().min(60).max(86_400).default(600),
+      maxHoldSeconds: z.number().int().min(60).max(86_400).default(3600),
+      validityDays: z.number().int().min(1).max(3650).default(365),
+      /** The most the series may ever issue, in units. */
+      cap: uint.default("1000000000"),
+      /** What the account issues to itself when the series is created. */
+      issue: uint.default("100000000"),
+      /** Units per token of each component (one unit is one output token; an input token weighs less). */
+      weights: z.object({ input: decimal.default("0.2"), output: decimal.default("1") }).prefault({}),
+    })
+    .prefault({}),
+  /** The owner's authorization of the operator as the consumer: its ceiling (units, cumulative over every request) and how long it runs. */
+  authorization: z.object({ cap: uint.default("10000000"), validityDays: z.number().int().min(1).max(3650).default(90) }).prefault({}),
+  /**
+   * What the tokens cost, by model ("<provider>/<model>"): the supplier's price per million tokens of each component, in a
+   * currency, with where the price was read and when. A model without a declared price has an unknown inference cost
+   * (the deterministic runner's needs none: it runs no model).
+   */
+  pricing: z.record(z.string(), z.object({ currency: z.string().min(1).default("USD"), perMillion: z.object({ input: decimal, output: decimal }), source: z.string().min(1), asOf: z.string().min(1) })).default({}),
+  /** Where the records, the evidence documents and the receipts live, relative to the configuration's directory. */
+  dir: z.string().default("inference"),
+});
+
+/** A cost the program cannot observe, as the owner declares it: an amount per period in a currency, or zero with the reason. */
+export const DeclaredCostSchema = z.union([
+  z.object({
+    amount: decimal,
+    currency: z.string().min(1).default("ETH"),
+    /** The period the amount is for; it is spread over the report's window by days. */
+    period: z.enum(["day", "month", "year"]).default("month"),
+    /** What the cost is (the host, the plan, the bill). */
+    basis: z.string().min(1),
+    /** Who pays it: the owner from its own funds (support until the cell reimburses it), or the account. */
+    paidBy: z.enum(["owner", "account"]).default("owner"),
+  }),
+  z.object({ zero: z.string().min(1).describe("why this cost is zero; a resource used for free is disclosed with its supplier") }),
+]);
+
+/**
+ * The economics report (2.0.5, docs/economics.md): the window, the rates that bring a declared currency into the cell's
+ * accounting unit (ETH), the costs the program cannot observe as the owner declares them, and the replenishment path the
+ * owner commits to. A cost not declared is unknown, never zero; a rate not declared leaves a cost in that currency unpriced.
+ */
+export const EconomicsSchema = z.object({
+  windowDays: z.number().int().min(1).max(365).default(30),
+  /** How much ETH one unit of a currency is, as declared, with where and when it was read. */
+  rates: z.record(z.string(), z.object({ eth: decimal, source: z.string().min(1), asOf: z.string().min(1) })).default({}),
+  /** Declared costs by class (the program observes the network fees and prices the inference receipts itself). */
+  costs: z
+    .object({
+      "compute-and-hosting": DeclaredCostSchema.optional(),
+      labor: DeclaredCostSchema.optional(),
+      depreciation: DeclaredCostSchema.optional(),
+      obligations: DeclaredCostSchema.optional(),
+      maintenance: DeclaredCostSchema.optional(),
+    })
+    .prefault({}),
+  /**
+   * The replenishment path (ERC-8523 class 23): the owner, as the cell's fiduciary, turns the cell's own income into the next
+   * period's resources by these rules alone (economics_replenish), and every execution is kept as evidence. Absent: no
+   * path; the owner funds the operator, the host and any model account at its discretion.
+   */
+  replenishment: z
+    .object({
+      /** The operator's gas: when the operator holds less than floorWei, the account pays it up to targetWei, at most maxPerDayWei a day. */
+      gas: z.object({ floorWei: wei, targetWei: wei, maxPerDayWei: wei }).optional(),
+      /** The supplier's bill for the inference the cell consumed (a relayed supply): reimbursed to the owner who paid it, up to the priced receipts. */
+      inference: z.boolean().default(false),
+      /** The host: reimbursed to the owner who paid it, up to the declared compute-and-hosting cost of the window. */
+      hosting: z.boolean().default(false),
+    })
+    .optional(),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -382,6 +476,10 @@ export const CellConfigSchema = z.object({
   admission: AdmissionSchema.prefault({}),
   /** ERC-8501 declaration (2.0.3): the cell's Object record, declared at birth and kept current. */
   geo: GeoSchema.prefault({}),
+  /** ERC-8506 metering (2.0.5): the series the cell issues to itself per model, the operator's authorization, the declared prices. */
+  inference: InferenceSchema.prefault({}),
+  /** The economics report (2.0.5): window, rates, declared costs, the replenishment path. */
+  economics: EconomicsSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;
