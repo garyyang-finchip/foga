@@ -1,0 +1,3 @@
+# The test-only profile, the programs and the view outputs of ERC-8525's matching case
+
+Copied unchanged from `garyyang-finchip/fhe-interaction-framework` (CC0-1.0) at commit `64a15b92aef00414614c9824218efc8d31495087` (`assets/erc-8525/examples/matching/`): `profile-test-only.json` (the test-only profile: plain bits, it protects nothing and says so), the six program documents of `programs/` and the five view output documents of `views/`. Their hashes (keccak256 of the RFC 8785 form) are the profile descriptor, program and output hashes the ledger holds, so they are used as they are: `src/core/fheif-testonly.ts` runs the same programs on plain bits, and every object it writes carries the banner `FHEIF-TEST-ONLY-NOT-CONFIDENTIAL` (docs/confidential.md).
