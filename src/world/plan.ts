@@ -39,6 +39,18 @@ export interface PlanContext {
   addr: (stepId: string) => string;
 }
 
+/**
+ * The ERC8004Eligibility parameters a world config that names none gets (ERC-8447 revision 2.5, 2.1.3): a bond of 0.0001
+ * ETH per declaration and per swarm, a tip of a tenth of it to whoever voids a lapsed one, and a maturity of two minutes —
+ * short enough to wait out on a public chain, long enough that a declaration never counts in the block it was made in.
+ */
+export const DEFAULT_SWARM_ELIGIBILITY = { bond: "100000000000000", tip: "10000000000000", maturity: 120 } as const;
+
+export function swarmEligibilityParams(c: { config: { params: WorldConfig["params"] } }): { bond: bigint; tip: bigint; maturity: number } {
+  const p = c.config.params.swarm ?? DEFAULT_SWARM_ELIGIBILITY;
+  return { bond: BigInt(p.bond), tip: BigInt(p.tip), maturity: Number(p.maturity) };
+}
+
 /** An attach-mode config that lists the contract linking a library has no use for a fresh copy of the library: the upstream deployment linked its own. */
 function librariesLinkedUpstream(c: PlanContext, linkedBy: string): string | null {
   return c.config.mode === "attach" && c.config.contracts?.[linkedBy] ? `${linkedBy} is attached: its libraries were linked upstream` : null;
@@ -83,7 +95,15 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: "8447/ResourceLib", bundleKey: "swarm-ai-framework:ResourceLib", args: () => [], note: "external library" },
   { id: "8447/SwarmRegistry", bundleKey: "swarm-ai-framework:SwarmRegistry", args: () => [[], []], note: "constructed with no resource kinds, as upstream did on Sepolia" },
   { id: "8447/AllowlistEligibility", bundleKey: "swarm-ai-framework:AllowlistEligibility", args: (c) => [c.deployer] },
-  { id: "8447/ERC8004Eligibility", bundleKey: "swarm-ai-framework:ERC8004Eligibility", args: (c) => [c.addr("identity8004")] },
+  {
+    id: "8447/ERC8004Eligibility",
+    bundleKey: "swarm-ai-framework:ERC8004Eligibility",
+    args: (c) => {
+      const e = swarmEligibilityParams(c);
+      return [c.addr("identity8004"), e.bond, e.tip, e.maturity];
+    },
+    note: "v0.5 (ERC-8447 revision 2.5): a bonded declaration per swarm that counts after the maturity (params.swarm)",
+  },
   { id: "8447/IdentityStateEligibility", bundleKey: "swarm-ai-framework:IdentityStateEligibility", args: (c) => [c.addr("8434/AIDRegistry")] },
   { id: "8447/SwarmTenderAdapter", bundleKey: "swarm-ai-framework:SwarmTenderAdapter", args: (c) => [c.addr("8447/SwarmRegistry"), c.addr("8414/TaskToken")] },
 
@@ -118,7 +138,7 @@ export const DEPLOY_PLAN: DeployStep[] = [
   },
   { id: "8471/DuplicateSettlementVerifier", bundleKey: "ai-dispute-resolution:DuplicateSettlementVerifier", args: () => [] },
   { id: "8471/DeclaredVersionVerifier", bundleKey: "ai-dispute-resolution:DeclaredVersionVerifier", args: () => [] },
-  { id: "8471/AttestorQuorumRule", bundleKey: "ai-dispute-resolution:AttestorQuorumRule", args: () => [] },
+  { id: "8471/AttestorQuorumRule", bundleKey: "ai-dispute-resolution:AttestorQuorumRule", args: (c) => [c.addr("8471/ADRFDisputeRegistry")], note: "the reference attestor rule, built for the world's dispute registry (revision 5 onwards: it reads the case's clock and sub-questions there)" },
   { id: "8471/ADRFACDFBridge", bundleKey: "ai-dispute-resolution:ADRFACDFBridge", args: (c) => [c.addr("8471/ADRFDisputeRegistry"), c.addr("8436/ACDFRegistry")] },
   { id: "8471/ADRFServiceEscrow", bundleKey: "ai-dispute-resolution:ADRFServiceEscrow", args: (c) => [c.addr("8471/ADRFDisputeRegistry")], note: "service escrow example (obligation source + executor); bound to a policy by the genesis runner" },
 
@@ -128,7 +148,7 @@ export const DEPLOY_PLAN: DeployStep[] = [
   // ERC-8489 (an extension in 0.9.0; docs/flows.md): the paradigm, channel and participation registries, the composite predicate
   // verifier, the event anchor, the two companions, and FOGA's own identity predicate verifier over the world's registries
   { id: "8489/AIFPParadigmRegistry", bundleKey: "aif-paradigm:AIFPParadigmRegistry", args: () => [], note: "Agent Information Flow Paradigm: paradigm registry (clock mode=timestamp)" },
-  { id: "8489/AIFPCompositeVerifier", bundleKey: "aif-paradigm:AIFPCompositeVerifier", args: () => [], note: "the composite predicate verifier (leaf calls bounded to LEAF_GAS_LIMIT)" },
+  { id: "8489/AIFPCompositeVerifier", bundleKey: "aif-paradigm:AIFPCompositeVerifier", args: () => [], note: "the composite predicate verifier (every leaf call given leafGasLimit() in full, or the evaluation fails without an outcome)" },
   { id: "8489/AIFPChannelRegistry", bundleKey: "aif-paradigm:AIFPChannelRegistry", args: (c) => [c.addr("8489/AIFPParadigmRegistry")], note: "the channel registry; the wiring step links the participation registry" },
   { id: "8489/AIFPParticipationRegistry", bundleKey: "aif-paradigm:AIFPParticipationRegistry", args: (c) => [c.addr("8489/AIFPChannelRegistry"), c.addr("8489/AIFPParadigmRegistry"), c.addr("8489/AIFPCompositeVerifier")] },
   { id: "8489/AIFPEventAnchor", bundleKey: "aif-paradigm:AIFPEventAnchor", args: (c) => [c.addr("8489/AIFPChannelRegistry"), c.addr("8489/AIFPParticipationRegistry")], note: "the event-anchor profile: a cell anchors what it publishes" },

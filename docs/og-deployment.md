@@ -249,6 +249,17 @@ node bin/foga.js economics report --keep --config /home/ec2-user/foga-og/og.conf
 
 The service keeps serving in host mode (`node serve`): a configured model is called by `foga node run` and by the probe, never by a served node. The price can also be declared apart from the menu (`foga model price --input <per million> --output <per million> --config …`), with the currency's rate in ETH (`economics.rates`). A model changed later (`foga model` again) gets another label, and a metering cell issues the series for it before the runner may call it.
 
+## The merged revisions, on a world that keeps its own (2.1.3)
+
+2.1.3 locks the revisions merged into ethereum/ERCs (docs/version-lock.md). The OG's world was attached in November and keeps the instances it was attached to — ERC-8490 revision 1, the ERC-8489 v0.1.1 stack, the ERC-8523 v0.1.2 registries, ERC-8525 0.1.x, FOGA's ERC-8471 revision-4 stack — and the node reads them with the artifacts of the 2.1.2 lock (`artifacts/legacy.json`, "Two revisions in one program"): its maintenance reports keep revision 1's shape, its self policy stays the one it registered, its anchors and its market admission go to the registries it has, and its allow-list keeps the selectors it holds. Nothing is migrated and nothing is sent for the upgrade itself. With the 2.1.3 build in place (`git pull`, `npm ci`, `npm run build`), restart the units; the first completeness tick commits the manifest again (the capability entry names the new build) and assesses the requirements it reaches, as after any upgrade:
+
+```
+sudo systemctl restart foga-og
+node bin/foga.js doctor --world deployments/sepolia.json --rpc "$SEPOLIA_RPC_URL"   # each changed contract judged against the 2026-11-30 lock; Fail 0 expected beside the known ones
+```
+
+The new upstream instances are not attached to that world. `worlds/sepolia.json` now names them (ERC-8490 revision 5, ERC-8489 v0.1.3, ERC-8523 v0.1.5, ERC-8525 0.2.1) and leaves the ERC-8468 registries (revision 12) to the deployer beside ERC-8471 (revision 8): a world attached from it is a new world, with its own `worldId`, its own flows bootstrap and cells born or migrated onto it — a decision for the maintainer, not a step of this release. `foga world deploy --resume` on the existing file changes none of its entries.
+
 ## The MCP registry listing
 
 With `https://foga.finchip.ai/mcp` answering, the cell was listed in the MCP registry as `io.github.garyyang-finchip/foga` so clients and other agents discover it (docs/mcp.md, "The package"). `server.json` at the repository root is the npm-package manifest; the OG cell also writes its own `server.json` among its documents (`foga cell docs build`) with this cell's MCP URL as the remote. Publishing is the package owner's, from a checkout, and needs the remote reachable:

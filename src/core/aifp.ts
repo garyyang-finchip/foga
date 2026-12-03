@@ -32,15 +32,24 @@ export const AIFP = {
 /** The registries a world must have for the flows to work; the anchor is needed for the records, the rest is optional. */
 export const AIFP_CORE = [AIFP.paradigms, AIFP.channels, AIFP.participation, AIFP.verifier, AIFP.anchor] as const;
 
+/**
+ * As published in assets/erc-aifp/vectors/interface-ids.json (v0.1.3, the bundle's since 2.1.3). The participation
+ * registry (`evaluateWithBinding`) and the composite verifier (`leafGasLimit()` for the constant `LEAF_GAS_LIMIT`)
+ * changed their interfaces after v0.1.1: the registries attached before 2.1.3 answer for AIFP_INTERFACE_IDS_V011 and are
+ * read with that revision's ABI (bundle/legacy.ts).
+ */
 export const AIFP_INTERFACE_IDS = {
   IAIFPParadigmRegistry: "0xa30ca0da",
   IAIFPChannelRegistry: "0x94dbe6d5",
-  IAIFPParticipationRegistry: "0x14c97260",
-  IAIFPCompositeVerifier: "0xa5913d6e",
+  IAIFPParticipationRegistry: "0x1d84a105",
+  IAIFPCompositeVerifier: "0xe3fe3554",
   IAIFPPredicateVerifier: "0xe7a501b7",
   IAIFPSubjectSet: "0x1d1a696d",
   IAIFPEventAnchor: "0x62b24396",
 } as const;
+
+/** The two interfaces of v0.1.1 whose ids differ, which the registries attached before 2.1.3 declare. */
+export const AIFP_INTERFACE_IDS_V011 = { IAIFPParticipationRegistry: "0x14c97260", IAIFPCompositeVerifier: "0xa5913d6e" } as const;
 
 /** Role bits (section 2.4). */
 export const ROLES = { discover: 1, observe: 2, submit: 4, respond: 8, modify: 16, manageAdmission: 32, manageOrder: 64, manageRemove: 128, manageRules: 256, redistribute: 512, manageDisclosure: 1024 } as const;
@@ -663,6 +672,8 @@ export interface EventRecord {
   objectRef: string;
   ruleVersion: string;
   at: number;
+  /** v0.1.3: the role binding that authorized the anchoring (absent on a v0.1.1 anchor). */
+  bindingId?: string;
 }
 
 // ---------------------------------------------------------------------------- the kernel module
@@ -924,7 +935,8 @@ export class Flows {
   async anchorRecord(index: number): Promise<EventRecord> {
     const r = await this.anchor().record(index);
     const action = Number(r.action);
-    return { channelId: String(r.channelId), subject: String(r.subject), action, actionName: (Object.keys(ACTIONS) as ActionName[]).find((a) => ACTIONS[a] === action) ?? String(action), objectRef: String(r.objectRef), ruleVersion: String(r.ruleVersion), at: Number(r.at) };
+    // v0.1.3 names the role binding that authorized the anchoring; a v0.1.1 anchor (attached before 2.1.3) does not
+    return { channelId: String(r.channelId), subject: String(r.subject), action, actionName: (Object.keys(ACTIONS) as ActionName[]).find((a) => ACTIONS[a] === action) ?? String(action), objectRef: String(r.objectRef), ruleVersion: String(r.ruleVersion), at: Number(r.at), ...(r.length > 6 ? { bindingId: String(r.bindingId) } : {}) };
   }
 
   async anchoredBy(objectRef: string): Promise<string> {

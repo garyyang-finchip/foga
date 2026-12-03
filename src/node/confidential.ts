@@ -41,7 +41,7 @@ export interface ProfileFact {
 }
 
 export interface ConfidentialAct {
-  kind: "executed" | "failed" | "re-executed" | "attested" | "refused";
+  kind: "executed" | "failed" | "re-executed" | "attested" | "contributed" | "refused";
   id: string;
   at: number;
   detail: Record<string, unknown>;
@@ -298,7 +298,12 @@ export async function reexecuteOperation(ctx: ConfidentialContext, operationId: 
 
 export interface AttestResult {
   disclosureId: string;
-  phase: "attested" | "released" | "refused" | "already" | "not-a-holder";
+  /**
+   * attested: this holder's attestation is in, the quorum not yet, nothing contributed; released: its attestation
+   * completed the quorum and it contributed; contributed: it had attested before, the disclosure is RELEASED now and it
+   * contributed; already: it attested before and either contributed then or the disclosure is not RELEASED.
+   */
+  phase: "attested" | "released" | "contributed" | "refused" | "already" | "not-a-holder";
   reason: string | null;
   attestations: number;
   quorum: number;
@@ -308,20 +313,60 @@ export interface AttestResult {
 }
 
 /**
- * Attest a release as a holder of the object's epoch — after asking the ledger whether the release stands now. A refusal
- * (not releasable, not a holder, attested before) sends nothing. Under the test-only profile the record of the release says
- * what it made available: the plain bits, which were never hidden.
+ * A holder's contribution to a released disclosure (ERC-8525 0.2.0, 2.1.3): made only once the disclosure is RELEASED —
+ * after the attestation that completes the quorum is included — and never to one that is REFUSED or EXPIRED, so a
+ * revocation between the first and the last attestation leaves nothing with the audience. Under the test-only profile it
+ * decrypts nothing; the record says what the release made available: the plain bits, which were never hidden. Keeping
+ * the record again is harmless (it is kept by its content), so a second call contributes nothing new.
+ */
+async function contribute(ctx: ConfidentialContext, disclosureId: string, d: NonNullable<Awaited<ReturnType<Kernel["fheif"]["disclosureOf"]>>>): Promise<string | null> {
+  const k = ctx.k;
+  const object = await k.fheif.objectOf(d.request.objectId);
+  if (!object) return null;
+  const locator = await k.fheif.locatorOf(d.request.objectId, ctx.fromBlock ?? 0);
+  const doc = locator ? await resolveLocator(locator, ctx.own).catch(() => null) : null;
+  const record = {
+    fheif: "foga/release/1",
+    warning: TEST_ONLY_BANNER,
+    disclosureId,
+    objectId: d.request.objectId,
+    viewId: d.request.viewId,
+    audience: d.request.audience,
+    holder: getAddress(ctx.account),
+    contribution: "none: under the test-only profile there is nothing to decrypt; the object's bits were never hidden",
+    bits: isTestOnlyObject(doc) && objectCommitmentOf(doc).toLowerCase() === object.commitment.toLowerCase() ? testOnlyRelease(doc) : null,
+  };
+  const id = keccakJcs(record);
+  return ctx.keep?.("releases", id, record) ?? null;
+}
+
+function contributedBefore(ctx: ConfidentialContext, disclosureId: string): boolean {
+  return Boolean(ctx.store && confidentialActs({ store: ctx.store }).some((a) => a.kind === "contributed" && a.id === disclosureId));
+}
+
+/**
+ * Attest a release as a holder of the object's epoch — after asking the ledger whether the release stands now — and
+ * contribute only once the disclosure is RELEASED (ERC-8525 0.2.0): by the attestation that completes the quorum, or by
+ * a later call of a holder that attested before. A refusal (not releasable, not a holder) sends nothing.
  */
 export async function attestRelease(ctx: ConfidentialContext, disclosureId: string, o: { key?: string } = {}): Promise<AttestResult> {
   const k = ctx.k;
   const d = await k.fheif.disclosureOf(disclosureId);
   if (!d) throw new Error(`disclosure ${disclosureId.slice(0, 10)}… is unknown`);
-  const object = await k.fheif.objectOf(d.request.objectId);
   const epoch = await k.fheif.epochOf(d.request.keyContextId, d.request.keyEpoch);
   const quorum = epoch?.releaseQuorum ?? 0;
   const base = { disclosureId, attestations: d.attestations, quorum, status: d.statusName, release: null, txHash: null };
   if (!(await k.fheif.isHolder(d.request.keyContextId, d.request.keyEpoch, ctx.account))) return { ...base, phase: "not-a-holder", reason: `${ctx.account} holds nothing of epoch ${d.request.keyEpoch} of key context ${d.request.keyContextId.slice(0, 10)}…` };
-  if (await k.fheif.hasAttested(disclosureId, ctx.account)) return { ...base, phase: "already", reason: "this holder attested before" };
+  if (await k.fheif.hasAttested(disclosureId, ctx.account)) {
+    // the holder attested before: it contributes now if the disclosure has been RELEASED since and it has not contributed yet
+    if (d.statusName === "RELEASED" && !contributedBefore(ctx, disclosureId)) {
+      const release = await contribute(ctx, disclosureId, d);
+      ctx.log(`  confidential: release of ${disclosureId.slice(0, 10)}… is RELEASED (${d.attestations}/${quorum}); this holder, which attested before, contributes now`);
+      if (ctx.store) recordAct(ctx.store, { kind: "contributed", id: disclosureId, at: Math.floor(Date.now() / 1000), detail: { attestations: d.attestations, status: d.statusName }, txHash: null });
+      return { ...base, phase: "contributed", reason: null, release };
+    }
+    return { ...base, phase: "already", reason: d.statusName === "RELEASED" ? "this holder attested and contributed before" : `this holder attested before; the disclosure is ${d.statusName}: a holder contributes only once it is RELEASED` };
+  }
   const now = await k.fheif.isReleasable(disclosureId);
   if (!now.releasable || d.statusName !== "AUTHORIZED") {
     const reason = d.statusName !== "AUTHORIZED" ? `the disclosure is ${d.statusName}` : `the release does not stand now (${now.reasonName})`;
@@ -331,27 +376,13 @@ export async function attestRelease(ctx: ConfidentialContext, disclosureId: stri
   }
   const r = await ctx.execute(o.key ?? `fheif:${disclosureId}:attest`, k.fheif.ledgerAddress, k.fheif.encodeAttestRelease(disclosureId));
   const after = await k.fheif.disclosureOf(disclosureId);
-  let release: string | null = null;
-  if (object) {
-    const locator = await k.fheif.locatorOf(d.request.objectId, ctx.fromBlock ?? 0);
-    const doc = locator ? await resolveLocator(locator, ctx.own).catch(() => null) : null;
-    const record = {
-      fheif: "foga/release/1",
-      warning: TEST_ONLY_BANNER,
-      disclosureId,
-      objectId: d.request.objectId,
-      viewId: d.request.viewId,
-      audience: d.request.audience,
-      holder: getAddress(ctx.account),
-      contribution: "none: under the test-only profile there is nothing to decrypt; the object's bits were never hidden",
-      bits: isTestOnlyObject(doc) && objectCommitmentOf(doc).toLowerCase() === object.commitment.toLowerCase() ? testOnlyRelease(doc) : null,
-    };
-    const id = keccakJcs(record);
-    release = ctx.keep?.("releases", id, record) ?? null;
-  }
-  ctx.log(`  confidential: release of ${disclosureId.slice(0, 10)}… attested (${after?.attestations ?? "?"}/${quorum}${after?.statusName === "RELEASED" ? ", released" : ""}); the release was checked again first`);
+  // ERC-8525 0.2.0: the contribution waits for RELEASED; until 0.1.x a holder contributed after its own attestation
+  const released = after?.statusName === "RELEASED";
+  const release = released && after ? await contribute(ctx, disclosureId, after) : null;
+  ctx.log(`  confidential: release of ${disclosureId.slice(0, 10)}… attested (${after?.attestations ?? "?"}/${quorum}${released ? ", released: this holder contributes" : ": nothing contributed until the disclosure is RELEASED"}); the release was checked again first`);
   if (ctx.store) recordAct(ctx.store, { kind: "attested", id: disclosureId, at: Math.floor(Date.now() / 1000), detail: { attestations: after?.attestations ?? null, status: after?.statusName ?? null }, txHash: r.txHash });
-  return { disclosureId, phase: after?.statusName === "RELEASED" ? "released" : "attested", reason: null, attestations: after?.attestations ?? d.attestations + 1, quorum, status: after?.statusName ?? "?", release, txHash: r.txHash };
+  if (released && ctx.store) recordAct(ctx.store, { kind: "contributed", id: disclosureId, at: Math.floor(Date.now() / 1000), detail: { attestations: after?.attestations ?? null, status: after?.statusName ?? null }, txHash: null });
+  return { disclosureId, phase: released ? "released" : "attested", reason: null, attestations: after?.attestations ?? d.attestations + 1, quorum, status: after?.statusName ?? "?", release, txHash: r.txHash };
 }
 
 /** The node's context for its own account (the operator through `execute`). */

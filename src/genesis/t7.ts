@@ -108,8 +108,9 @@ export async function t7(g: Genesis): Promise<void> {
     if (upkeep && k.world.has("8490/AgentMeditationRegistry")) {
       const now = await g.world.blockTimestamp();
       const { buildReport } = await import("../core/amm.js");
-      const record = { schema: "amm.cycle-record/1" as const, subject: accountRef(chainId, A.address), policyVersion: upkeep.policyVersion, baseVersion: upkeep.stateVersion, trigger: "commanded" as const, reportedStartedAt: now, reportedEndedAt: now, layers: [0, 1, 2, 3].map((layer) => ({ layer, scope: true, completed: true, changes: [] })), outcome: "completed" as const };
-      const built = buildReport(record, { commitments: upkeep.commitments, root: upkeep.root }, { commitments: upkeep.commitments });
+      const perLayer = k.meditation.perLayerCompletion;
+      const record = { schema: "amm.cycle-record/1" as const, subject: accountRef(chainId, A.address), policyVersion: upkeep.policyVersion, baseVersion: upkeep.stateVersion, trigger: "commanded" as const, reportedStartedAt: now, reportedEndedAt: now, layers: [0, 1, 2, 3].map((layer) => ({ layer, scope: true, completed: true, ...(perLayer ? { completedAt: now } : {}), changes: [] })), outcome: "completed" as const };
+      const built = buildReport(record, { commitments: upkeep.commitments, root: upkeep.root }, { commitments: upkeep.commitments }, "", { rev1: !perLayer });
       const blocked = await g.wouldRevert(A, k.meditation.address, k.meditation.encodeReport(A.address, built.report));
       g.check("T7", "maintenance.under.stop", blocked !== null && /BindingNotSatisfied/.test(blocked), `a maintenance report through the account under the suspension reverts: ${blocked}`);
     }

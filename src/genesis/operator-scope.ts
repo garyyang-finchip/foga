@@ -23,6 +23,12 @@ export interface ScopeEntry {
   iface?: string;
   /** `abi` gives the ABI outright for a contract the bundle does not build (the official ERC-8004 registry on a public chain). */
   abi?: readonly string[];
+  /**
+   * The same function as earlier revisions of the contract spell it (2.1.3): on a world whose entry is read with an
+   * earlier lock generation's ABI (bundle/legacy.ts), the first of these that ABI has is the one allowed — the selector
+   * the account of a cell born on that world already holds.
+   */
+  legacy?: readonly string[];
 }
 
 export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
@@ -38,7 +44,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8444/ARDOnchainRegistry", fn: "updateDescriptor(bytes32,bytes32,string,string)" },
     { contract: "8454/AUFUnitRegistry", fn: "registerUnit(address,bytes32,string,(uint256,uint32)[])" },
     { contract: "8454/AUFUnitRegistry", fn: "publishVersion(uint256,bytes32,string,(uint256,uint32)[])" },
-    { contract: "8447/ERC8004Eligibility", fn: "declareAgent(uint256)" },
+    // ERC-8447 revision 2.5 (2.1.3): one bonded declaration per swarm (ERC8004Eligibility v0.5); v0.3 declared once for every swarm
+    { contract: "8447/ERC8004Eligibility", fn: "declareAgent(bytes32,uint256)", legacy: ["declareAgent(uint256)"] },
   ],
   standing: [{ contract: "8419/KYARegistry", fn: "attestWithProof((bytes32,bytes),bytes32,bytes,bytes,string)" }],
   "skills-provider": [
@@ -82,7 +89,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
   // ERC-8490 (0.8.0): the cell's own maintenance records, submitted through the account. `enroll`, `setPolicy` and
   // `setController` are the owner's acts through `execute` and are not opened to the operator (docs/meditation.md).
   maintenance: [
-    { contract: "8490/AgentMeditationRegistry", fn: "report(address,(uint64,bytes32,bytes32[4],uint8,uint8,uint16,uint8,uint8,uint32,uint48,uint48,uint48,uint64,bytes32,string))" },
+    // revision 5 (2.1.3) carries each completed layer's time (uint48[4] completedAt); revision 1 did not
+    { contract: "8490/AgentMeditationRegistry", fn: "report(address,(uint64,bytes32,bytes32[4],uint8,uint8,uint16,uint8,uint8,uint32,uint48,uint48,uint48[4],uint48,uint64,bytes32,string))", legacy: ["report(address,(uint64,bytes32,bytes32[4],uint8,uint8,uint16,uint8,uint8,uint32,uint48,uint48,uint48,uint64,bytes32,string))"] },
     { contract: "8490/AgentMeditationRegistry", fn: "pulse(address,uint48)" },
   ],
   // ERC-8489 (0.9.0): the cell's admission to a market, the anchoring of what it publishes and the disclosure records of its
@@ -104,7 +112,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8523/ACCFStatementRegistry", fn: "issue((bytes32,bytes32,uint8,uint8,uint256,uint256,bytes32,bytes32,uint48,uint48,uint48,bytes32,string,bytes32,(address,address,bytes32,bytes32,bool)[]))" },
     { contract: "8523/ACCFStatementRegistry", fn: "issueBatch((bytes32,bytes32,uint8,uint8,uint256,uint256,bytes32,bytes32,uint48,uint48,uint48,bytes32,string,bytes32,(address,address,bytes32,bytes32,bool)[])[])" },
     { contract: "8523/ACCFStatementRegistry", fn: "revoke(bytes32,bytes32)" },
-    { contract: "8523/ACCFStatementRegistry", fn: "registerPolicy((bytes32,(address,uint8)[],bytes32[],uint48,uint8,uint8,uint8,bool,bytes32,string))" },
+    // 0.1.3 onwards (2.1.3): a policy carries window limits ((uint256,uint48,uint48)[] after maxAge); 0.1.2 did not
+    { contract: "8523/ACCFStatementRegistry", fn: "registerPolicy((bytes32,(address,uint8)[],bytes32[],uint48,(uint256,uint48,uint48)[],uint8,uint8,uint8,bool,bytes32,string))", legacy: ["registerPolicy((bytes32,(address,uint8)[],bytes32[],uint48,uint8,uint8,uint8,bool,bytes32,string))"] },
   ],
   // ERC-8501 (2.0.3): the cell's object record, declared again through the account when what it says changes (the account is
   // the declarant; a declaration confers no control over anything)
@@ -261,10 +270,12 @@ function resolveScope(k: Kernel, entries: ScopeEntry[]): ScopeList {
   for (const e of entries) {
     const target = k.world.address(e.contract);
     const iface: Interface = e.abi ? new Interface(e.abi as string[]) : e.iface ? k.world.ifaceOf(e.iface) : k.world.iface(e.contract);
-    const f = iface.getFunction(e.fn);
-    if (!f) throw new Error(`operator scope: ${e.contract} has no function ${e.fn}`);
-    add(target, f.selector, `${e.contract}.${e.fn}`);
-    if (e.contract === "8434/AIDRegistry" && k.aid.backing) add(k.aid.backing.address, f.selector, `${k.aid.backing.id}.${e.fn}`);
+    // the function as this world's revision of the contract spells it (an entry of an earlier generation: an earlier spelling)
+    const fn = [e.fn, ...(e.legacy ?? [])].find((x) => iface.getFunction(x) !== null);
+    const f = fn ? iface.getFunction(fn) : null;
+    if (!f || !fn) throw new Error(`operator scope: ${e.contract} has no function ${e.fn}${e.legacy?.length ? ` (nor ${e.legacy.join(", ")})` : ""}`);
+    add(target, f.selector, `${e.contract}.${fn}`);
+    if (e.contract === "8434/AIDRegistry" && k.aid.backing) add(k.aid.backing.address, f.selector, `${k.aid.backing.id}.${fn}`);
   }
   return out;
 }

@@ -176,7 +176,7 @@ export const confidential_reexecute: ActCapability = {
 export const confidential_attest: ActCapability = {
   name: "confidential_attest",
   title: "Attest a release as a holder (ERC-8525)",
-  description: "The cell, a holder of the object's key epoch, asks the ledger whether the release still stands — the disclosure authorized, the scope active, the policy version current, the epoch usable, the time within the request, the requester and the audience still holding their capabilities — and attests through its account only then. A refusal sends nothing. Under the test-only profile a release decrypts nothing; the record of what it made available says so.",
+  description: "The cell, a holder of the object's key epoch, asks the ledger whether the release still stands — the disclosure authorized, the scope active, the policy version current, the epoch usable, the time within the request, the requester and the audience still holding their capabilities — and attests through its account only then. A refusal sends nothing. The holder contributes only once the disclosure is RELEASED (ERC-8525 0.2.0): by the attestation that completes the quorum, or, for a holder that attested before the quorum was reached, by calling this again once it is. Under the test-only profile a release decrypts nothing; the record of what it made available says so.",
   action: "act",
   visibility: "operator",
   principal: "cell",
@@ -190,7 +190,8 @@ export const confidential_attest: ActCapability = {
     const gates: Gate[] = [];
     if (!d) gates.push(refused("input", `disclosure ${input.disclosureId.slice(0, 10)}… is unknown`));
     else gates.push(ok("policy", `disclosure ${input.disclosureId.slice(0, 10)}… (${d.statusName}); the release is checked again before the attestation`));
-    const jobId = input.jobId ?? derivedJobId("confidential-attest", { disclosureId: input.disclosureId, holder: node.body.address });
+    // the disclosure's status is part of the job: a holder that attested before the quorum calls again once it is RELEASED, and contributes then
+    const jobId = input.jobId ?? derivedJobId("confidential-attest", { disclosureId: input.disclosureId, holder: node.body.address, status: d?.statusName ?? "unknown" });
     return {
       job: { id: jobId, kind: "confidential", input: { disclosureId: input.disclosureId } },
       gates,

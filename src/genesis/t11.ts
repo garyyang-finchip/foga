@@ -167,11 +167,18 @@ export async function t11(g: Genesis): Promise<void> {
   // --- (11e) the client's view released to B: both holders ask the ledger first, then attest
   await B.execute("T11.B.disclose.client", ledger, k.fheif.encodeRequestDisclosure(d1), { by: "owner" });
   const checks1: string[] = [];
+  const firstPhases: Record<string, string> = {};
   for (const [X, cell, by] of [["B", B, "owner"], ["C", C, "operator"]] as const) {
     const before = await k.fheif.isReleasable(d1Id);
     const r = await attestRelease(ctxOf(cell, by), d1Id, { key: `T11.${X}.attest.client` });
+    firstPhases[X] = r.phase;
     checks1.push(`${X}: ${r.phase}${before.releasable ? " (releasable when asked)" : ` (${before.reasonName})`}`);
   }
+  // ERC-8525 0.2.0 (2.1.3): B attested first and contributed nothing; C's attestation completed the quorum and C contributed;
+  // B contributes now that the disclosure is RELEASED. A replayed run reads the phases of the first run.
+  const lateB = await attestRelease(ctxOf(B, "owner"), d1Id, { key: "T11.B.contribute.client" });
+  const phases = await k.memo<Record<string, string>>("T11.release.phases", async () => ({ ...firstPhases, Blate: lateB.phase }));
+  g.check("T11", "fheif.contribution", phases.B === "attested" && phases.C === "released" && phases.Blate === "contributed", `the release rule of ERC-8525 0.2.0: B attested first and contributed nothing (${phases.B}); C's attestation completed the quorum and C contributed (${phases.C}); B contributed once the disclosure was RELEASED (${phases.Blate}) — no holder contributes before the quorum`);
   const used = await g.wouldRevertCall(B.address, ledger, k.fheif.encodeRequestDisclosure(d1));
   g.check("T11", "fheif.refused", supplierAsks !== null && /NotAuthorized/.test(supplierAsks) && used !== null && /RequestAlreadyUsed/.test(used) && stale !== null && /PolicyVersionMismatch/.test(stale), `refused, nothing sent: C, a supplier, asking for the client's view (${supplierAsks}); the client's request submitted again (${used}); a request under policy version 2 while 1 is current (${stale})`);
   const released = await k.fheif.disclosureOf(d1Id);

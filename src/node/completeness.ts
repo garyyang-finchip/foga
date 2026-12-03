@@ -342,7 +342,8 @@ export async function registrationPlan(node: Node, o: { birth: boolean }): Promi
   const details = keepByCommitment(node, COMPLETENESS_FILES.transitions, record);
   const subject = accountUnitSubject(node.chainId, picture.account);
   const now = await k.completeness.clock();
-  const policyDoc = selfPolicyDocument(picture.account);
+  // the self view as the world's statements registry takes it: with the surplus window on 0.1.3 onwards, without on a 0.1.2 registry attached before 2.1.3 (the document such a cell registered)
+  const policyDoc = selfPolicyDocument(picture.account, { windowLimits: k.completeness.windowLimits });
   const policyUri = keepDocument(node, COMPLETENESS_FILES.policy, policyDoc);
   return {
     account: getAddress(picture.account),
@@ -424,7 +425,7 @@ export async function registrationSteps(node: Node, plan: RegistrationPlan): Pro
   } else notes.push("the account is inside the unit's boundary (its claim)");
   const policy = node.store.getFact<PolicyFact>(COMPLETENESS_FACTS.policy);
   if (!policy || policy.contentHash.toLowerCase() !== plan.policy.contentHash.toLowerCase()) {
-    steps.push({ name: "accf.policy", kind: "plain", by: "owner", route: "direct", build: () => ({ target: k.completeness.statementsAddress, value: 0n, data: k.completeness.encodeRegisterPolicy(policyInputOf(selfPolicyDocument(plan.account), plan.profile.profileId, plan.policy.uri)), label: "registerPolicy(the cell's self view) by the owner" }) });
+    steps.push({ name: "accf.policy", kind: "plain", by: "owner", route: "direct", build: () => ({ target: k.completeness.statementsAddress, value: 0n, data: k.completeness.encodeRegisterPolicy(policyInputOf(selfPolicyDocument(plan.account, { windowLimits: k.completeness.windowLimits }), plan.profile.profileId, plan.policy.uri)), label: "registerPolicy(the cell's self view) by the owner" }) });
   } else notes.push(`the self policy ${policy.policyId.slice(0, 10)}… is registered`);
   return { steps, notes };
 }

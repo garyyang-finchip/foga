@@ -1,12 +1,12 @@
 {
   "schema": "foga.world/1",
-  "worldId": "anvil-31337-20261201T064251Z",
+  "worldId": "anvil-31337-20261203T155821Z",
   "name": "local",
   "network": "anvil",
   "chainId": 31337,
   "mode": "deployed",
-  "bundleHash": "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a",
-  "batch": "2026-12-01T06:42:51.870Z",
+  "bundleHash": "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea",
+  "batch": "2026-12-03T15:58:21.059Z",
   "forkSourceBlock": null,
   "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "identity8004": {
@@ -48,6 +48,7 @@
       "txHash": "0x7da94e18fe0cd13ddaeaa96e126611968d0101befb82c41ab7f5327d6164d224",
       "block": 1,
       "args": [],
+      "lock": "2026-12-03",
       "note": "LOCAL stand-in for the ERC-8004 Identity Registry; public worlds attach the official registry instead"
     },
     "8338/SkillToken": {
@@ -58,7 +59,8 @@
       "args": [
         "FOGA Skill",
         "FSKL"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8414/TaskToken": {
       "address": "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0",
@@ -68,21 +70,24 @@
       "args": [
         "FOGA Task",
         "FTSK"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8414/HashlockVerifier": {
       "address": "0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9",
       "bundleKey": "task-token-standard:HashlockVerifier",
       "txHash": "0xd225f3cbaf740887d38fb6c70dab9ea3f1986b8836f131c42ba97c0b9cde91ee",
       "block": 4,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8419/KYASchemeRegistry": {
       "address": "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9",
       "bundleKey": "kya-standard:KYASchemeRegistry",
       "txHash": "0x581bc0d958ad9840491f6b1d3e70d888296ad48847f9052cb88d3a606cc1e950",
       "block": 5,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8419/KYARegistry": {
       "address": "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707",
@@ -91,7 +96,8 @@
       "block": 6,
       "args": [
         "0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8419/KYAPolicyRegistry": {
       "address": "0x0165878A594ca255338adfa4d48449f69242Eb8F",
@@ -100,7 +106,8 @@
       "block": 7,
       "args": [
         "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8419/ValidationRegistry8004": {
       "address": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
@@ -110,6 +117,7 @@
       "args": [
         "0x5FbDB2315678afecb367f032d93F642f64180aa3"
       ],
+      "lock": "2026-12-03",
       "note": "spec-conforming ERC-8004 Validation Registry companion from kya-standard, bound to the world's identity registry"
     },
     "8419/KYABridge8004": {
@@ -121,7 +129,8 @@
         "0x5FC8d32690cc91D4c39d9d3abcBD16989F875707",
         "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853",
         "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8419/Groth16Verifier": {
       "address": "0x8A791620dd6260079BF849Dc5567aDC3F2FdC318",
@@ -129,6 +138,7 @@
       "txHash": "0x4bec48c987eca96baad0efd3af022dee1ed7ab5d1e382e083b30372ba9e81bdf",
       "block": 10,
       "args": [],
+      "lock": "2026-12-03",
       "note": "credential-pattern ZK-KYA verifier (kya_public_v1 circuit)"
     },
     "8419/Groth16KYAVerifierAdapter": {
@@ -141,7 +151,8 @@
         "0x1de029c3b70d5efa4af25f0d1ffb02831eb7c0d9f5a02f3c781d216e2c54b5e8",
         2592000,
         1
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8434/AIDRegistry": {
       "address": "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e",
@@ -151,14 +162,16 @@
       "args": [
         7776000,
         31536000
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8436/ACDFPolicyRegistry": {
       "address": "0xA51c1fc2f0D1a1b8494Ed1FE312d7C3a78Ed91C0",
       "bundleKey": "acd-framework:ACDFPolicyRegistry",
       "txHash": "0xc9c1d45765e637d418f03ef8d6ab3b562dd98460a107b4e051debd1d37c8a8fc",
       "block": 13,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8436/ACDFRegistry": {
       "address": "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82",
@@ -167,7 +180,8 @@
       "block": 14,
       "args": [
         "0xA51c1fc2f0D1a1b8494Ed1FE312d7C3a78Ed91C0"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8444/ARDOnchainRegistry": {
       "address": "0x9A676e781A523b5d0C0e43731313A708CB607508",
@@ -175,6 +189,7 @@
       "txHash": "0x1fd2d101759ee90f0269e6a52b577ade48fe29646f2464deb912e64e0bb1df40",
       "block": 15,
       "args": [],
+      "lock": "2026-12-03",
       "note": "owner = deployer; the four kinds are registered by the wiring step"
     },
     "8444/SkillAdapter": {
@@ -182,14 +197,16 @@
       "bundleKey": "ard-onchain-framework:SkillAdapter",
       "txHash": "0xf190cced02ebad20b6a5a1d2334fa9eeb1b3547c9bf026f971ced84f722173cc",
       "block": 16,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8444/TaskAdapter": {
       "address": "0x959922bE3CAee4b8Cd9a407cc3ac1C251C2007B1",
       "bundleKey": "ard-onchain-framework:TaskAdapter",
       "txHash": "0x68366620ac8447780fdea43047b8e36d588d6ebcf3785709309981cdd915aa31",
       "block": 17,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8444/AgentAdapter": {
       "address": "0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE",
@@ -199,6 +216,7 @@
       "args": [
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
       ],
+      "lock": "2026-12-03",
       "note": "bound to the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to ARD's own fixture registry — see worlds/sepolia.json)"
     },
     "8444/RegistryAdapter": {
@@ -206,7 +224,8 @@
       "bundleKey": "ard-onchain-framework:RegistryAdapter",
       "txHash": "0x89aac0cb122d8f2541dc1423c328b34dc4ed3020537c9144bc400c5c18b83a4a",
       "block": 19,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8447/SpecValidator": {
       "address": "0x3Aa5ebB10DC797CAC828524e59A333d0A371443c",
@@ -214,17 +233,19 @@
       "txHash": "0x6fee8210a8c37cd730ce6ef810c0d4df9f820977dbd469731bab48beca9fe34c",
       "block": 20,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library"
     },
     "8447/LifecycleLib": {
       "address": "0xc6e7DF5E7b4f2A278906862b61205850344D4e7d",
       "bundleKey": "swarm-ai-framework:LifecycleLib",
-      "txHash": "0x23cd5fc8b2e3eb7954b73346b106213c15032865e11c27f0834241eb93060814",
+      "txHash": "0x1261a906217a4bec6c72438e0f17830694d9b0d8130e79caf89a998ede33768b",
       "block": 21,
       "args": [],
       "libraries": {
         "SpecValidator": "0x3Aa5ebB10DC797CAC828524e59A333d0A371443c"
       },
+      "lock": "2026-12-03",
       "note": "external library, links SpecValidator"
     },
     "8447/MembershipLib": {
@@ -233,20 +254,22 @@
       "txHash": "0xcbcb25c4f05a2d01b52fe56ceeb7bdb9e94dbbf91d6f3c7e3e1e27011f7563df",
       "block": 22,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library"
     },
     "8447/ResourceLib": {
       "address": "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1",
       "bundleKey": "swarm-ai-framework:ResourceLib",
-      "txHash": "0x8f9ad283e935fb757b0ee48df629dabd144474d961bed534b620ba3eff2fb280",
+      "txHash": "0xfed06a31e80eeb43eccc15e37b0dc9d1594263639c5a6ac8f328b748270a0f23",
       "block": 23,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library"
     },
     "8447/SwarmRegistry": {
       "address": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
       "bundleKey": "swarm-ai-framework:SwarmRegistry",
-      "txHash": "0x963a6c87938ef9a1597e71d4cb2746a6d6af79297777c0437ae5d82b37a2d32b",
+      "txHash": "0x96e12b06db9a58af576d5285b8766b09ad4559afd73e94fb9ff4b02890d2ff2d",
       "block": 24,
       "args": [
         [],
@@ -257,161 +280,183 @@
         "MembershipLib": "0x59b670e9fA9D0A427751Af201D676719a970857b",
         "ResourceLib": "0x4ed7c70F96B99c776995fB64377f0d4aB3B0e1C1"
       },
+      "lock": "2026-12-03",
       "note": "constructed with no resource kinds, as upstream did on Sepolia"
     },
     "8447/AllowlistEligibility": {
       "address": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
       "bundleKey": "swarm-ai-framework:AllowlistEligibility",
-      "txHash": "0x82410ec36c1b37419ae83d3e1a5057f4620f1bdba4e1bdb67c1a4d1d1806f1bf",
+      "txHash": "0x7b562ed23cbc90d27f0c4276d428c208fdd0b8edc495ddaec3cfc9a9ed4144db",
       "block": 25,
       "args": [
         "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8447/ERC8004Eligibility": {
       "address": "0x4A679253410272dd5232B3Ff7cF5dbB88f295319",
       "bundleKey": "swarm-ai-framework:ERC8004Eligibility",
-      "txHash": "0x516342ded6d065d838c6a0d19263195d0f2fef25f1aa3134ab018c45f01264ce",
+      "txHash": "0x0a540d2c6fd49fb0d96416ed62caf4f2f499bb89d342503b54f955e7c7bca86c",
       "block": 26,
       "args": [
-        "0x5FbDB2315678afecb367f032d93F642f64180aa3"
-      ]
+        "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+        "100000000000000",
+        "10000000000000",
+        120
+      ],
+      "lock": "2026-12-03",
+      "note": "v0.5 (ERC-8447 revision 2.5): a bonded declaration per swarm that counts after the maturity (params.swarm)"
     },
     "8447/IdentityStateEligibility": {
       "address": "0x7a2088a1bFc9d81c55368AE168C2C02570cB814F",
       "bundleKey": "swarm-ai-framework:IdentityStateEligibility",
-      "txHash": "0x7f7a6d01280931c2b04b7b9b4f28ff6ac35aba34d4a451bea5a9e8d7b9bcd2a9",
+      "txHash": "0xb633cec3de638225cdb2a6de223f005e56d6e2ea62a51fa43bbf6350a73f6a51",
       "block": 27,
       "args": [
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8447/SwarmTenderAdapter": {
       "address": "0x09635F643e140090A9A8Dcd712eD6285858ceBef",
       "bundleKey": "swarm-ai-framework:SwarmTenderAdapter",
-      "txHash": "0xcc426e535568cfe7bc743c1207a18beb135eb84c75a6bab28b5d4d12dd403341",
+      "txHash": "0x0c0142df45cc99f97131132fea531ef24142626b233344367ff63369345f7ddf",
       "block": 28,
       "args": [
         "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44",
         "0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8454/AUFUnitRegistry": {
       "address": "0xc5a5C42992dECbae36851359345FE25997F5C42d",
       "bundleKey": "aifi-unit-framework:AUFUnitRegistry",
-      "txHash": "0x9f6e0639be8d7a36535268abcf26be8dc94f47d2317265483a441c2d9769f4a0",
+      "txHash": "0xb2576cdf18cd264a61166a191d23c981f0e695b4d59f4ba49d90641c49255db3",
       "block": 29,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8454/AUFAssertionRegistry": {
       "address": "0x67d269191c92Caf3cD7723F116c85e6E9bf55933",
       "bundleKey": "aifi-unit-framework:AUFAssertionRegistry",
-      "txHash": "0x55db9843b4a22f0a4fe5775918c1d50cd2f85e27a179a5fc45962c5b25bdd21c",
+      "txHash": "0x978d708f8d7b4984d3d2834baf1d745141f6f507771307ea8c7315891012b97c",
       "block": 30,
       "args": [
         "0xc5a5C42992dECbae36851359345FE25997F5C42d"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8468/ASFEvaluation": {
       "address": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
       "bundleKey": "agent-safety-framework:ASFEvaluation",
-      "txHash": "0x9293e2f9666e26b76239a9c63e52c8e0c79fea59adcfeae004d757ad19bf00e8",
+      "txHash": "0x0668e2c65e8d7b9b426e7ee3bd914d6dfea21e6f3346f12e6b29e1d70dfd4146",
       "block": 31,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library"
     },
     "8468/ASFLifecycle": {
       "address": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690",
       "bundleKey": "agent-safety-framework:ASFLifecycle",
-      "txHash": "0x28222bd17544f6b562241c23673728b66f52fad165b997a97681fac7bd429f76",
+      "txHash": "0x23fa50b5ea6dcffb4d3221471d920b1ce956f401baec11ab7e90d9b7fc6dc3eb",
       "block": 32,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library, links ASFEvaluation"
     },
     "8468/ASFSpecificationRegistry": {
       "address": "0x84eA74d481Ee0A5332c457a4d796187F6Ba67fEB",
       "bundleKey": "agent-safety-framework:ASFSpecificationRegistry",
-      "txHash": "0x833cf5487b4ff211cc30bd7785b188e1fab8984af56a8642a6e4365227f22770",
+      "txHash": "0xaceac1d4d1dfbe906a5800a0dd72c604fd0daddee0938c7d28c48f4b37b8f4a5",
       "block": 33,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8468/ASFBindingRegistry": {
       "address": "0x9E545E3C0baAB3E08CdfD552C960A1050f373042",
       "bundleKey": "agent-safety-framework:ASFBindingRegistry",
-      "txHash": "0xe6c5d98b5c0bdc8dac5852f9301edf49e9e76e20adecd6168c415489c411b4cd",
+      "txHash": "0x3a8ae453484ba8f9fa8ebc614fcc32c6f15eed05395095852bf924c8fa43e7b6",
       "block": 34,
       "args": [],
       "libraries": {
         "ASFEvaluation": "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E",
         "ASFLifecycle": "0xc3e53F4d16Ae77Db1c982e75a937B9f60FE63690"
       },
+      "lock": "2026-12-03",
       "note": "links ASFEvaluation and ASFLifecycle"
     },
     "8471/ADRFPolicyRegistry": {
       "address": "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9",
       "bundleKey": "ai-dispute-resolution:ADRFPolicyRegistry",
-      "txHash": "0xf610b3bb050a6695dc62bb50d8268b3ebd10d1ee2229d75341c19a5775fe0241",
+      "txHash": "0x8b34fd815d4b4e6d6253ac45d5c6de9de824ad63abc527732531c1835c1e5cbc",
       "block": 35,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8471/ADRFBindingModule": {
       "address": "0x1613beB3B2C4f22Ee086B2b38C1476A3cE7f78E8",
       "bundleKey": "ai-dispute-resolution:ADRFBindingModule",
-      "txHash": "0x6198d4d25af4c6464f1e44925b483bcdcfcb6d46a77dfd1e781b3e254163bed9",
+      "txHash": "0x16488c24b9d22feda2896e1ccd780d7e1419d3a385693921a3b7afb5447e4a39",
       "block": 36,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFFilingModule": {
       "address": "0x851356ae760d987E095750cCeb3bC6014560891C",
       "bundleKey": "ai-dispute-resolution:ADRFFilingModule",
-      "txHash": "0x1e28ca27ac354ea89c56765344bd621635b3a01ea1d25bf46b6caff8b0497ccd",
+      "txHash": "0xf4997f1c106de5718003c5282fa5857ea347d4ffb27842ac27a3f6d2faaed0b0",
       "block": 37,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFResolutionModule": {
       "address": "0xf5059a5D33d5853360D16C683c16e67980206f36",
       "bundleKey": "ai-dispute-resolution:ADRFResolutionModule",
-      "txHash": "0xe92d815c956cb259e458f931db0fb598883be63ced391a2c3de1d71ca3694e86",
+      "txHash": "0x527d6e075be2aef8f718adcc7c72faf3c279a72b12d6a636ba7b3a82381067af",
       "block": 38,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFDecisionModule": {
       "address": "0x95401dc811bb5740090279Ba06cfA8fcF6113778",
       "bundleKey": "ai-dispute-resolution:ADRFDecisionModule",
-      "txHash": "0x8c071ef2e84f592b9092446f905d7b3300d5f0af38d4e320dc8b7dbebe59fc94",
+      "txHash": "0x00e3144f599972190162804816217d6435b3fa89664513181e8570723e50f460",
       "block": 39,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFRecordModule": {
       "address": "0x998abeb3E57409262aE5b751f60747921B33613E",
       "bundleKey": "ai-dispute-resolution:ADRFRecordModule",
-      "txHash": "0xc0fa1629859e4ba708c869be53f803b49f9dd6eab81401f1c8568edee199bcda",
+      "txHash": "0x52465d73ddcc13a73e46630d88fd5b0845c41929e27a7f67094283f507eb566e",
       "block": 40,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFOutcomeModule": {
       "address": "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49",
       "bundleKey": "ai-dispute-resolution:ADRFOutcomeModule",
-      "txHash": "0xf1622391c184767469dbb3ad218ae928fad2ce592b1440f2f3296882e9c873de",
+      "txHash": "0x6f0244d6d6b5fc471827df1c5b758fbb088d6b6cd2bfa29a2f93b77411dfdedb",
       "block": 41,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFDisputeRegistry": {
       "address": "0x4826533B4897376654Bb4d4AD88B7faFD0C98528",
       "bundleKey": "ai-dispute-resolution:ADRFDisputeRegistry",
-      "txHash": "0x8978804a0f2468ca685b1bb64c4140884a14340947557475aa9c1c29e1f1fe86",
+      "txHash": "0xecdd495b686f68ba694a10d42eb530d19106a5446b34d398a5c4728974df167e",
       "block": 42,
       "args": [
         "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9",
@@ -422,310 +467,346 @@
         "0x998abeb3E57409262aE5b751f60747921B33613E",
         "0x70e0bA845a1A0F2DA3359C97E0285013525FFC49"
       ],
+      "lock": "2026-12-03",
       "note": "router over six delegatecall modules (each unit fits Sepolia's per-transaction gas cap)"
     },
     "8471/DuplicateSettlementVerifier": {
       "address": "0x99bbA657f2BbC93c02D617f8bA121cB8Fc104Acf",
       "bundleKey": "ai-dispute-resolution:DuplicateSettlementVerifier",
-      "txHash": "0xa2dc5dfed878be5bb888ef04732be323118d63a69df289e1cdc2742d5b6b5a1a",
+      "txHash": "0xbfc99f474df3ffe9d4c36b0571133ec4cd7022df3298a087bfb4ab86fba24141",
       "block": 43,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8471/DeclaredVersionVerifier": {
       "address": "0x0E801D84Fa97b50751Dbf25036d067dCf18858bF",
       "bundleKey": "ai-dispute-resolution:DeclaredVersionVerifier",
-      "txHash": "0xcdf484b170ee6ddc5bc86cb157a117a8f9c8ce1231d0ae3834708b380be63ef0",
+      "txHash": "0x62d6f43af76dc0c9cc9722c253d26f6322857ec971a506d132c9fa2b502f93ec",
       "block": 44,
-      "args": []
+      "args": [],
+      "lock": "2026-12-03"
     },
     "8471/AttestorQuorumRule": {
       "address": "0x8f86403A4DE0BB5791fa46B8e795C547942fE4Cf",
       "bundleKey": "ai-dispute-resolution:AttestorQuorumRule",
-      "txHash": "0x0d5dd23eeabe9daf9976ff51de162bb25188606a78cdfa99c4ceec530660e9a3",
+      "txHash": "0x6a482996370afdb4c042a8b772e41ab3ac4832de46e47bb9a3e85ed3746089ac",
       "block": 45,
-      "args": []
+      "args": [
+        "0x4826533B4897376654Bb4d4AD88B7faFD0C98528"
+      ],
+      "lock": "2026-12-03",
+      "note": "the reference attestor rule, built for the world's dispute registry (revision 5 onwards: it reads the case's clock and sub-questions there)"
     },
     "8471/ADRFACDFBridge": {
       "address": "0x9d4454B023096f34B160D6B654540c56A1F81688",
       "bundleKey": "ai-dispute-resolution:ADRFACDFBridge",
-      "txHash": "0x3082febb438702c35a0eed9ad968e34156ffda684110d59f6dedd3aacc57bab9",
+      "txHash": "0xb10556ba1a773868b46b6ef67b33931f74a4dcb63caa0d02a664e3c8e1f993eb",
       "block": 46,
       "args": [
         "0x4826533B4897376654Bb4d4AD88B7faFD0C98528",
         "0x0DCd1Bf9A1b36cE34237eEaFef220932846BCD82"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8471/ADRFServiceEscrow": {
       "address": "0x5eb3Bc0a489C5A8288765d2336659EbCA68FCd00",
       "bundleKey": "ai-dispute-resolution:ADRFServiceEscrow",
-      "txHash": "0xdcc802f5fd828cb700519d2e8ac9ca04f7d032f802284697813d14cbe4fd9e4e",
+      "txHash": "0x894ce7ab3ad85097e720a192520a7adb214ecc9db8c682e7b36a3e3d7a7a3399",
       "block": 47,
       "args": [
         "0x4826533B4897376654Bb4d4AD88B7faFD0C98528"
       ],
+      "lock": "2026-12-03",
       "note": "service escrow example (obligation source + executor); bound to a policy by the genesis runner"
     },
     "8490/AgentMeditationRegistry": {
       "address": "0x36C02dA8a0983159322a80FFE9F24b1acfF8B570",
       "bundleKey": "agent-meditation-mechanism:AgentMeditationRegistry",
-      "txHash": "0x0bdd8772e5bf82754b0b2c7128ec641a5dda1a76e099fc23e6259a5652970d74",
+      "txHash": "0xf79d3eadeecbd55c206e86053c1ad69352e36f0dd9be2d6e96385aa95fca74be",
       "block": 48,
       "args": [],
+      "lock": "2026-12-03",
       "note": "Agent Meditation Mechanism registry (no constructor arguments; clock mode=timestamp)"
     },
     "8489/AIFPParadigmRegistry": {
       "address": "0x809d550fca64d94Bd9F66E60752A544199cfAC3D",
       "bundleKey": "aif-paradigm:AIFPParadigmRegistry",
-      "txHash": "0xe32e529fe025c79afd7f70f51150c2b3b4a621dec7c872c8e5295092a00793b0",
+      "txHash": "0xd6ce5c68ab14d32ba8a3e2e352d2ecdaf66dda2c166f3dba3001ffbb13d24240",
       "block": 49,
       "args": [],
+      "lock": "2026-12-03",
       "note": "Agent Information Flow Paradigm: paradigm registry (clock mode=timestamp)"
     },
     "8489/AIFPCompositeVerifier": {
       "address": "0x4c5859f0F772848b2D91F1D83E2Fe57935348029",
       "bundleKey": "aif-paradigm:AIFPCompositeVerifier",
-      "txHash": "0x92658bafab6aa000e9c0fad6d506d92002d73a9aebaa8b2b991f3a0ccbd426e3",
+      "txHash": "0x7bfc23e6ed83e4f5651c84eabac57debe3218c1d5e55c98f1111d9e6f4becddc",
       "block": 50,
       "args": [],
-      "note": "the composite predicate verifier (leaf calls bounded to LEAF_GAS_LIMIT)"
+      "lock": "2026-12-03",
+      "note": "the composite predicate verifier (every leaf call given leafGasLimit() in full, or the evaluation fails without an outcome)"
     },
     "8489/AIFPChannelRegistry": {
       "address": "0x1291Be112d480055DaFd8a610b7d1e203891C274",
       "bundleKey": "aif-paradigm:AIFPChannelRegistry",
-      "txHash": "0xd5fd5fc073d4d5e3c2108247bb7120ccfdf20725c16be7512c66265ad845e8ed",
+      "txHash": "0x188b20c7cca7ee55970121b16be65d5c520179ca10ce03b4c07eaf825a2bfd90",
       "block": 51,
       "args": [
         "0x809d550fca64d94Bd9F66E60752A544199cfAC3D"
       ],
+      "lock": "2026-12-03",
       "note": "the channel registry; the wiring step links the participation registry"
     },
     "8489/AIFPParticipationRegistry": {
       "address": "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154",
       "bundleKey": "aif-paradigm:AIFPParticipationRegistry",
-      "txHash": "0xe9b63d5e29193350ad8d82529e72e52a7f97e92ceaa442298d365aaed89ed3ec",
+      "txHash": "0x1365c5137bd647a83e048513f5555e7e5317478eb4f8306fa197e17c4b857fd0",
       "block": 52,
       "args": [
         "0x1291Be112d480055DaFd8a610b7d1e203891C274",
         "0x809d550fca64d94Bd9F66E60752A544199cfAC3D",
         "0x4c5859f0F772848b2D91F1D83E2Fe57935348029"
-      ]
+      ],
+      "lock": "2026-12-03"
     },
     "8489/AIFPEventAnchor": {
       "address": "0xb7278A61aa25c888815aFC32Ad3cC52fF24fE575",
       "bundleKey": "aif-paradigm:AIFPEventAnchor",
-      "txHash": "0x0a7df1a2cee02557a0753c9474cb75abb9a44d4ff8c1ba7796cf5fe253165f2a",
+      "txHash": "0xe9711adc70c1f8a297300412e0df7bf62a7e11cd4de6ddfa90e36ea72d66691a",
       "block": 53,
       "args": [
         "0x1291Be112d480055DaFd8a610b7d1e203891C274",
         "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154"
       ],
+      "lock": "2026-12-03",
       "note": "the event-anchor profile: a cell anchors what it publishes"
     },
     "8489/AIFPObjectionWindow": {
       "address": "0xCD8a1C3ba11CF5ECfa6267617243239504a98d90",
       "bundleKey": "aif-paradigm:AIFPObjectionWindow",
-      "txHash": "0x30eefe5e61820d8b343e1fa7b329a126351846fcfa9214029defedf7a65c5a3e",
+      "txHash": "0xef043a2442016a1ec695a740ffe635863f7dba6294fdcc5bf8dea0b6364f5fe6",
       "block": 54,
       "args": [
         "0x1291Be112d480055DaFd8a610b7d1e203891C274",
         "0x5f3f1dBD7B74C6B46e8c44f98792A1dAf8d69154"
       ],
+      "lock": "2026-12-03",
       "note": "companion (objection-window profile); not used by FOGA's paradigms in 0.9.0"
     },
     "8489/AIFPSubjectSet": {
       "address": "0x82e01223d51Eb87e16A03E24687EDF0F294da6f1",
       "bundleKey": "aif-paradigm:AIFPSubjectSet",
-      "txHash": "0x9246590476939ee2fdb264deb140e3ac4997919d239c38ba60c7f6bde331a3ce",
+      "txHash": "0x0e8aa0d6be99c3c0e882094b94196edb9d337c46e8c84922f0316bfa420fafbc",
       "block": 55,
       "args": [
         "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
       ],
+      "lock": "2026-12-03",
       "note": "an allowlist subject set owned by the deployer; not used by FOGA's paradigms"
     },
     "8489/FogaIdentityVerifier": {
       "address": "0x2bdCC0de6bE1f7D2ee689a0342D76F52E8EFABa3",
       "bundleKey": "foga:FogaIdentityVerifier",
-      "txHash": "0xdbe2bca9b12a9a002c4db35a6b8d9cf7f6f93e785af053fce7a229bbb7bc3cd2",
+      "txHash": "0x3bb683edffe0916305771bd3586a93c3f0565d54dc415774fd4e1b2520c0f5eb",
       "block": 56,
       "args": [
         "0x5FbDB2315678afecb367f032d93F642f64180aa3",
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
       ],
+      "lock": "2026-12-03",
       "note": "FOGA's identity predicate verifier (ERC-8489 kind 7): the subject's account owns an ERC-8004 identity in the world's registry and its ERC-8434 anchor is ACTIVE"
     },
     "8501/GEOFRegistry": {
       "address": "0x7969c5eD335650692Bc04293B07F5BF2e7A673C0",
       "bundleKey": "geo-framework:GEOFRegistry",
-      "txHash": "0x464dddff35575ebc8b59ab00f3315e0ca029300348b380fa47da45ad6a86524c",
+      "txHash": "0x60328f5a18e7f5ad104ed484d20d29168fa103b7890433e1e37045b11a448092",
       "block": 57,
       "args": [],
+      "lock": "2026-12-03",
       "note": "Generative Engine Optimization Framework registry (no constructor arguments; clock mode=timestamp)"
     },
     "8506/AITORecords": {
       "address": "0x7bc06c482DEAd17c0e297aFbC32f6e63d3846650",
       "bundleKey": "ai-inference-token:AITORecords",
-      "txHash": "0xd3a1739d6979a91361b25d895d2df39227885bcd21b2b4914bb7fcfb2dd675a6",
+      "txHash": "0x4ca2bac8ae7d34754fa5864d0e1804b8f3d45e90e36cb6c67ef507a862af1893",
       "block": 58,
       "args": [],
+      "lock": "2026-12-03",
       "note": "AITO supplier records (no constructor arguments)"
     },
     "8506/AITOLedger": {
       "address": "0xc351628EB244ec633d5f21fBD6621e1a683B1181",
       "bundleKey": "ai-inference-token:AITOLedger",
-      "txHash": "0xbde82633f66112be58a3a65ddfaec2097942db2959f3cfd9175dc9fede01a8fe",
+      "txHash": "0x3f02a3e54b10310261b6eae479cd6c13a135e18999e537d60921f06d66298f2f",
       "block": 59,
       "args": [],
+      "lock": "2026-12-03",
       "note": "AITO reference ledger: series, issuance, holds and claims (stock-quota shape; EIP-712 domain AITO/1)"
     },
     "8507/AAFRegistry": {
       "address": "0xFD471836031dc5108809D173A067e8486B9047A3",
       "bundleKey": "agent-allowlist-framework:AAFRegistry",
-      "txHash": "0x39400fbd2805756f5795ab62bd3d5abf7a4e2334d03846d5776baf0563238d97",
+      "txHash": "0x39fbe8b96ee7472e1793ff549781ea1e955c430f29e7529ebb3e95628b10fd8a",
       "block": 60,
       "args": [],
+      "lock": "2026-12-03",
       "note": "AAF list registry (no constructor arguments)"
     },
     "8507/AAFGuard": {
       "address": "0xcbEAF3BDe82155F56486Fb5a1072cb8baAf547cc",
       "bundleKey": "agent-allowlist-framework:AAFGuard",
-      "txHash": "0xc09fa356e4aa1d1f75d2988e29e9142de15fc75cd4bc3ee5e0773f76f5469774",
+      "txHash": "0xee814589b450879baafdc297c10c883b3f325c4e9207950469434e486ec33042",
       "block": 61,
       "args": [],
+      "lock": "2026-12-03",
       "note": "AAF guard: adopt, amend, assess, enforce, admissionOf (no constructor arguments)"
     },
     "8507/AAFBoundAnchorRelation": {
       "address": "0x1429859428C0aBc9C2C47C8Ee9FBaf82cFA0F20f",
       "bundleKey": "agent-allowlist-framework:AAFBoundAnchorRelation",
-      "txHash": "0xf0963d7bf19683cf9504f59c62200b71a0cdee00911222a5c0b1980de4b09b5f",
+      "txHash": "0x865e86b889f19c81aa78e7f47753606ec19b7d18bd2001f7857851d6447275b0",
       "block": 62,
       "args": [
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
       ],
+      "lock": "2026-12-03",
       "note": "relation source: the anchor bound to an agent identity, over the world's ERC-8434 AIDRegistry (on Sepolia the upstream instance is bound to AAF's own fixture registry)"
     },
     "8507/FogaIdentityEvaluator": {
       "address": "0xB0D4afd8879eD9F52b28595d31B441D079B2Ca07",
       "bundleKey": "foga:FogaIdentityEvaluator",
-      "txHash": "0x243713bdf4bbf81a5686ca0ff389453ae3c4b2ed0d406221e6d7d1092b221404",
+      "txHash": "0x442ee600bbf72330c05c607807616d35efb8a8e3df06d44dc99343db6d5d9a7e",
       "block": 63,
       "args": [
         "0x5FbDB2315678afecb367f032d93F642f64180aa3",
         "0xB7f8BC63BbcaD18155201308C8f3540b07f84F5e"
       ],
+      "lock": "2026-12-03",
       "note": "FOGA's ERC-8507 evaluator: the subject account owns an agent in the world's ERC-8004 registry (rules registered, active, bound over the world's ERC-8434 registry); the allow list of a cell's default admission"
     },
     "8523/ACCFManifestLib": {
       "address": "0x162A433068F51e18b7d13932F27e66a3f99E6890",
       "bundleKey": "ai-cell-completeness:ACCFManifestLib",
-      "txHash": "0xa75eac9f00c4c0e40c979bde9fcdaef143292badd98ef8719b61a495e21fab3c",
+      "txHash": "0xf3455241da7d588dda622797c53dc299461004abe0926ed07e92aaa5e7e0db82",
       "block": 64,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library (manifest roots, dependency closures, digests)"
     },
     "8523/ACCFGrantLib": {
       "address": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
       "bundleKey": "ai-cell-completeness:ACCFGrantLib",
-      "txHash": "0xd22dc92bcc9e2841372801cd66034de5fcd50579b0b537b14f916a06da6cbe5a",
+      "txHash": "0xf164b06f80e9900d52c9e20f22bf1b9d483a4ab754aa23650e14db248bd7147f",
       "block": 65,
       "args": [],
+      "lock": "2026-12-03",
       "note": "external library (operator grants)"
     },
     "8523/ACCFUnitRegistry": {
       "address": "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
       "bundleKey": "ai-cell-completeness:ACCFUnitRegistry",
-      "txHash": "0x219d1b5db712ac391481c36c698fc9ee64b1ef06e3e610799ae2f7b1b1dbab46",
+      "txHash": "0x8df39ebaf2c992e789c8448596bb25fc6d99f848344b9b02d14eb0445d4a7fb4",
       "block": 66,
       "args": [],
       "libraries": {
         "ACCFGrantLib": "0x922D6956C99E12DFeB3224DEA977D0939758A1Fe",
         "ACCFManifestLib": "0x162A433068F51e18b7d13932F27e66a3f99E6890"
       },
+      "lock": "2026-12-03",
       "note": "ACCF unit registry: descriptors, manifests, membership, control, succession; links ACCFManifestLib and ACCFGrantLib; clock mode=timestamp"
     },
     "8523/ACCFProfileRegistry": {
       "address": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d",
       "bundleKey": "ai-cell-completeness:ACCFProfileRegistry",
-      "txHash": "0x9b65cc0bd1a4ac33f019128be6518a027e8d20061912811becc95a5a36e36447",
+      "txHash": "0x28d1d917611f3333b846a3f9c8249398d4c03b309e2bab5bb23e0d0898695eee",
       "block": 67,
       "args": [],
+      "lock": "2026-12-03",
       "note": "ACCF profile registry (no constructor arguments)"
     },
     "8523/ACCFStatementRegistry": {
       "address": "0xdbC43Ba45381e02825b14322cDdd15eC4B3164E6",
       "bundleKey": "ai-cell-completeness:ACCFStatementRegistry",
-      "txHash": "0x63dacf79187341d4a9dd9bca37dfea9842a676333680e44e1a0b461c55a77a9f",
+      "txHash": "0xaf5966dca0a28f9681be129f339b0570b377880063d64234cd0e66cd8b050ff7",
       "block": 68,
       "args": [
         "0x5081a39b8A5f0E35a8D959395a630b68B74Dd30f",
         "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d"
       ],
+      "lock": "2026-12-03",
       "note": "ACCF statement registry over the world's unit and profile registries; clock mode=timestamp"
     },
     "8523/ACCFAdapter8419": {
       "address": "0x04C89607413713Ec9775E14b954286519d836FEf",
       "bundleKey": "ai-cell-completeness:ACCFAdapter8419",
-      "txHash": "0x5b5b36b30ee6bfe616ce648ff3f325937d4e21a6f8078b7876a71246e836d51d",
+      "txHash": "0x246b2d48a826f74f8cad525b5a7bf433c41651cb65d9748a55d01241c897f0af",
       "block": 69,
       "args": [],
+      "lock": "2026-12-03",
       "note": "evidence adapter: one ERC-8419 assertion"
     },
     "8523/ACCFAdapter8468": {
       "address": "0x4C4a2f8c81640e47606d3fd77B353E87Ba015584",
       "bundleKey": "ai-cell-completeness:ACCFAdapter8468",
-      "txHash": "0xea19e4f71d7caa42f0285b6c765480207430da5fb060d57e0d01a7b28deb626d",
+      "txHash": "0x6983dba4452d28f6f37d237a9b9ac2ce259dea7aa3f893847d900509a6268f10",
       "block": 70,
       "args": [],
+      "lock": "2026-12-03",
       "note": "evidence adapter: one ERC-8468 binding"
     },
     "8523/ACCFAdapter8490": {
       "address": "0x21dF544947ba3E8b3c32561399E88B52Dc8b2823",
       "bundleKey": "ai-cell-completeness:ACCFAdapter8490",
-      "txHash": "0x3698767dc8ff0357dca336a3746ecb748587a2501550b87f6d4992a7d4ad61e3",
+      "txHash": "0x2a84c792c0799c4cc8b1488ceec4eb581c5f70ba0972baf8eabe178147c48a69",
       "block": 71,
       "args": [],
+      "lock": "2026-12-03",
       "note": "evidence adapter: an ERC-8490 maintenance state"
     },
     "8525/FHEIFRegistry": {
       "address": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2",
       "bundleKey": "fhe-interaction-framework:FHEIFRegistry",
-      "txHash": "0x524e66661e8954e38071376957091fb02079ce93fd47e553acb7676117b9466f",
+      "txHash": "0x09a8f0cc5eebbcc674b700fbee2f1c0b8c12325816f7faf864bbd152fc67bf92",
       "block": 72,
       "args": [],
+      "lock": "2026-12-03",
       "note": "FHE-IF registry: evaluation profiles and keys (no constructor arguments)"
     },
     "8525/FHEIFLedger": {
       "address": "0xD8a5a9b31c3C0232E196d518E89Fd8bF83AcAd43",
       "bundleKey": "fhe-interaction-framework:FHEIFLedger",
-      "txHash": "0xc6299c8a51f09cc60269da6eef8e95a2c741d84085c07331cfa5d6814871f4b1",
+      "txHash": "0x138240b9303e0c0d8d0f708d5f48ed4b9ead6bce153d31a5cc4be0141e2cd0d1",
       "block": 73,
       "args": [
         "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2"
       ],
+      "lock": "2026-12-03",
       "note": "FHE-IF ledger of interactions, bound to the world's registry"
     },
     "8525/FHEIFGrantAuthorizer": {
       "address": "0xDC11f7E700A4c898AE5CAddB1082cFfa76512aDD",
       "bundleKey": "fhe-interaction-framework:FHEIFGrantAuthorizer",
-      "txHash": "0x2d8e2ab5851712d464b63f2d882b1c7496dd639c5b9f0f5e534138e6c00de711",
+      "txHash": "0x5d008e0a808696f91283c4077da0b16ab33b75f373eae3f83d595cee083604b4",
       "block": 74,
       "args": [
         "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2"
       ],
+      "lock": "2026-12-03",
       "note": "FHE-IF grant authorizer, bound to the world's registry"
     }
   },
   "wiring": {
     "8489/setParticipationRegistry": {
       "txHashes": [
-        "0x4f775c5cef19098e5d1ed3f9bacb989cfa9436e279f0f0c823b45c64d951b271"
+        "0x916cf6f172d57bdfd65d6af0d99fff1a386c8588570cff407ea928ddb1c3d8d6"
       ]
     },
     "8444/registerKinds": {
       "txHashes": [
-        "0x6830ff8cd75fd473a09d2b4b8ce76c2cc4f767756159c2597833ff64820e474a",
-        "0x0d32f5e329b0b748e96525c53850a4ccff252d2f4aa8800fae88f28e59031404",
-        "0x9d81c20d4fb3793189ec9e83afcd67fdc7886eca5948aad5c05a7aa7325c2db4",
-        "0xee01b47a64b63757c0866378c1c51485e401f4a2651ac9c281511ce34a281979"
+        "0x6e02f8fd0937cb6789437454719087b832524cd382b0a42069135ef01f462d6c",
+        "0x8b82e0141ae0918222c202b3dfe815b62663cca05bd8de4a2e517fa3ffb760ab",
+        "0x04fc35b3391e961625363edc2f0d19333becf7292e82d52c375cb7954e7cb692",
+        "0x9f2c00e8af9d5a06e9b574f9fdef6da7b26406980309874fe22a0ade976e287a"
       ]
     },
     "8444/kindIds": {
@@ -839,7 +920,7 @@
     {
       "id": "8447/LifecycleLib",
       "status": "deployed",
-      "txHash": "0x23cd5fc8b2e3eb7954b73346b106213c15032865e11c27f0834241eb93060814"
+      "txHash": "0x1261a906217a4bec6c72438e0f17830694d9b0d8130e79caf89a998ede33768b"
     },
     {
       "id": "8447/MembershipLib",
@@ -849,277 +930,277 @@
     {
       "id": "8447/ResourceLib",
       "status": "deployed",
-      "txHash": "0x8f9ad283e935fb757b0ee48df629dabd144474d961bed534b620ba3eff2fb280"
+      "txHash": "0xfed06a31e80eeb43eccc15e37b0dc9d1594263639c5a6ac8f328b748270a0f23"
     },
     {
       "id": "8447/SwarmRegistry",
       "status": "deployed",
-      "txHash": "0x963a6c87938ef9a1597e71d4cb2746a6d6af79297777c0437ae5d82b37a2d32b"
+      "txHash": "0x96e12b06db9a58af576d5285b8766b09ad4559afd73e94fb9ff4b02890d2ff2d"
     },
     {
       "id": "8447/AllowlistEligibility",
       "status": "deployed",
-      "txHash": "0x82410ec36c1b37419ae83d3e1a5057f4620f1bdba4e1bdb67c1a4d1d1806f1bf"
+      "txHash": "0x7b562ed23cbc90d27f0c4276d428c208fdd0b8edc495ddaec3cfc9a9ed4144db"
     },
     {
       "id": "8447/ERC8004Eligibility",
       "status": "deployed",
-      "txHash": "0x516342ded6d065d838c6a0d19263195d0f2fef25f1aa3134ab018c45f01264ce"
+      "txHash": "0x0a540d2c6fd49fb0d96416ed62caf4f2f499bb89d342503b54f955e7c7bca86c"
     },
     {
       "id": "8447/IdentityStateEligibility",
       "status": "deployed",
-      "txHash": "0x7f7a6d01280931c2b04b7b9b4f28ff6ac35aba34d4a451bea5a9e8d7b9bcd2a9"
+      "txHash": "0xb633cec3de638225cdb2a6de223f005e56d6e2ea62a51fa43bbf6350a73f6a51"
     },
     {
       "id": "8447/SwarmTenderAdapter",
       "status": "deployed",
-      "txHash": "0xcc426e535568cfe7bc743c1207a18beb135eb84c75a6bab28b5d4d12dd403341"
+      "txHash": "0x0c0142df45cc99f97131132fea531ef24142626b233344367ff63369345f7ddf"
     },
     {
       "id": "8454/AUFUnitRegistry",
       "status": "deployed",
-      "txHash": "0x9f6e0639be8d7a36535268abcf26be8dc94f47d2317265483a441c2d9769f4a0"
+      "txHash": "0xb2576cdf18cd264a61166a191d23c981f0e695b4d59f4ba49d90641c49255db3"
     },
     {
       "id": "8454/AUFAssertionRegistry",
       "status": "deployed",
-      "txHash": "0x55db9843b4a22f0a4fe5775918c1d50cd2f85e27a179a5fc45962c5b25bdd21c"
+      "txHash": "0x978d708f8d7b4984d3d2834baf1d745141f6f507771307ea8c7315891012b97c"
     },
     {
       "id": "8468/ASFEvaluation",
       "status": "deployed",
-      "txHash": "0x9293e2f9666e26b76239a9c63e52c8e0c79fea59adcfeae004d757ad19bf00e8"
+      "txHash": "0x0668e2c65e8d7b9b426e7ee3bd914d6dfea21e6f3346f12e6b29e1d70dfd4146"
     },
     {
       "id": "8468/ASFLifecycle",
       "status": "deployed",
-      "txHash": "0x28222bd17544f6b562241c23673728b66f52fad165b997a97681fac7bd429f76"
+      "txHash": "0x23fa50b5ea6dcffb4d3221471d920b1ce956f401baec11ab7e90d9b7fc6dc3eb"
     },
     {
       "id": "8468/ASFSpecificationRegistry",
       "status": "deployed",
-      "txHash": "0x833cf5487b4ff211cc30bd7785b188e1fab8984af56a8642a6e4365227f22770"
+      "txHash": "0xaceac1d4d1dfbe906a5800a0dd72c604fd0daddee0938c7d28c48f4b37b8f4a5"
     },
     {
       "id": "8468/ASFBindingRegistry",
       "status": "deployed",
-      "txHash": "0xe6c5d98b5c0bdc8dac5852f9301edf49e9e76e20adecd6168c415489c411b4cd"
+      "txHash": "0x3a8ae453484ba8f9fa8ebc614fcc32c6f15eed05395095852bf924c8fa43e7b6"
     },
     {
       "id": "8471/ADRFPolicyRegistry",
       "status": "deployed",
-      "txHash": "0xf610b3bb050a6695dc62bb50d8268b3ebd10d1ee2229d75341c19a5775fe0241"
+      "txHash": "0x8b34fd815d4b4e6d6253ac45d5c6de9de824ad63abc527732531c1835c1e5cbc"
     },
     {
       "id": "8471/ADRFBindingModule",
       "status": "deployed",
-      "txHash": "0x6198d4d25af4c6464f1e44925b483bcdcfcb6d46a77dfd1e781b3e254163bed9"
+      "txHash": "0x16488c24b9d22feda2896e1ccd780d7e1419d3a385693921a3b7afb5447e4a39"
     },
     {
       "id": "8471/ADRFFilingModule",
       "status": "deployed",
-      "txHash": "0x1e28ca27ac354ea89c56765344bd621635b3a01ea1d25bf46b6caff8b0497ccd"
+      "txHash": "0xf4997f1c106de5718003c5282fa5857ea347d4ffb27842ac27a3f6d2faaed0b0"
     },
     {
       "id": "8471/ADRFResolutionModule",
       "status": "deployed",
-      "txHash": "0xe92d815c956cb259e458f931db0fb598883be63ced391a2c3de1d71ca3694e86"
+      "txHash": "0x527d6e075be2aef8f718adcc7c72faf3c279a72b12d6a636ba7b3a82381067af"
     },
     {
       "id": "8471/ADRFDecisionModule",
       "status": "deployed",
-      "txHash": "0x8c071ef2e84f592b9092446f905d7b3300d5f0af38d4e320dc8b7dbebe59fc94"
+      "txHash": "0x00e3144f599972190162804816217d6435b3fa89664513181e8570723e50f460"
     },
     {
       "id": "8471/ADRFRecordModule",
       "status": "deployed",
-      "txHash": "0xc0fa1629859e4ba708c869be53f803b49f9dd6eab81401f1c8568edee199bcda"
+      "txHash": "0x52465d73ddcc13a73e46630d88fd5b0845c41929e27a7f67094283f507eb566e"
     },
     {
       "id": "8471/ADRFOutcomeModule",
       "status": "deployed",
-      "txHash": "0xf1622391c184767469dbb3ad218ae928fad2ce592b1440f2f3296882e9c873de"
+      "txHash": "0x6f0244d6d6b5fc471827df1c5b758fbb088d6b6cd2bfa29a2f93b77411dfdedb"
     },
     {
       "id": "8471/ADRFDisputeRegistry",
       "status": "deployed",
-      "txHash": "0x8978804a0f2468ca685b1bb64c4140884a14340947557475aa9c1c29e1f1fe86"
+      "txHash": "0xecdd495b686f68ba694a10d42eb530d19106a5446b34d398a5c4728974df167e"
     },
     {
       "id": "8471/DuplicateSettlementVerifier",
       "status": "deployed",
-      "txHash": "0xa2dc5dfed878be5bb888ef04732be323118d63a69df289e1cdc2742d5b6b5a1a"
+      "txHash": "0xbfc99f474df3ffe9d4c36b0571133ec4cd7022df3298a087bfb4ab86fba24141"
     },
     {
       "id": "8471/DeclaredVersionVerifier",
       "status": "deployed",
-      "txHash": "0xcdf484b170ee6ddc5bc86cb157a117a8f9c8ce1231d0ae3834708b380be63ef0"
+      "txHash": "0x62d6f43af76dc0c9cc9722c253d26f6322857ec971a506d132c9fa2b502f93ec"
     },
     {
       "id": "8471/AttestorQuorumRule",
       "status": "deployed",
-      "txHash": "0x0d5dd23eeabe9daf9976ff51de162bb25188606a78cdfa99c4ceec530660e9a3"
+      "txHash": "0x6a482996370afdb4c042a8b772e41ab3ac4832de46e47bb9a3e85ed3746089ac"
     },
     {
       "id": "8471/ADRFACDFBridge",
       "status": "deployed",
-      "txHash": "0x3082febb438702c35a0eed9ad968e34156ffda684110d59f6dedd3aacc57bab9"
+      "txHash": "0xb10556ba1a773868b46b6ef67b33931f74a4dcb63caa0d02a664e3c8e1f993eb"
     },
     {
       "id": "8471/ADRFServiceEscrow",
       "status": "deployed",
-      "txHash": "0xdcc802f5fd828cb700519d2e8ac9ca04f7d032f802284697813d14cbe4fd9e4e"
+      "txHash": "0x894ce7ab3ad85097e720a192520a7adb214ecc9db8c682e7b36a3e3d7a7a3399"
     },
     {
       "id": "8490/AgentMeditationRegistry",
       "status": "deployed",
-      "txHash": "0x0bdd8772e5bf82754b0b2c7128ec641a5dda1a76e099fc23e6259a5652970d74"
+      "txHash": "0xf79d3eadeecbd55c206e86053c1ad69352e36f0dd9be2d6e96385aa95fca74be"
     },
     {
       "id": "8489/AIFPParadigmRegistry",
       "status": "deployed",
-      "txHash": "0xe32e529fe025c79afd7f70f51150c2b3b4a621dec7c872c8e5295092a00793b0"
+      "txHash": "0xd6ce5c68ab14d32ba8a3e2e352d2ecdaf66dda2c166f3dba3001ffbb13d24240"
     },
     {
       "id": "8489/AIFPCompositeVerifier",
       "status": "deployed",
-      "txHash": "0x92658bafab6aa000e9c0fad6d506d92002d73a9aebaa8b2b991f3a0ccbd426e3"
+      "txHash": "0x7bfc23e6ed83e4f5651c84eabac57debe3218c1d5e55c98f1111d9e6f4becddc"
     },
     {
       "id": "8489/AIFPChannelRegistry",
       "status": "deployed",
-      "txHash": "0xd5fd5fc073d4d5e3c2108247bb7120ccfdf20725c16be7512c66265ad845e8ed"
+      "txHash": "0x188b20c7cca7ee55970121b16be65d5c520179ca10ce03b4c07eaf825a2bfd90"
     },
     {
       "id": "8489/AIFPParticipationRegistry",
       "status": "deployed",
-      "txHash": "0xe9b63d5e29193350ad8d82529e72e52a7f97e92ceaa442298d365aaed89ed3ec"
+      "txHash": "0x1365c5137bd647a83e048513f5555e7e5317478eb4f8306fa197e17c4b857fd0"
     },
     {
       "id": "8489/AIFPEventAnchor",
       "status": "deployed",
-      "txHash": "0x0a7df1a2cee02557a0753c9474cb75abb9a44d4ff8c1ba7796cf5fe253165f2a"
+      "txHash": "0xe9711adc70c1f8a297300412e0df7bf62a7e11cd4de6ddfa90e36ea72d66691a"
     },
     {
       "id": "8489/AIFPObjectionWindow",
       "status": "deployed",
-      "txHash": "0x30eefe5e61820d8b343e1fa7b329a126351846fcfa9214029defedf7a65c5a3e"
+      "txHash": "0xef043a2442016a1ec695a740ffe635863f7dba6294fdcc5bf8dea0b6364f5fe6"
     },
     {
       "id": "8489/AIFPSubjectSet",
       "status": "deployed",
-      "txHash": "0x9246590476939ee2fdb264deb140e3ac4997919d239c38ba60c7f6bde331a3ce"
+      "txHash": "0x0e8aa0d6be99c3c0e882094b94196edb9d337c46e8c84922f0316bfa420fafbc"
     },
     {
       "id": "8489/FogaIdentityVerifier",
       "status": "deployed",
-      "txHash": "0xdbe2bca9b12a9a002c4db35a6b8d9cf7f6f93e785af053fce7a229bbb7bc3cd2"
+      "txHash": "0x3bb683edffe0916305771bd3586a93c3f0565d54dc415774fd4e1b2520c0f5eb"
     },
     {
       "id": "8501/GEOFRegistry",
       "status": "deployed",
-      "txHash": "0x464dddff35575ebc8b59ab00f3315e0ca029300348b380fa47da45ad6a86524c"
+      "txHash": "0x60328f5a18e7f5ad104ed484d20d29168fa103b7890433e1e37045b11a448092"
     },
     {
       "id": "8506/AITORecords",
       "status": "deployed",
-      "txHash": "0xd3a1739d6979a91361b25d895d2df39227885bcd21b2b4914bb7fcfb2dd675a6"
+      "txHash": "0x4ca2bac8ae7d34754fa5864d0e1804b8f3d45e90e36cb6c67ef507a862af1893"
     },
     {
       "id": "8506/AITOLedger",
       "status": "deployed",
-      "txHash": "0xbde82633f66112be58a3a65ddfaec2097942db2959f3cfd9175dc9fede01a8fe"
+      "txHash": "0x3f02a3e54b10310261b6eae479cd6c13a135e18999e537d60921f06d66298f2f"
     },
     {
       "id": "8507/AAFRegistry",
       "status": "deployed",
-      "txHash": "0x39400fbd2805756f5795ab62bd3d5abf7a4e2334d03846d5776baf0563238d97"
+      "txHash": "0x39fbe8b96ee7472e1793ff549781ea1e955c430f29e7529ebb3e95628b10fd8a"
     },
     {
       "id": "8507/AAFGuard",
       "status": "deployed",
-      "txHash": "0xc09fa356e4aa1d1f75d2988e29e9142de15fc75cd4bc3ee5e0773f76f5469774"
+      "txHash": "0xee814589b450879baafdc297c10c883b3f325c4e9207950469434e486ec33042"
     },
     {
       "id": "8507/AAFBoundAnchorRelation",
       "status": "deployed",
-      "txHash": "0xf0963d7bf19683cf9504f59c62200b71a0cdee00911222a5c0b1980de4b09b5f"
+      "txHash": "0x865e86b889f19c81aa78e7f47753606ec19b7d18bd2001f7857851d6447275b0"
     },
     {
       "id": "8507/FogaIdentityEvaluator",
       "status": "deployed",
-      "txHash": "0x243713bdf4bbf81a5686ca0ff389453ae3c4b2ed0d406221e6d7d1092b221404"
+      "txHash": "0x442ee600bbf72330c05c607807616d35efb8a8e3df06d44dc99343db6d5d9a7e"
     },
     {
       "id": "8523/ACCFManifestLib",
       "status": "deployed",
-      "txHash": "0xa75eac9f00c4c0e40c979bde9fcdaef143292badd98ef8719b61a495e21fab3c"
+      "txHash": "0xf3455241da7d588dda622797c53dc299461004abe0926ed07e92aaa5e7e0db82"
     },
     {
       "id": "8523/ACCFGrantLib",
       "status": "deployed",
-      "txHash": "0xd22dc92bcc9e2841372801cd66034de5fcd50579b0b537b14f916a06da6cbe5a"
+      "txHash": "0xf164b06f80e9900d52c9e20f22bf1b9d483a4ab754aa23650e14db248bd7147f"
     },
     {
       "id": "8523/ACCFUnitRegistry",
       "status": "deployed",
-      "txHash": "0x219d1b5db712ac391481c36c698fc9ee64b1ef06e3e610799ae2f7b1b1dbab46"
+      "txHash": "0x8df39ebaf2c992e789c8448596bb25fc6d99f848344b9b02d14eb0445d4a7fb4"
     },
     {
       "id": "8523/ACCFProfileRegistry",
       "status": "deployed",
-      "txHash": "0x9b65cc0bd1a4ac33f019128be6518a027e8d20061912811becc95a5a36e36447"
+      "txHash": "0x28d1d917611f3333b846a3f9c8249398d4c03b309e2bab5bb23e0d0898695eee"
     },
     {
       "id": "8523/ACCFStatementRegistry",
       "status": "deployed",
-      "txHash": "0x63dacf79187341d4a9dd9bca37dfea9842a676333680e44e1a0b461c55a77a9f"
+      "txHash": "0xaf5966dca0a28f9681be129f339b0570b377880063d64234cd0e66cd8b050ff7"
     },
     {
       "id": "8523/ACCFAdapter8419",
       "status": "deployed",
-      "txHash": "0x5b5b36b30ee6bfe616ce648ff3f325937d4e21a6f8078b7876a71246e836d51d"
+      "txHash": "0x246b2d48a826f74f8cad525b5a7bf433c41651cb65d9748a55d01241c897f0af"
     },
     {
       "id": "8523/ACCFAdapter8468",
       "status": "deployed",
-      "txHash": "0xea19e4f71d7caa42f0285b6c765480207430da5fb060d57e0d01a7b28deb626d"
+      "txHash": "0x6983dba4452d28f6f37d237a9b9ac2ce259dea7aa3f893847d900509a6268f10"
     },
     {
       "id": "8523/ACCFAdapter8490",
       "status": "deployed",
-      "txHash": "0x3698767dc8ff0357dca336a3746ecb748587a2501550b87f6d4992a7d4ad61e3"
+      "txHash": "0x2a84c792c0799c4cc8b1488ceec4eb581c5f70ba0972baf8eabe178147c48a69"
     },
     {
       "id": "8525/FHEIFRegistry",
       "status": "deployed",
-      "txHash": "0x524e66661e8954e38071376957091fb02079ce93fd47e553acb7676117b9466f"
+      "txHash": "0x09a8f0cc5eebbcc674b700fbee2f1c0b8c12325816f7faf864bbd152fc67bf92"
     },
     {
       "id": "8525/FHEIFLedger",
       "status": "deployed",
-      "txHash": "0xc6299c8a51f09cc60269da6eef8e95a2c741d84085c07331cfa5d6814871f4b1"
+      "txHash": "0x138240b9303e0c0d8d0f708d5f48ed4b9ead6bce153d31a5cc4be0141e2cd0d1"
     },
     {
       "id": "8525/FHEIFGrantAuthorizer",
       "status": "deployed",
-      "txHash": "0x2d8e2ab5851712d464b63f2d882b1c7496dd639c5b9f0f5e534138e6c00de711"
+      "txHash": "0x5d008e0a808696f91283c4077da0b16ab33b75f373eae3f83d595cee083604b4"
     },
     {
       "id": "8489/setParticipationRegistry",
       "status": "wired",
-      "txHash": "0x4f775c5cef19098e5d1ed3f9bacb989cfa9436e279f0f0c823b45c64d951b271"
+      "txHash": "0x916cf6f172d57bdfd65d6af0d99fff1a386c8588570cff407ea928ddb1c3d8d6"
     },
     {
       "id": "8444/registerKinds",
       "status": "wired",
-      "txHash": "0xee01b47a64b63757c0866378c1c51485e401f4a2651ac9c281511ce34a281979"
+      "txHash": "0x9f2c00e8af9d5a06e9b574f9fdef6da7b26406980309874fe22a0ade976e287a"
     },
     {
       "id": "8489/flows",
       "status": "wired",
-      "txHash": "0xe1c94836cd2a7f15311eb15b37b8740ba5da62b517b9fdfc59865959ba3a46aa",
+      "txHash": "0x39c6a109c9232ce377da1afc2bc94fa1873bc99be32181964b5a593d14685063",
       "note": "paradigms foga:cell-source/v1, foga:tender-market/v1; market 0xb7fd61038688279bcf87e1a42b14976e8fdcc26db4e94127a7252d72dd3c247a"
     }
   ],
@@ -1135,12 +1216,12 @@
       "foga:cell-source/v1": {
         "paradigmId": "0xc5a7f453e921deadfc3c13e2db540a60487ce40946647e3fa83086e23ac55fbe",
         "descriptorURI": "data:application/json;base64,eyJhaWZwIjoiMSIsImNhcmRpbmFsaXR5Ijp7ImNvbnRyaWJ1dG9ycyI6InNpbmdsZSIsInBhaXJ3aXNlIjpmYWxzZX0sImNhcnJpZXJzIjpbImRlbGl2ZXJ5Iiwic2hhcmVkLW9iamVjdCJdLCJkaW1lbnNpb25zIjp7ImFkbWlzc2lvbkJhc2lzIjpbIm9wZW4tZGlzY292ZXJ5Il0sImNvbnRyaWJ1dGlvbiI6eyJhY3F1aXNpdGlvbiI6Im1hbmFnZXIiLCJhY3Rpb25zIjpbInB1Ymxpc2giXSwiZXhwaXJ5Ijoibm9uZSIsInRyYW5zZmVyYWJsZSI6ZmFsc2V9LCJjb250cmlidXRvclZpc2liaWxpdHkiOiJpZGVudGlmaWVkIiwiZGlzY2xvc3VyZVRpbWluZyI6ImltbWVkaWF0ZSIsImRpc2NvdmVyeSI6InB1YmxpYy1kaXJlY3RvcnkiLCJoaXN0b3J5Ijp7ImxhdGVKb2luZXIiOiJhbGwiLCJtdXRhYmxlIjpmYWxzZSwicmV0ZW50aW9uIjoiaW5kZWZpbml0ZSJ9LCJtYW5hZ2VtZW50Ijp7ImFkbWlzc2lvbiI6WyJzb3VyY2UiXSwiZGlzY2xvc3VyZSI6WyJzb3VyY2UiXSwib3JkZXJpbmciOlsicHJvdG9jb2wiXSwicmVtb3ZhbCI6WyJzb3VyY2UiXSwicnVsZXMiOlsic291cmNlIl19LCJvYmplY3RSZWxhdGlvbnMiOlsicmVmZXJlbmNlcyIsInN1cGVyc2VkZXMiLCJyZXRyYWN0cyJdLCJvYnNlcnZhdGlvbiI6eyJtZXRhZGF0YVByb3RlY3Rpb24iOiJub25lIiwicGF5bG9hZFByb3RlY3Rpb24iOiJub25lIiwicmVhZFNjb3BlIjoib3BlbiIsInN1Ym1pc3Npb25WaXNpYmlsaXR5IjoiYWxsIn0sIm9yZGVyaW5nIjp7Im9ic2VydmFibGUiOnRydWUsIm9yZGVyIjoidG90YWwiLCJzZXF1ZW5jZXIiOiJwcm90b2NvbCJ9LCJyZWRpc3RyaWJ1dGlvbiI6eyJkZXJpdmUiOnRydWUsImZvcndhcmQiOnRydWUsInB1Ymxpc2hFbHNld2hlcmUiOnRydWUsInF1b3RlIjp0cnVlfSwicmVwcmVzZW50YXRpb24iOiJkaXNhbGxvd2VkIiwidGltZSI6eyJhYnNlbmNlIjoibm9uZSIsImJhdGNoaW5nIjoibm9uZSIsImNsb2NrIjoicmVnaXN0cnkiLCJjb3JyZWxhdGlvbiI6Im5vbmUiLCJkZWxpdmVyeSI6WyJwdWxsIl0sInJlYWx0aW1lIjpmYWxzZX19LCJmYW1pbHkiOiJmb2dhIiwibGFiZWxzIjpbImFpZnA6cGFyYWRpZ20vc291cmNlL3YxIiwiYWlmcDpwYXJhZGlnbS9hcmNoaXZlL3YxIl0sIm9wZXJhdG9ycyI6WyJmYW4tb3V0Il0sInByZWRpY2F0ZXMiOnsiZGlzY292ZXIiOnsib3BlbiI6dHJ1ZX0sIm9ic2VydmUiOnsib3BlbiI6dHJ1ZX0sInJlZGlzdHJpYnV0ZSI6eyJvcGVuIjp0cnVlfX0sInRpdGxlIjoiZm9nYTpjZWxsLXNvdXJjZS92MSAtIGEgRk9HQSBjZWxsJ3Mgc2VsZi1kZXNjcmlwdGlvbjogb25lIHB1Ymxpc2hlciwgb3BlbiBvYnNlcnZhdGlvbiwgYSBwdWxsZWQsIGltbXV0YWJsZSBhcmNoaXZlIiwidmVyc2lvbiI6IjEuMC4wIn0=",
-        "txHash": "0x62168ba4332e11637d5079f88ccda87d70a27f43181b92a63782b45b1224c9cb"
+        "txHash": "0x04a8f93afbdb33cb7fb6018bdeeb02ea7b3a3f7851eb81ba17638f043595317e"
       },
       "foga:tender-market/v1": {
         "paradigmId": "0xd0642c21757a90a83e4fc41bdaad0ca09ff0cf11ab955c0112ab0922d99c6600",
         "descriptorURI": "data:application/json;base64,eyJhaWZwIjoiMSIsImNhcmRpbmFsaXR5Ijp7ImNvbnRyaWJ1dG9ycyI6InF1YWxpZmllZCIsInBhaXJ3aXNlIjpmYWxzZX0sImNhcnJpZXJzIjpbImRlbGl2ZXJ5Il0sImRpbWVuc2lvbnMiOnsiYWRtaXNzaW9uQmFzaXMiOlsib3Blbi1kaXNjb3ZlcnkiXSwiY29udHJpYnV0aW9uIjp7ImFjcXVpc2l0aW9uIjoicHJlZGljYXRlIiwiYWN0aW9ucyI6WyJwdWJsaXNoIiwic3VibWl0IiwicmVzcG9uZCJdLCJleHBpcnkiOiJub25lIiwidHJhbnNmZXJhYmxlIjpmYWxzZX0sImNvbnRyaWJ1dG9yVmlzaWJpbGl0eSI6ImlkZW50aWZpZWQiLCJkaXNjbG9zdXJlVGltaW5nIjoiaW1tZWRpYXRlIiwiZGlzY292ZXJ5IjoicHVibGljLWRpcmVjdG9yeSIsImhpc3RvcnkiOnsibGF0ZUpvaW5lciI6ImFsbCIsIm11dGFibGUiOmZhbHNlLCJyZXRlbnRpb24iOiJpbmRlZmluaXRlIn0sIm1hbmFnZW1lbnQiOnsiYWRtaXNzaW9uIjpbInByb3RvY29sIl0sImRpc2Nsb3N1cmUiOlsibm9uZSJdLCJvcmRlcmluZyI6WyJwcm90b2NvbCJdLCJyZW1vdmFsIjpbIm5vbmUiXSwicnVsZXMiOlsic291cmNlIl19LCJvYmplY3RSZWxhdGlvbnMiOlsicmVwbHlUbyIsInJlZmVyZW5jZXMiLCJzdXBlcnNlZGVzIiwicmV0cmFjdHMiXSwib2JzZXJ2YXRpb24iOnsibWV0YWRhdGFQcm90ZWN0aW9uIjoibm9uZSIsInBheWxvYWRQcm90ZWN0aW9uIjoibm9uZSIsInJlYWRTY29wZSI6Im9wZW4iLCJzdWJtaXNzaW9uVmlzaWJpbGl0eSI6ImFsbCJ9LCJvcmRlcmluZyI6eyJvYnNlcnZhYmxlIjp0cnVlLCJvcmRlciI6InRvdGFsIiwic2VxdWVuY2VyIjoicHJvdG9jb2wifSwicmVkaXN0cmlidXRpb24iOnsiZGVyaXZlIjp0cnVlLCJmb3J3YXJkIjp0cnVlLCJwdWJsaXNoRWxzZXdoZXJlIjp0cnVlLCJxdW90ZSI6dHJ1ZX0sInJlcHJlc2VudGF0aW9uIjoiZGlzYWxsb3dlZCIsInRpbWUiOnsiYWJzZW5jZSI6Im5vbmUiLCJiYXRjaGluZyI6Im5vbmUiLCJjbG9jayI6InJlZ2lzdHJ5IiwiY29ycmVsYXRpb24iOiJyZXF1ZXN0LXJlc3BvbnNlIiwiZGVsaXZlcnkiOlsicHVzaCJdLCJyZWFsdGltZSI6ZmFsc2V9fSwiZmFtaWx5IjoiZm9nYSIsImxhYmVscyI6WyJhaWZwOmV4dC9maW5jaGlwLmFpL3RlbmRlci1tYXJrZXQvdjEiXSwib3BlcmF0b3JzIjpbImZhbi1pbiJdLCJwcmVkaWNhdGVzIjp7Im9ic2VydmUiOnsib3BlbiI6dHJ1ZX0sInJlc3BvbmQiOnsiaWRlbnRpdHkiOnsicmVnaXN0cnkiOiIweDVmYmRiMjMxNTY3OGFmZWNiMzY3ZjAzMmQ5M2Y2NDJmNjQxODBhYTMiLCJyZXF1aXJlZFN0YXRlIjoiYWN0aXZlIiwidmVyaWZpZXIiOiIweDJiZGNjMGRlNmJlMWY3ZDJlZTY4OWEwMzQyZDc2ZjUyZThlZmFiYTMifX0sInN1Ym1pdCI6eyJpZGVudGl0eSI6eyJyZWdpc3RyeSI6IjB4NWZiZGIyMzE1Njc4YWZlY2IzNjdmMDMyZDkzZjY0MmY2NDE4MGFhMyIsInJlcXVpcmVkU3RhdGUiOiJhY3RpdmUiLCJ2ZXJpZmllciI6IjB4MmJkY2MwZGU2YmUxZjdkMmVlNjg5YTAzNDJkNzZmNTJlOGVmYWJhMyJ9fX0sInJlcXVpcmVkQmluZGluZ3MiOnsiY2FwYWJpbGl0aWVzIjpbImlkZW50aXR5IiwicHVzaCIsImhpc3RvcnktcmV0ZW50aW9uIiwibGF0ZS1qb2luLWhpc3RvcnkiLCJ0b3RhbC1vcmRlciJdfSwidGl0bGUiOiJmb2dhOnRlbmRlci1tYXJrZXQvdjEgLSB0aGUgcHVibGljIHRlbmRlciBtYXJrZXQgb2YgYSBGT0dBIHdvcmxkOiBFUkMtODQxNCB0ZW5kZXJzIG1pbnRlZCBieSBkZW1hbmRlcnMgYW5kIHRha2VuIGJ5IGNlbGxzLCBldmVyeSBzdWJtaXNzaW9uIHB1YmxpYyBvbiBjaGFpbiwgdGhlIGFjY2VwdGFuY2UgYXV0aG9yaXR5IHNldHRsZXMiLCJ2ZXJzaW9uIjoiMS4wLjAifQ==",
-        "txHash": "0x6ea88f99a0033445debf725b8926314d55fca418599b82a0255ee1df6237200f"
+        "txHash": "0xfcda212cfec6a5d137a45d20c8b4faa6839b3bfcbfcd2857deba99de2e88265f"
       }
     },
     "market": {
@@ -1148,7 +1229,7 @@
       "paradigm": "foga:tender-market/v1",
       "paradigmId": "0xd0642c21757a90a83e4fc41bdaad0ca09ff0cf11ab955c0112ab0922d99c6600",
       "authority": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-      "txHash": "0xe1c94836cd2a7f15311eb15b37b8740ba5da62b517b9fdfc59865959ba3a46aa",
+      "txHash": "0x39c6a109c9232ce377da1afc2bc94fa1873bc99be32181964b5a593d14685063",
       "bindingIds": [
         "0xa76468fb3324227df62a547c68779d5046561ebe33ad99b9dc1266e9e22eb15a"
       ]

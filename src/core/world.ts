@@ -1,6 +1,7 @@
 import { Contract, Interface, type ContractRunner, type Provider, type Signer } from "ethers";
 import { PinnedProvider } from "../kernel/provider.js";
 import { loadBundle } from "../bundle/load.js";
+import { artifactAt, legacyGenerationOf, type ArtifactOf, type LegacyGeneration } from "../bundle/legacy.js";
 import type { Bundle, BundleContract } from "../bundle/types.js";
 import { readJson } from "../util/fs.js";
 import type { WorldFile } from "../world/types.js";
@@ -10,6 +11,10 @@ import type { WorldFile } from "../world/types.js";
  * so every module can open a typed ethers Contract by step id ("8414/TaskToken") without carrying ABIs
  * around. Contracts FOGA deploys during a scenario (cell accounts, adapters) are registered on the handle
  * with the bundle key they were built from.
+ *
+ * A world contract is read with the artifact of the lock generation its entry was written under (bundle/legacy.ts):
+ * an entry written before the contract changed upstream keeps the ABI and identity it was deployed with, so a world
+ * attached in an earlier generation runs unchanged next to worlds that use the current revisions.
  */
 export class World {
   readonly extras: Record<string, any>;
@@ -76,14 +81,48 @@ export class World {
     return entry.bundleKey;
   }
 
+  /** A contract of the bundle's own generation, by bundle key: what FOGA deploys now. */
   artifact(bundleKey: string): BundleContract {
     const c = this.bundle.contracts[bundleKey];
     if (!c) throw new Error(`bundle has no contract ${bundleKey}`);
     return c;
   }
 
+  /** The lock generation a world contract entry was written under; undefined for an entry written before 2.1.3 (and for scenario-registered contracts, which are the bundle's). */
+  lockOf(id: string): string | undefined {
+    return this.file.contracts[id]?.lock;
+  }
+
+  /** The earlier generation a world contract is read with, when its contract changed after the entry was written. */
+  legacyOf(id: string): LegacyGeneration | undefined {
+    const entry = this.file.contracts[id];
+    if (!entry?.bundleKey) return undefined;
+    return legacyGenerationOf(this.bundle, entry.bundleKey, entry.lock);
+  }
+
+  /** True when a world contract predates the bundle's revision of it (it is read with an artifact from artifacts/legacy.json). */
+  isLegacy(id: string): boolean {
+    return this.legacyOf(id) !== undefined;
+  }
+
+  /** The artifact a world contract is read with: its generation's when it changed since, the bundle's otherwise. */
+  artifactOf(id: string): ArtifactOf {
+    const entry = this.file.contracts[id];
+    if (entry?.bundleKey) {
+      const a = artifactAt(this.bundle, entry.bundleKey, entry.lock);
+      if (!a) throw new Error(`bundle has no contract ${entry.bundleKey}`);
+      return a;
+    }
+    return this.artifact(this.bundleKeyOf(id));
+  }
+
   abi(id: string): any[] {
-    return this.artifact(this.bundleKeyOf(id)).abi;
+    return this.artifactOf(id).abi;
+  }
+
+  /** True when the ABI a world contract is read with has a function of this name (a revision probe without an RPC call). */
+  hasFunction(id: string, name: string): boolean {
+    return this.abi(id).some((f: any) => f.type === "function" && f.name === name);
   }
 
   iface(id: string): Interface {

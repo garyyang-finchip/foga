@@ -296,7 +296,7 @@ export const accf_assess: ActCapability = {
 export const accf_policy: ActCapability = {
   name: "accf_policy",
   title: "Register an evaluation policy (ERC-8523)",
-  description: "The operator registers, through the account, an immutable evaluation policy over the cell's profile (or another): the assessors accepted and for which axes (in priority order), the methods accepted, the maximum age, how assessors combine (single assessor, per axis, per requirement), how contradictions resolve, the operating states accepted, and whether dynamic evidence is read at evaluation. A relying party fixes the policy id before it relies on a view; the policy document is kept and served.",
+  description: "The operator registers, through the account, an immutable evaluation policy over the cell's profile (or another): the assessors accepted and for which axes (in priority order), the methods accepted, the maximum age, the window limits (ERC-8523 0.1.3 onwards: for the requirements named, how long ago a statement's observation window may have ended and how short it may be), how assessors combine (single assessor, per axis, per requirement), how contradictions resolve, the operating states accepted, and whether dynamic evidence is read at evaluation. A relying party fixes the policy id before it relies on a view; the policy document is kept and served.",
   action: "act",
   visibility: "operator",
   principal: "cell",
@@ -306,6 +306,11 @@ export const accf_policy: ActCapability = {
     profile: zBytes32.optional().describe("the profile id (default: the cell's)"),
     methods: z.array(zBytes32).max(16).default([]),
     maxAge: z.coerce.number().int().min(0).default(0),
+    windowLimits: z
+      .array(z.object({ requirements: z.array(z.coerce.number().int().min(0).max(255)).min(1), maxAge: z.coerce.number().int().min(1).optional(), minDuration: z.coerce.number().int().min(1).optional() }))
+      .max(8)
+      .default([])
+      .describe("ERC-8523 0.1.3 onwards: per group of requirements (indices in the profile), the longest time in seconds since a statement's observation window ended, the shortest window, or both"),
     mixing: z.enum(Object.keys(MIXING) as [keyof typeof MIXING, ...(keyof typeof MIXING)[]]).default("single-assessor"),
     conflictRule: z.enum(Object.keys(CONFLICT) as [keyof typeof CONFLICT, ...(keyof typeof CONFLICT)[]]).default("undetermined"),
     acceptedStates: z.array(z.enum(["active", "degraded", "suspended", "maintenance"])).min(1).default(["active"]),
@@ -328,12 +333,15 @@ export const accf_policy: ActCapability = {
       assessors: input.assessors.map((a: { assessor: string; axes: string[] }) => ({ assessor: getAddress(a.assessor), axes: a.axes as AxisName[] })),
       methods: input.methods.map((m: string) => m.toLowerCase()),
       maxAge: input.maxAge,
+      ...(input.windowLimits.length ? { windowLimits: input.windowLimits.map((w: { requirements: number[]; maxAge?: number; minDuration?: number }) => ({ requirements: [...new Set(w.requirements)].sort((a, b) => a - b), ...(w.maxAge ? { maxAge: w.maxAge } : {}), ...(w.minDuration ? { minDuration: w.minDuration } : {}) })) } : {}),
       mixing: input.mixing,
       conflictRule: input.conflictRule,
       acceptedStates: input.acceptedStates,
       liveEvidence: input.liveEvidence,
       ...(input.note ? { note: input.note } : {}),
     };
+    if (doc.windowLimits?.length && !k.completeness.windowLimits) gates.push(refused("input", `the world's statements registry predates window limits (ERC-8523 0.1.2): a policy with ${doc.windowLimits.length} cannot be registered on it`));
+    if (doc.windowLimits?.some((w) => !w.maxAge && !w.minDuration)) gates.push(refused("input", "a window limit names a maximum age, a minimum duration, or both"));
     if (input.mixing === "single-assessor" && !doc.assessors.some((a) => a.axes.length === 3)) gates.push(refused("input", "a single-assessor policy needs an assessor accepted for all three axes"));
     if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `${doc.assessors.length} assessor(s), ${doc.mixing}, conflicts ${doc.conflictRule}, states ${doc.acceptedStates.join("/")}${doc.liveEvidence ? ", live evidence" : ""}`));
     const kept = keepByCommitment(node, COMPLETENESS_FILES.policies, doc, false);

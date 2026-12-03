@@ -16,9 +16,10 @@
     }
   },
   "agent-meditation-mechanism": {
-    "source": "assets/erc-agent-meditation/vectors/interface.json (interfaceId of IAgentMeditation; the file keys it `interfaceId`, not by interface name)",
+    "source": "assets/erc-agent-meditation/vectors/interface.json (interfaceId of IAgentMeditation, and extensions.IAgentMeditationStart.interfaceId of the optional recorded-start extension; the file keys them `interfaceId`, not by interface name)",
     "ids": {
-      "IAgentMeditation": "0x9c81b550"
+      "IAgentMeditation": "0xe5b77145",
+      "IAgentMeditationStart": "0xb17415a3"
     }
   },
   "aif-paradigm": {
@@ -26,8 +27,8 @@
     "ids": {
       "IAIFPParadigmRegistry": "0xa30ca0da",
       "IAIFPChannelRegistry": "0x94dbe6d5",
-      "IAIFPParticipationRegistry": "0x14c97260",
-      "IAIFPCompositeVerifier": "0xa5913d6e",
+      "IAIFPParticipationRegistry": "0x1d84a105",
+      "IAIFPCompositeVerifier": "0xe3fe3554",
       "IAIFPPredicateVerifier": "0xe7a501b7",
       "IAIFPSubjectSet": "0x1d1a696d",
       "IAIFPEventAnchor": "0x62b24396"

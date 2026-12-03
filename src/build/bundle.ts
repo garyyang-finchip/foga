@@ -422,6 +422,7 @@ export async function buildBundle(opts: BuildOptions = {}): Promise<{ bundle: Bu
     schema: "foga.bundle/1",
     builtAt: new Date().toISOString(),
     builtWith: { forge, solc: solcUsed },
+    lockedAt: lock.lockedAt,
     sources,
     contracts: ordered,
     interfaceIds,

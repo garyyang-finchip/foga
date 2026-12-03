@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import { z } from "zod";
-import { ALL_LAYERS, AMM_INTERFACE_ID, LAYER_SCHEMAS, TAG_LAYER_COMMITMENT, TAG_STATE_ROOT, buildReport, checkShape, commitLayerDocument, contentHash, outcomeOf, policyArray, policyStruct, reportArray, stateRoot, validatePolicy, type CycleRecordDocument, type PolicyDocument } from "../src/core/amm.js";
+import { ALL_LAYERS, AMM_INTERFACE_ID, AMM_INTERFACE_ID_REV1, AMM_START_INTERFACE_ID, LAYER_SCHEMAS, TAG_LAYER_COMMITMENT, TAG_STATE_ROOT, buildReport, checkShape, commitLayerDocument, contentHash, outcomeOf, policyArray, policyStruct, reportArray, stateRoot, validatePolicy, type CycleRecordDocument, type PolicyDocument } from "../src/core/amm.js";
 import { jcs } from "../src/core/canonical.js";
 import { OperationStore } from "../src/kernel/store.js";
 import { OperationPending } from "../src/kernel/tx.js";
@@ -59,6 +59,47 @@ test("the upstream worked example: every commitment, both roots, the policy stru
   let acc = 0n;
   for (const f of iface.fragments) if (f.type === "function") acc ^= BigInt((f as { selector: string }).selector);
   assert.equal("0x" + acc.toString(16).padStart(8, "0"), AMM_INTERFACE_ID);
+  // the recorded-start extension's id, from its three selectors (vectors/interface.json lists them)
+  const start = ["begin(address)", "cancelStart(address)", "openStartOf(address)"].reduce((x, sig) => x ^ BigInt(keccak256(toUtf8Bytes(sig)).slice(0, 10)), 0n);
+  assert.equal("0x" + start.toString(16).padStart(8, "0"), AMM_START_INTERFACE_ID);
+});
+
+test("revision 1, as the registries attached before 2.1.3 run it: the same example without per-layer times, its report struct and calldata", () => {
+  const v = rd("rev1/example-mcp-timeout.json");
+  const salts = rd("mcp-timeout-cycle/salts.json");
+  const files = ["runtime.json", "memory-skills.json", "tasks-roles.json", "cognition.json"];
+  const commit = (set: "baseline" | "post") => {
+    const records = files.map((f, i) => commitLayerDocument(i, rd(`mcp-timeout-cycle/${set}/${f}`), salts[set][i]));
+    return { commitments: records.map((r) => r.commitment), root: stateRoot(records.map((r) => r.commitment)) };
+  };
+  const record = rd<CycleRecordDocument>("rev1/cycle-record.json");
+  const { report, summary } = buildReport(record, commit("baseline"), commit("post"), "ipfs://example/mcp-timeout-cycle/cycle-record.json", { rev1: true });
+  assert.equal(report.completedAt, undefined);
+  assert.deepEqual(reportArray(report).map((x) => (typeof x === "bigint" ? x.toString() : x)), v.report);
+  assert.deepEqual(summary, v.summary);
+  const iface = new Interface(rd("rev1/IAgentMeditation.abi.json"));
+  assert.equal(iface.encodeFunctionData("report", [v.subject, report]), v.calldata);
+  let acc = 0n;
+  for (const f of iface.fragments) if (f.type === "function") acc ^= BigInt((f as { selector: string }).selector);
+  assert.equal("0x" + acc.toString(16).padStart(8, "0"), AMM_INTERFACE_ID_REV1);
+  // a revision-5 report taken by member name encodes for revision 1 as revision 1's own report: the extra member is not read
+  const current = buildReport(rd<CycleRecordDocument>("mcp-timeout-cycle/cycle-record.json"), commit("baseline"), commit("post"), "ipfs://example/mcp-timeout-cycle/cycle-record.json");
+  assert.ok(current.report.completedAt);
+  assert.equal(iface.encodeFunctionData("report", [v.subject, { ...current.report, recordHash: report.recordHash }]), v.calldata);
+});
+
+test("revision 5's completion times: each completed layer carries its own, within the cycle, and no other layer carries one", () => {
+  const pre = { commitments: ["0x" + "01".repeat(32), "0x" + "02".repeat(32), "0x" + "03".repeat(32), "0x" + "04".repeat(32)], root: "0x" + "00".repeat(32) };
+  const base: CycleRecordDocument = { schema: "amm.cycle-record/1", subject: "0x" + "aa".repeat(20), policyVersion: 1, baseVersion: 1, trigger: "commanded", reportedStartedAt: 100, reportedEndedAt: 200, layers: [{ layer: 0, scope: true, completed: true, completedAt: 150, changes: [] }, { layer: 1, scope: true, completed: false, changes: [] }], outcome: "partial" };
+  const ok = buildReport(base, pre, pre);
+  assert.deepEqual(ok.report.completedAt, [150, 0, 0, 0]);
+  assert.deepEqual(ok.summary.completedAt, [150, 0, 0, 0]);
+  assert.throws(() => buildReport({ ...base, layers: [{ ...base.layers[0], completedAt: undefined }, base.layers[1]] }, pre, pre), /carries no completedAt/);
+  assert.throws(() => buildReport({ ...base, layers: [{ ...base.layers[0], completedAt: 250 }, base.layers[1]] }, pre, pre), /outside the cycle/);
+  assert.throws(() => buildReport({ ...base, layers: [{ ...base.layers[0], completedAt: 99 }, base.layers[1]] }, pre, pre), /outside the cycle/);
+  assert.throws(() => buildReport({ ...base, layers: [base.layers[0], { ...base.layers[1], completedAt: 160 }] }, pre, pre), /not completed/);
+  // revision 1 takes no per-layer times at all
+  assert.equal(buildReport({ ...base, layers: [{ ...base.layers[0], completedAt: undefined }, base.layers[1]] }, pre, pre, "", { rev1: true }).report.completedAt, undefined);
 });
 
 test("RFC 8785 canonicalization agrees with the upstream cases", () => {
@@ -84,7 +125,7 @@ test("the shape checks refuse what the registry refuses; the outcome follows the
   assert.equal(outcomeOf(15, 3, true), "aborted");
   // an unscoped layer must carry the pre commitment
   const pre = { commitments: ["0x" + "01".repeat(32), "0x" + "02".repeat(32), "0x" + "03".repeat(32), "0x" + "04".repeat(32)], root: "0x" + "00".repeat(32) };
-  const record: CycleRecordDocument = { schema: "amm.cycle-record/1", subject: "0x" + "aa".repeat(20), policyVersion: 1, baseVersion: 1, trigger: "commanded", reportedStartedAt: 1, reportedEndedAt: 2, layers: [{ layer: 0, scope: true, completed: true, changes: [{ op: "update", description: "x" }], adoption: "adopted" }], outcome: "completed" };
+  const record: CycleRecordDocument = { schema: "amm.cycle-record/1", subject: "0x" + "aa".repeat(20), policyVersion: 1, baseVersion: 1, trigger: "commanded", reportedStartedAt: 1, reportedEndedAt: 2, layers: [{ layer: 0, scope: true, completed: true, completedAt: 2, changes: [{ op: "update", description: "x" }], adoption: "adopted" }], outcome: "completed" };
   assert.throws(() => buildReport(record, pre, { commitments: ["0x" + "11".repeat(32), "0x" + "22".repeat(32), pre.commitments[2], pre.commitments[3]] }), /layer 1 is out of scope/);
   const ok = buildReport(record, pre, { commitments: ["0x" + "11".repeat(32), pre.commitments[1], pre.commitments[2], pre.commitments[3]] });
   assert.equal(ok.report.layerMask, 1);

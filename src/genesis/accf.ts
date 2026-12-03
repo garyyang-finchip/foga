@@ -164,7 +164,7 @@ export async function registerGenesisCell(g: Genesis, X: string, cell: Cell, pic
       detailsHash: commit(record),
       detailsURI: dataUriJcs(record),
       grantUntil: until,
-      policy: selfPolicyDocument(cell.address),
+      policy: selfPolicyDocument(cell.address, { windowLimits: k.completeness.windowLimits }),
     };
   });
   const input: UnitInput = {

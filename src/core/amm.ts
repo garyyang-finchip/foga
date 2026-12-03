@@ -15,9 +15,20 @@ import { eventArgs, type World } from "./world.js";
  * `execute` (the subject is the cell account); `report` and `pulse` are the subject's own calls through the same
  * route, which the operator makes under the account's allow-list (the `maintenance` scope group). No operator
  * permission is granted on the registry itself: one authorization path, the account's.
+ *
+ * Two revisions (2.1.3). Revision 5, merged into ethereum/ERCs and locked since 2.1.3, gives each completed layer its
+ * own completion time (`completedAt[4]` in the report, within the cycle) and orders a subject's cycles by their ends
+ * (the head's twelfth field, `lastCycleEndedAt`; a cycle may not start before it). Revision 1, which the registries
+ * attached before 2.1.3 run, has neither: every completed layer takes the cycle's end. The module reads which one a
+ * world has from the ABI its registry is read with (World.artifactOf) and builds the report and the record for it.
  */
 export const AMM_CONTRACT = "8490/AgentMeditationRegistry";
-export const AMM_INTERFACE_ID = "0x9c81b550";
+/** IAgentMeditation, revision 5 (the merged ERC; the bundle's since 2.1.3). */
+export const AMM_INTERFACE_ID = "0xe5b77145";
+/** IAgentMeditationStart, the optional recorded-start extension of revision 5 (begin, cancelStart, openStartOf). */
+export const AMM_START_INTERFACE_ID = "0xb17415a3";
+/** IAgentMeditation as revision 1 declared it: the registries attached before 2.1.3. */
+export const AMM_INTERFACE_ID_REV1 = "0x9c81b550";
 
 export const LAYER_NAMES = ["runtime", "memory-skills", "tasks-roles", "cognition"] as const;
 export type LayerName = (typeof LAYER_NAMES)[number];
@@ -168,6 +179,8 @@ export interface CycleRecordLayer {
   layer: number;
   scope: boolean;
   completed: boolean;
+  /** Revision 5: the completion time of the layer's routine (registry clock), within the cycle; required for a completed layer, the report's `completedAt[layer]`. */
+  completedAt?: number;
   changes?: { op: OpName; [k: string]: unknown }[];
   [k: string]: unknown;
 }
@@ -201,6 +214,8 @@ export interface CycleReportStruct {
   policyVersion: number;
   reportedStartedAt: number;
   reportedEndedAt: number;
+  /** Revision 5 only: each completed layer's completion time, 0 for the others (absent in a revision-1 report). */
+  completedAt?: [number, number, number, number];
   nextPlannedAt: number;
   restoresVersion: bigint;
   recordHash: string;
@@ -210,6 +225,8 @@ export interface CycleReportStruct {
 export interface ReportSummary {
   layerMask: number;
   completedLayers: number;
+  /** Revision 5 only. */
+  completedAt?: [number, number, number, number];
   opsMask: number;
   changedLayers: number;
   outcome: number;
@@ -218,12 +235,22 @@ export interface ReportSummary {
   postRoot: string;
 }
 
+export interface BuildReportOptions {
+  /**
+   * Build for a revision-1 registry (the worlds attached before 2.1.3): no per-layer completion times in the report or
+   * the summary, every completed layer taking the cycle's end. Default: revision 5, where every completed layer of the
+   * record carries its own `completedAt`, within the cycle.
+   */
+  rev1?: boolean;
+}
+
 /**
  * Derive the on-chain report from a cycle record and the pre/post commitments. Layers out of scope must carry the
  * pre-state commitment (the registry reverts with UnscopedLayerChanged otherwise); the outcome must agree with the
- * completed set (`_checkShape`): both are checked here so the refusal is local.
+ * completed set (`_checkShape`); in revision 5 each completed layer's completion time must lie within the cycle and
+ * no other layer may carry one (InvalidCompletionTime): all are checked here so the refusal is local.
  */
-export function buildReport(record: CycleRecordDocument, pre: { commitments: readonly string[]; root: string }, post: { commitments: readonly string[] }, recordURI = ""): { report: CycleReportStruct; summary: ReportSummary } {
+export function buildReport(record: CycleRecordDocument, pre: { commitments: readonly string[]; root: string }, post: { commitments: readonly string[] }, recordURI = "", opts: BuildReportOptions = {}): { report: CycleReportStruct; summary: ReportSummary } {
   let layerMask = 0;
   let completedLayers = 0;
   let opsMask = 0;
@@ -245,6 +272,8 @@ export function buildReport(record: CycleRecordDocument, pre: { commitments: rea
   }
   const shape = checkShape({ layerMask, completedLayers, opsMask, outcome: OUTCOMES[record.outcome], trigger: TRIGGERS[record.trigger] });
   if (shape) throw new Error(shape);
+  if (!(record.reportedStartedAt <= record.reportedEndedAt)) throw new Error(`reportedStartedAt ${record.reportedStartedAt} is after reportedEndedAt ${record.reportedEndedAt}`);
+  const completedAt = opts.rev1 ? undefined : completionTimes(record, completedLayers);
   const rh = recordHash(record);
   const changedLayers = postCommitments.reduce((m, c, i) => (c.toLowerCase() !== pre.commitments[i].toLowerCase() ? m | (1 << i) : m), 0);
   return {
@@ -260,13 +289,30 @@ export function buildReport(record: CycleRecordDocument, pre: { commitments: rea
       policyVersion: record.policyVersion,
       reportedStartedAt: record.reportedStartedAt,
       reportedEndedAt: record.reportedEndedAt,
+      ...(completedAt ? { completedAt } : {}),
       nextPlannedAt: record.nextPlannedAt ?? 0,
       restoresVersion: BigInt(record.restoresVersion ?? 0),
       recordHash: rh,
       recordURI,
     },
-    summary: { layerMask, completedLayers, opsMask, changedLayers, outcome: OUTCOMES[record.outcome], trigger: TRIGGERS[record.trigger], recordHash: rh, postRoot: stateRoot(postCommitments) },
+    summary: { layerMask, completedLayers, ...(completedAt ? { completedAt } : {}), opsMask, changedLayers, outcome: OUTCOMES[record.outcome], trigger: TRIGGERS[record.trigger], recordHash: rh, postRoot: stateRoot(postCommitments) },
   };
+}
+
+/** Revision 5: `completedAt[4]` from the record — each completed layer's own time, within the cycle; 0 for every other layer. */
+export function completionTimes(record: CycleRecordDocument, completedLayers: number): [number, number, number, number] {
+  const out: [number, number, number, number] = [0, 0, 0, 0];
+  for (const l of record.layers) {
+    const done = (completedLayers & (1 << l.layer)) !== 0;
+    if (!done) {
+      if (l.completedAt) throw new Error(`layer ${l.layer} is not completed but its record carries completedAt ${l.completedAt}`);
+      continue;
+    }
+    if (l.completedAt === undefined || l.completedAt === null) throw new Error(`layer ${l.layer} is completed but its record carries no completedAt (revision 5 takes each layer's own completion time)`);
+    if (l.completedAt < record.reportedStartedAt || l.completedAt > record.reportedEndedAt) throw new Error(`layer ${l.layer}: completedAt ${l.completedAt} is outside the cycle [${record.reportedStartedAt}, ${record.reportedEndedAt}]`);
+    out[l.layer] = l.completedAt;
+  }
+  return out;
 }
 
 /** The registry's `_checkShape`, locally: null when the report's masks and outcome agree. */
@@ -283,9 +329,10 @@ export function checkShape(r: { layerMask: number; completedLayers: number; opsM
   return null;
 }
 
-/** The struct in interface order, as an array (what the upstream vectors print). */
+/** The struct in interface order, as an array (what the upstream vectors print); a revision-1 report has no `completedAt`. */
 export function reportArray(r: CycleReportStruct): unknown[] {
-  return [r.baseVersion, r.preRoot, r.postCommitments, r.layerMask, r.completedLayers, r.opsMask, r.outcome, r.trigger, r.policyVersion, r.reportedStartedAt, r.reportedEndedAt, r.nextPlannedAt, r.restoresVersion, r.recordHash, r.recordURI];
+  const head = [r.baseVersion, r.preRoot, r.postCommitments, r.layerMask, r.completedLayers, r.opsMask, r.outcome, r.trigger, r.policyVersion, r.reportedStartedAt, r.reportedEndedAt];
+  return [...head, ...(r.completedAt ? [r.completedAt] : []), r.nextPlannedAt, r.restoresVersion, r.recordHash, r.recordURI];
 }
 
 /** The outcome a cycle declares from what its scoped layers did: every routine completed, some, or none. */
@@ -309,6 +356,8 @@ export interface Head {
   enrolledAt: number;
   lastSignalAt: number;
   nextPlannedAt: number;
+  /** Revision 5: the reported end of the last accepted cycle record, before which no cycle may start (0 = none yet; always 0 on a revision-1 registry). */
+  lastCycleEndedAt: number;
 }
 
 export interface LayerCheckpoint {
@@ -357,6 +406,17 @@ export class Meditation {
 
   get address(): string {
     return this.world.address(AMM_CONTRACT);
+  }
+
+  /** Revision 5 (per-layer completion times, cycles ordered by their ends), read from the ABI the world's registry is read with; false for a revision-1 registry. */
+  get perLayerCompletion(): boolean {
+    const report = this.world.abi(AMM_CONTRACT).find((f: any) => f.type === "function" && f.name === "report");
+    return Boolean(report?.inputs?.[1]?.components?.some((c: any) => c.name === "completedAt"));
+  }
+
+  /** The ERC-165 id the world's registry answers for: revision 5's, or revision 1's for a registry attached before 2.1.3. */
+  get interfaceId(): string {
+    return this.perLayerCompletion ? AMM_INTERFACE_ID : AMM_INTERFACE_ID_REV1;
   }
 
   // ---- encoders (the subject's own calls, made through the cell account's `execute`)
@@ -422,7 +482,7 @@ export class Meditation {
 
   async headOf(subject: string): Promise<Head> {
     const h = await this.registry().headOf(subject);
-    return { enrolled: Boolean(h.enrolled), controller: String(h.controller), controllerRights: Number(h.controllerRights), policyVersion: Number(h.policyVersion), floorVersion: Number(h.floorVersion), stateVersion: BigInt(h.stateVersion), recordCount: BigInt(h.recordCount), root: String(h.root), enrolledAt: Number(h.enrolledAt), lastSignalAt: Number(h.lastSignalAt), nextPlannedAt: Number(h.nextPlannedAt) };
+    return { enrolled: Boolean(h.enrolled), controller: String(h.controller), controllerRights: Number(h.controllerRights), policyVersion: Number(h.policyVersion), floorVersion: Number(h.floorVersion), stateVersion: BigInt(h.stateVersion), recordCount: BigInt(h.recordCount), root: String(h.root), enrolledAt: Number(h.enrolledAt), lastSignalAt: Number(h.lastSignalAt), nextPlannedAt: Number(h.nextPlannedAt), lastCycleEndedAt: h.length > 11 ? Number(h.lastCycleEndedAt) : 0 };
   }
 
   async checkpointOf(subject: string, layer: number): Promise<LayerCheckpoint> {

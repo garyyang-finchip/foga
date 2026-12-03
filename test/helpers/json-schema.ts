@@ -1,11 +1,11 @@
 /**
  * The JSON Schema (draft 2020-12) keywords the ERC-8523 and ERC-8506 schemas use, and nothing more: type, const, enum,
  * required, properties, additionalProperties, propertyNames, items, minItems, maxItems, uniqueItems, minProperties,
- * minLength, pattern, minimum, maximum, if/then/else, oneOf, allOf. Enough to validate documents against the upstream
+ * minLength, pattern, minimum, maximum, if/then/else, oneOf, anyOf, allOf. Enough to validate documents against the upstream
  * schemas without a schema library in the package; a keyword outside this list fails loudly so a newer schema is not
  * half-checked.
  */
-const KNOWN = new Set(["$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "pattern", "minimum", "maximum", "if", "then", "else", "oneOf", "allOf"]);
+const KNOWN = new Set(["$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "pattern", "minimum", "maximum", "if", "then", "else", "oneOf", "anyOf", "allOf"]);
 
 /** Schemas a `$ref` may name (`file.json#/$defs/name`, or `#/$defs/name` within the schema being validated), registered by the caller. */
 const REFS = new Map<string, any>();
@@ -47,6 +47,10 @@ export function validate(schema: any, value: unknown, path = "$", root: any = sc
   if (schema.oneOf !== undefined) {
     const passing = (schema.oneOf as any[]).filter((s) => validate(s, value, path, root).length === 0).length;
     if (passing !== 1) errors.push(`${path}: matches ${passing} of the oneOf alternatives, not exactly one`);
+  }
+  if (schema.anyOf !== undefined) {
+    // ERC-8523 0.1.3's window limit: a maximum age, a minimum duration, or both
+    if (!(schema.anyOf as any[]).some((s) => validate(s, value, path, root).length === 0)) errors.push(`${path}: matches none of the anyOf alternatives`);
   }
   if (schema.type !== undefined) {
     const types: string[] = Array.isArray(schema.type) ? schema.type : [schema.type];

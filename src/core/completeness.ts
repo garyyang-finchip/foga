@@ -466,6 +466,8 @@ export interface PolicyDocument {
   assessors: { assessor: string; axes: AxisName[] }[];
   methods: string[];
   maxAge: number;
+  /** ERC-8523 0.1.3 onwards: per requirement (by index in the profile), bounds on a statement's observation window — the longest time since it ended, the shortest duration, or both. */
+  windowLimits?: { requirements: number[]; maxAge?: number; minDuration?: number }[];
   mixing: keyof typeof MIXING;
   conflictRule: keyof typeof CONFLICT;
   acceptedStates: ("active" | "degraded" | "suspended" | "maintenance")[];
@@ -473,20 +475,44 @@ export interface PolicyDocument {
   note?: string;
 }
 
-/** The cell's own view: its own statements alone, every dynamic reference read at evaluation, the active state only. */
-export function selfPolicyDocument(account: string): PolicyDocument {
+/** The requirement of class 21 (surplus) in FOGA's profile: requirement i is class i + 1. */
+export const SURPLUS_REQUIREMENT = BASELINE.findIndex((c) => c.key === "surplus");
+
+/**
+ * The window limit of the cell's self view (ERC-8523 0.1.3 onwards, 2.1.3): the surplus it states about itself (class 21)
+ * must be about a window that ended within the economics report's thirty days. No minimum duration: a cell younger than
+ * the window states its surplus over its whole life, which the statement's window shows; a relying party that relies on a
+ * sustained surplus sets a minimum duration in a policy of its own (the upstream's policy-sustained example).
+ */
+export const SELF_WINDOW_LIMITS: NonNullable<PolicyDocument["windowLimits"]> = [{ requirements: [SURPLUS_REQUIREMENT], maxAge: 30 * DAY }];
+
+/**
+ * The cell's own view: its own statements alone, every dynamic reference read at evaluation, the active state only; on
+ * a statements registry with window limits (0.1.3 onwards) the surplus window bounded as well. `windowLimits: false` is
+ * the view as a 0.1.2 registry (a world attached before 2.1.3) takes it, the document such a cell registered.
+ */
+export function selfPolicyDocument(account: string, opts: { windowLimits?: boolean } = {}): PolicyDocument {
+  const limits = opts.windowLimits ?? true;
   return {
     accf: "policy/1",
     profile: { name: FOGA_PROFILE_NAME, version: FOGA_PROFILE_VERSION, commitment: fogaProfileCommitment() },
     assessors: [{ assessor: getAddress(account), axes: ["infrastructure", "protocol", "economic"] }],
     methods: [FOGA_SELF_METHOD_ID],
     maxAge: 0,
+    ...(limits ? { windowLimits: SELF_WINDOW_LIMITS } : {}),
     mixing: "single-assessor",
     conflictRule: "undetermined",
     acceptedStates: ["active"],
     liveEvidence: true,
-    note: "The cell's own view of itself: its own statements alone, made by the FOGA self-assessment, every dynamic reference read at evaluation. A self view is not an independent assessment; a relying party fixes a policy of its own.",
+    note: limits
+      ? "The cell's own view of itself: its own statements alone, made by the FOGA self-assessment, every dynamic reference read at evaluation; for the surplus requirement, Class 21, the observation window has to have ended within 30 days. A self view is not an independent assessment; a relying party fixes a policy of its own."
+      : "The cell's own view of itself: its own statements alone, made by the FOGA self-assessment, every dynamic reference read at evaluation. A self view is not an independent assessment; a relying party fixes a policy of its own.",
   };
+}
+
+/** A window limit of a policy document in its on-chain form: the requirement indices as a bitmap, an absent bound as 0. */
+export function windowLimitStructs(doc: PolicyDocument): { requirements: bigint; maxAge: number; minDuration: number }[] {
+  return (doc.windowLimits ?? []).map((w) => ({ requirements: w.requirements.reduce((m, i) => m | (1n << BigInt(i)), 0n), maxAge: w.maxAge ?? 0, minDuration: w.minDuration ?? 0 }));
 }
 
 /** The on-chain form of a policy document. */
@@ -496,6 +522,7 @@ export function policyInputOf(doc: PolicyDocument, profileId: string, uri: strin
     assessors: doc.assessors.map((a) => ({ assessor: getAddress(a.assessor), axes: a.axes.reduce((m, x) => m | (1 << AXES.indexOf(x)), 0) })),
     methods: [...doc.methods],
     maxAge: doc.maxAge,
+    windowLimits: windowLimitStructs(doc),
     mixing: MIXING[doc.mixing],
     conflictRule: CONFLICT[doc.conflictRule],
     acceptedStates: doc.acceptedStates.reduce((m, st) => m | (1 << STATE[st]), 0),

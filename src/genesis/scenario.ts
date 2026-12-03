@@ -26,7 +26,7 @@ export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9"
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "9";
+export const SCENARIO_VERSION = "10";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -129,6 +129,15 @@ export class Genesis {
       retryFailed: true,
       log: cfg.log,
     });
+    // The genesis exercises the revisions the bundle locks. A world written before 2.1.3 keeps contracts of earlier
+    // revisions (read with artifacts/legacy.json); the node runs on it, the genesis does not (docs/version-lock.md,
+    // "Two revisions in one program").
+    const legacy = Object.keys(kernel.world.file.contracts).filter((id) => kernel.world.isLegacy(id));
+    if (legacy.length) {
+      kernel.close();
+      const g = kernel.world.legacyOf(legacy[0])!;
+      throw new Error(`world ${kernel.world.file.worldId} holds ${legacy.length} contract(s) of revisions earlier than this build's (written under the ${g.lock} lock, FOGA ${g.foga}): ${legacy.join(", ")}. The genesis exercises the current revisions: run it on a world deployed or attached with this build; the node keeps running on this one.`);
+    }
     const have = kernel.store.getMeta("scenarioVersion");
     if (have && have !== SCENARIO_VERSION) {
       kernel.close();

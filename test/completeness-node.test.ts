@@ -98,6 +98,20 @@ test("ERC-8523: registration at birth, the watcher's assessment, upgrade and rol
       assert.deepEqual(indicesOf(self1.open), [20, 21, 22], "surplus and solvency undetermined, replenishment not satisfied");
       assert.equal(self1.cellComplete, false);
 
+      // --- window limits (ERC-8523 0.1.3 onwards, 2.1.3): the self policy bounds the surplus window to the economics report's
+      // 30 days; a relying party's policy that asks for a sustained surplus (a 90-day window) finds the cell's window too short
+      const selfPolicy = await nk.completeness.policyOf(policyId);
+      assert.deepEqual(selfPolicy.windowLimits, [{ requirements: 1n << 20n, maxAge: 30 * 86_400, minDuration: 0 }], "the self policy's surplus window");
+      const sustained = await catalog.invoke(node, "accf_policy", { assessors: [{ assessor: cell.account }], windowLimits: [{ requirements: [20], maxAge: 30 * 86_400, minDuration: 90 * 86_400 }], note: "a sustained surplus" }, OPERATOR_CALLER, { mode: "act" });
+      assert.equal(sustained.ok, true, JSON.stringify(sustained));
+      const sustainedId = (sustained as any).output.policyId as string;
+      assert.deepEqual((await nk.completeness.policyOf(sustainedId)).windowLimits, [{ requirements: 1n << 20n, maxAge: 30 * 86_400, minDuration: 90 * 86_400 }]);
+      const underSustained = await nk.completeness.evaluate(unitId, sustainedId);
+      assert.ok(underSustained.flagNames.includes("window"), `a window shorter than 90 days is flagged under the sustained policy: ${underSustained.flagNames.join(", ")}`);
+      assert.ok(!self1.flagNames.includes("window"), "the self view's own window limit is met");
+      const empty = await catalog.invoke(node, "accf_policy", { assessors: [{ assessor: cell.account }], windowLimits: [{ requirements: [20] }] }, OPERATOR_CALLER, { mode: "act" });
+      assert.equal(empty.ok, false, "a window limit names a bound");
+
       // --- a model change is an upgrade: exactly the model-bound requirements open, the rest stands, the reassessment restores
       const rootBefore = (await nk.completeness.unitOf(unitId)).manifestRoot;
       const revBefore = await nk.completeness.revisionOf(unitId, ENTRY_INDEX.intelligence);

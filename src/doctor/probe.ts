@@ -1,4 +1,5 @@
 import { Interface, JsonRpcProvider } from "ethers";
+import { artifactAt, interfacesAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
 import type { WorldFile } from "../world/types.js";
 import { READOUTS, WIRING_CHECKS } from "./checks.js";
@@ -38,19 +39,12 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
     { key: "chainId", method: "eth_chainId", params: [] },
     { key: "blockNumber", method: "eth_blockNumber", params: [] },
   ];
-  const ifacesByRepo = new Map<string, { name: string; id: string }[]>();
-  for (const c of Object.values(bundle.contracts)) {
-    if (c.kind === "interface" && c.interfaceId) {
-      const l = ifacesByRepo.get(c.repo) ?? [];
-      l.push({ name: c.name, id: c.interfaceId });
-      ifacesByRepo.set(c.repo, l);
-    }
-  }
+  // every artifact is the one the entry is read with: its lock generation's when the contract changed since (bundle/legacy.ts)
   const erc165 = new Interface(["function supportsInterface(bytes4) view returns (bool)"]);
 
   for (const [id, entry] of Object.entries(world.contracts)) {
     requests.push({ key: `code:${id}`, method: "eth_getCode", params: [entry.address, "latest"] });
-    const art = entry.bundleKey ? bundle.contracts[entry.bundleKey] : undefined;
+    const art = entry.bundleKey ? artifactAt(bundle, entry.bundleKey, entry.lock) : undefined;
     if (!art && id === "identity8004") {
       // The official ERC-8004 Identity Registry is not built by FOGA; probe the ERC-721 surface it must expose.
       requests.push({ key: `iface:${id}:erc165`, method: "eth_call", params: [{ to: entry.address, data: erc165.encodeFunctionData("supportsInterface", ["0x01ffc9a7"]) }, "latest"] });
@@ -59,15 +53,15 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
     }
     if (!art || !art.abi.some((f: any) => f.type === "function" && f.name === "supportsInterface")) continue;
     requests.push({ key: `iface:${id}:erc165`, method: "eth_call", params: [{ to: entry.address, data: erc165.encodeFunctionData("supportsInterface", ["0x01ffc9a7"]) }, "latest"] });
-    for (const iface of ifacesByRepo.get(art.repo) ?? []) {
-      requests.push({ key: `iface:${id}:${iface.name}`, method: "eth_call", params: [{ to: entry.address, data: erc165.encodeFunctionData("supportsInterface", [iface.id]) }, "latest"], note: iface.id });
+    for (const iface of interfacesAt(bundle, art.repo, entry.lock)) {
+      requests.push({ key: `iface:${id}:${iface.name}`, method: "eth_call", params: [{ to: entry.address, data: erc165.encodeFunctionData("supportsInterface", [iface.interfaceId]) }, "latest"], note: iface.interfaceId! });
     }
   }
 
   for (const check of WIRING_CHECKS) {
     const subject = world.contracts[check.subject];
     if (!subject) continue;
-    const art = subject.bundleKey ? bundle.contracts[subject.bundleKey] : undefined;
+    const art = subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!art || !art.abi.some((f: any) => f.type === "function" && f.name === check.fn)) continue;
     const args = check.args ? check.args(world) : [];
     if (args === null) continue;
@@ -76,7 +70,7 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
   }
   for (const r of READOUTS) {
     const subject = world.contracts[r.subject];
-    const art = subject?.bundleKey ? bundle.contracts[subject.bundleKey] : undefined;
+    const art = subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!subject || !art || !art.abi.some((f: any) => f.type === "function" && f.name === r.fn)) continue;
     const data = new Interface(art.abi).encodeFunctionData(r.fn, []);
     requests.push({ key: `readout:${r.subject}:${r.fn}`, method: "eth_call", params: [{ to: subject.address, data }, "latest"] });

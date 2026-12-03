@@ -27,13 +27,21 @@ export const ACCF = {
   adapter8490: "8523/ACCFAdapter8490",
 } as const;
 
-/** As published in assets/erc-8523/vectors/interfaces.json. */
+/**
+ * As published in assets/erc-8523/vectors/interfaces.json (0.1.5, the bundle's since 2.1.3). The statements interface
+ * changed in 0.1.3 with the window limits of a policy and the authorization expiry of a statement: the registries
+ * attached before 2.1.3 (0.1.2) answer for 0xaa9326b9 (ACCF_INTERFACE_IDS_V012) and are read with that revision's ABI
+ * (bundle/legacy.ts).
+ */
 export const ACCF_INTERFACE_IDS = {
   IACCFUnits: "0x1cb642c7",
   IACCFProfiles: "0x0a1ba6c9",
-  IACCFStatements: "0xaa9326b9",
+  IACCFStatements: "0x2702b483",
   IACCFEvidenceAdapter: "0x9acebfb5",
 } as const;
+
+/** The statements interface of 0.1.2, which the registries attached before 2.1.3 declare. */
+export const ACCF_INTERFACE_IDS_V012 = { IACCFStatements: "0xaa9326b9" } as const;
 
 export const ACCF_CLOCK_MODE = "mode=timestamp";
 
@@ -90,7 +98,8 @@ export function scopeNames(scopes: bigint): string[] {
 
 export const LIMITS = { count: 1, generation: 2, budget: 4 } as const;
 
-export const FLAGS = { conflict: 1, adapterError: 2, stale: 4, revoked: 8, inapplicable: 16, evidenceLapsed: 32, method: 64, probeUndetermined: 128, state: 256, notBaseline: 512, profileDeprecated: 1024, authorizationLapsed: 2048, evidenceUnverified: 4096 } as const;
+/** The flags of an evaluation; `window` (0.1.3): a statement's observation window does not meet the policy's window limit for a requirement (ACCFTypes FLAG_WINDOW, 1 << 13). */
+export const FLAGS = { conflict: 1, adapterError: 2, stale: 4, revoked: 8, inapplicable: 16, evidenceLapsed: 32, method: 64, probeUndetermined: 128, state: 256, notBaseline: 512, profileDeprecated: 1024, authorizationLapsed: 2048, evidenceUnverified: 4096, window: 8192 } as const;
 export type FlagName = keyof typeof FLAGS;
 export function flagNames(flags: number): FlagName[] {
   return (Object.entries(FLAGS) as [FlagName, number][]).filter(([, bit]) => (flags & bit) !== 0).map(([name]) => name);
@@ -671,11 +680,23 @@ export interface AssessorRule {
   axes: number;
 }
 
+/**
+ * A window limit of a policy (0.1.3): for the requirements of the profile its bitmap names, the longest time since a
+ * statement's observation window ended (`maxAge`) and the shortest window (`minDuration`), 0 for no bound.
+ */
+export interface WindowLimitStruct {
+  requirements: bigint;
+  maxAge: number;
+  minDuration: number;
+}
+
 export interface PolicyInput {
   profileId: string;
   assessors: AssessorRule[];
   methods: string[];
   maxAge: number;
+  /** 0.1.3 onwards; a 0.1.2 registry (worlds attached before 2.1.3) has none and refuses a policy that sets any (encodeRegisterPolicy). */
+  windowLimits?: WindowLimitStruct[];
   mixing: number;
   conflictRule: number;
   acceptedStates: number;
@@ -753,6 +774,8 @@ export interface StatementRecord {
   observedTo: number;
   validUntil: number;
   revokedAt: number;
+  /** 0.1.3 onwards: when the statement depends on the authorization configuration, the earliest expiry among the grants then in force; 0 otherwise and on a 0.1.2 registry. */
+  authorizationExpiry: number;
   coverage: bigint;
   dependencies: bigint;
   dependencyDigest: string;
@@ -774,6 +797,8 @@ export interface PolicyRecord {
   contentHash: string;
   assessors: AssessorRule[];
   methods: string[];
+  /** 0.1.3 onwards; empty on a 0.1.2 registry. */
+  windowLimits: WindowLimitStruct[];
 }
 
 export interface Evaluation {
@@ -847,6 +872,7 @@ function statementRecordOf(raw: any): StatementRecord {
     observedTo: n(x.observedTo),
     validUntil: n(x.validUntil),
     revokedAt: n(x.revokedAt),
+    authorizationExpiry: x.authorizationExpiry === undefined ? 0 : n(x.authorizationExpiry),
     coverage: b(x.coverage),
     dependencies: b(x.dependencies),
     dependencyDigest: s(x.dependencyDigest),
@@ -916,6 +942,12 @@ export class Completeness {
     return this.world.address(ACCF.statements);
   }
 
+  /** 0.1.3 onwards (window limits in a policy, the authorization expiry of a statement), read from the ABI the world's statements registry is read with; false for a 0.1.2 registry attached before 2.1.3. */
+  get windowLimits(): boolean {
+    const f = this.world.abi(ACCF.statements).find((x: any) => x.type === "function" && x.name === "registerPolicy");
+    return Boolean(f?.inputs?.[0]?.components?.some((c: any) => c.name === "windowLimits"));
+  }
+
   /** An adapter's address, or null when the world has none for that record type. */
   adapter(erc: 8419 | 8468 | 8490): string | null {
     const id = erc === 8419 ? ACCF.adapter8419 : erc === 8468 ? ACCF.adapter8468 : ACCF.adapter8490;
@@ -970,7 +1002,9 @@ export class Completeness {
   }
 
   encodeRegisterPolicy(input: PolicyInput): string {
-    return this.statements().interface.encodeFunctionData("registerPolicy", [input]);
+    // the struct is taken by member name, so a 0.1.2 registry's ABI would drop the window limits without a word: refuse instead
+    if (!this.windowLimits && input.windowLimits?.length) throw new Error(`the world's statements registry (${this.statementsAddress}) predates window limits (ERC-8523 0.1.2); a policy that sets ${input.windowLimits.length} cannot be registered on it`);
+    return this.statements().interface.encodeFunctionData("registerPolicy", [{ ...input, windowLimits: input.windowLimits ?? [] }]);
   }
 
   encodeIssue(input: StatementInput): string {
@@ -1192,7 +1226,8 @@ export class Completeness {
 
   async policyOf(policyId: string): Promise<PolicyRecord> {
     const p = plain(await this.statements().policyOf(policyId));
-    return { owner: s(p.owner), profileId: s(p.profileId), maxAge: n(p.maxAge), mixing: n(p.mixing), conflictRule: n(p.conflictRule), acceptedStates: n(p.acceptedStates), liveEvidence: Boolean(p.liveEvidence), contentHash: s(p.contentHash), assessors: Array.from(p.assessors, (a: any) => ({ assessor: s(a.assessor), axes: n(a.axes) })), methods: Array.from(p.methods, (m: any) => s(m)) };
+    const windowLimits = p.windowLimits ? Array.from(p.windowLimits, (w: any) => plain(w)).map((w: any) => ({ requirements: b(w.requirements), maxAge: n(w.maxAge), minDuration: n(w.minDuration) })) : [];
+    return { owner: s(p.owner), profileId: s(p.profileId), maxAge: n(p.maxAge), mixing: n(p.mixing), conflictRule: n(p.conflictRule), acceptedStates: n(p.acceptedStates), liveEvidence: Boolean(p.liveEvidence), contentHash: s(p.contentHash), assessors: Array.from(p.assessors, (a: any) => ({ assessor: s(a.assessor), axes: n(a.axes) })), methods: Array.from(p.methods, (m: any) => s(m)), windowLimits };
   }
 
   async applicability(statementId: string, liveEvidence: boolean): Promise<{ applicable: boolean; flags: number; flagNames: FlagName[] }> {

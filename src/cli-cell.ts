@@ -112,7 +112,10 @@ export const CELL_USAGE = `
                                                  (an upgrade transition through the account; the statements that depended on the change stop applying), issue anew
                                                  the statements that no longer stand (through the account, the assessor)
   foga accf policy --assessors <addr>[:axes][,…] [--mixing single-assessor|per-axis|per-requirement] [--conflict undetermined|priority|unanimous]
-                    [--states active,degraded] [--no-live-evidence] --config … [--wallet <dir>]   register an evaluation policy (the operator, through the account)
+                    [--states active,degraded] [--no-live-evidence] [--window <req>[+<req>…]:<maxAge>:<minDuration>[,…]] --config … [--wallet <dir>]
+                                                 register an evaluation policy (the operator, through the account); --window bounds the observation
+                                                 windows of the requirements named (indices in the profile; seconds, 0 for no bound; ERC-8523 0.1.3
+                                                 onwards): --window 20:2592000:7776000 asks Class 21's window to have ended within 30 days and lasted 90
   foga flow bootstrap --config <cell.config.json> [--wallet <dir>] [--from <world.json>]   the maintainer's one-time act on a chain (the owner key): register
                                                  FOGA's two paradigms in the family foga and open the default market channel through the cell's account; writes
                                                  the world file's flows block. A world file without the registries gains them first (from the packaged world of
@@ -997,6 +1000,11 @@ export async function accfCommand(verb: string | undefined, _rest: string[], fla
   take("methods", "methods", (v) => v.split(",").map((x) => x.trim()).filter(Boolean));
   take("note", "note");
   if (flags["no-live-evidence"]) input.liveEvidence = false;
+  // --window 20:2592000:7776000,3+4:86400:0 (requirements joined by +, then the maximum age and the minimum duration in seconds, 0 for no bound)
+  take("window", "windowLimits", (v) => v.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
+    const [reqs, maxAge, minDuration] = x.split(":");
+    return { requirements: reqs.split("+").map((r) => Number(r.trim())), ...(Number(maxAge) ? { maxAge: Number(maxAge) } : {}), ...(Number(minDuration) ? { minDuration: Number(minDuration) } : {}) };
+  }));
   // --assessors 0xA:infrastructure+protocol,0xB:economic (axes default to all three)
   take("assessors", "assessors", (v) => v.split(",").map((x) => x.trim()).filter(Boolean).map((x) => {
     const [assessor, axes] = x.split(":");
@@ -1084,7 +1092,7 @@ export async function flowCommand(verb: string | undefined, _rest: string[], fla
         const k = node.kernel;
         if (!k.flows.available) fail(`the world has no ERC-8489 registries; foga cell extend --covenants 8489 adds them first`);
         const { address, confirmed } = await k.deploy("flow.bootstrap.verifier", "owner", "foga:FogaIdentityVerifier", [k.identity.address, k.aid.address]);
-        world.contracts[AIFP.identityVerifier] = { address, bundleKey: "foga:FogaIdentityVerifier", txHash: confirmed.txHash, block: confirmed.receipt.blockNumber, args: [k.identity.address, k.aid.address], note: `FOGA's identity predicate verifier (ERC-8489 kind 7) over the world's ERC-8004 and ERC-8434 registries, deployed by the maintainer's owner key (foga flow bootstrap) on ${new Date().toISOString()}` };
+        world.contracts[AIFP.identityVerifier] = { address, bundleKey: "foga:FogaIdentityVerifier", txHash: confirmed.txHash, block: confirmed.receipt.blockNumber, args: [k.identity.address, k.aid.address], ...(k.world.bundle.lockedAt ? { lock: k.world.bundle.lockedAt } : {}), note: `FOGA's identity predicate verifier (ERC-8489 kind 7) over the world's ERC-8004 and ERC-8434 registries, deployed by the maintainer's owner key (foga flow bootstrap) on ${new Date().toISOString()}` };
         world.steps.push({ id: AIFP.identityVerifier, status: "deployed", txHash: confirmed.txHash, note: "deployed by foga flow bootstrap" });
         writeJson(worldPath, world);
         log(`flow bootstrap: ${AIFP.identityVerifier} deployed at ${address} (${confirmed.txHash}); added to ${worldPath}`);

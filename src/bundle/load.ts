@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { readJson, repoRoot, exists } from "../util/fs.js";
 import type { Bundle, BundleContract } from "./types.js";
+import { loadLegacy } from "./legacy.js";
 
 export function defaultBundlePath(): string {
   return join(repoRoot(), "artifacts", "bundle.json");
@@ -11,6 +12,8 @@ export function loadBundle(path?: string): Bundle {
   if (!exists(p)) throw new Error(`bundle not found at ${p}; run \`foga build\` (needs \`foga vendor sync\` first)`);
   const bundle = readJson<Bundle>(p);
   if (bundle.schema !== "foga.bundle/1") throw new Error(`unsupported bundle schema ${String(bundle.schema)}`);
+  const legacy = loadLegacy(p);
+  if (legacy) Object.defineProperty(bundle, "legacy", { value: legacy, enumerable: false, writable: true, configurable: true });
   return bundle;
 }
 

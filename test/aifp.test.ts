@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { Interface } from "ethers";
 import {
   AIFP_INTERFACE_IDS,
+  AIFP_INTERFACE_IDS_V011,
   OUTCOME,
   allOf,
   anyOf,
@@ -121,6 +122,16 @@ test("interface ids: the bundle's ERC-8489 interfaces match the published ids", 
     assert.equal("0x" + acc.toString(16).padStart(8, "0"), x.interfaceId);
   }
   assert.ok(bundle.contracts["foga:FogaIdentityVerifier"]?.deployable, "FOGA's identity verifier is in the bundle");
+  // the registries attached before 2.1.3 (v0.1.1) are read with that lock's artifacts, whose ids are v0.1.1's
+  const old = read<{ vectors: { name: string; interfaceId: string }[] }>("v0.1.1/interface-ids.json");
+  const gen = bundle.legacy?.generations.find((g) => g.lock === "2026-11-30");
+  assert.ok(gen, "the 2.1.2 generation is in artifacts/legacy.json");
+  for (const x of old.vectors) {
+    const c = gen.contracts[`aif-paradigm:${x.name}`] ?? bundle.contracts[`aif-paradigm:${x.name}`];
+    assert.equal(c.interfaceId, x.interfaceId, `${x.name} id as v0.1.1 declares it`);
+    if (x.name in AIFP_INTERFACE_IDS_V011) assert.equal(AIFP_INTERFACE_IDS_V011[x.name as keyof typeof AIFP_INTERFACE_IDS_V011], x.interfaceId);
+    else assert.equal(AIFP_INTERFACE_IDS[x.name as keyof typeof AIFP_INTERFACE_IDS], x.interfaceId, `${x.name} did not change`);
+  }
 });
 
 test("descriptors: every example validates to its published canonical bytes, id, family, labels and role predicates", () => {

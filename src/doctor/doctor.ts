@@ -1,7 +1,8 @@
 import { Interface } from "ethers";
 import { relative } from "node:path";
 import { loadBundle } from "../bundle/load.js";
-import type { Bundle, BundleContract } from "../bundle/types.js";
+import { artifactAt, generationOfBundleHash, interfaceRecordAt, interfacesAt, legacyGenerationOf } from "../bundle/legacy.js";
+import type { Bundle } from "../bundle/types.js";
 import { runtimeIdentity } from "../util/bytecode.js";
 import { loadGenesisEvidence, semanticVerdicts, type GenesisEvidenceFile } from "./semantic.js";
 import { loadLoopDEvidence, loopDVerdicts, type LoopDRow } from "./loop-d.js";
@@ -109,24 +110,23 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
   const blockNumber = blockHex ? Number(BigInt(blockHex)) : null;
   results.push({ layer: 1, subject: "world", check: "chainId", verdict: chainId === null ? "Unknown" : chainId === world.chainId ? "Pass" : "Fail", expected: String(world.chainId), actual: chainId === null ? "(no answer)" : String(chainId) });
   if (world.bundleHash && world.bundleHash !== bundle.hash) {
-    results.push({ layer: 3, subject: "world", check: "bundleHash", verdict: "Unknown", expected: world.bundleHash, actual: bundle.hash, detail: "world was deployed from a different bundle build; layer-3 verdicts compare against the current bundle" });
+    const gen = generationOfBundleHash(bundle, world.bundleHash);
+    results.push(
+      gen
+        ? { layer: 3, subject: "world", check: "bundleHash", verdict: "Pass", expected: world.bundleHash, actual: bundle.hash, detail: `world was written with the bundle of the ${gen.lock} lock (FOGA ${gen.foga}); its contracts that changed since are judged against that lock's artifacts (artifacts/legacy.json), the others against the current bundle` }
+        : { layer: 3, subject: "world", check: "bundleHash", verdict: "Unknown", expected: world.bundleHash, actual: bundle.hash, detail: "world was deployed from a different bundle build; layer-3 verdicts compare against the current bundle" },
+    );
   }
   if (plan.bundleHash !== bundle.hash) {
     results.push({ layer: 3, subject: "probe", check: "bundleHash", verdict: "Unknown", expected: bundle.hash, actual: plan.bundleHash, detail: "probe plan was built from another bundle" });
   }
 
-  const ifacesByRepo = new Map<string, BundleContract[]>();
-  for (const c of Object.values(bundle.contracts)) {
-    if (c.kind === "interface" && c.interfaceId) {
-      const l = ifacesByRepo.get(c.repo) ?? [];
-      l.push(c);
-      ifacesByRepo.set(c.repo, l);
-    }
-  }
-
   for (const [id, entry] of Object.entries(world.contracts)) {
     const address = entry.address;
-    const art = entry.bundleKey ? bundle.contracts[entry.bundleKey] : undefined;
+    // the artifact the entry is read with: its lock generation's when the contract changed since (bundle/legacy.ts)
+    const art = entry.bundleKey ? artifactAt(bundle, entry.bundleKey, entry.lock) : undefined;
+    const legacy = entry.bundleKey ? legacyGenerationOf(bundle, entry.bundleKey, entry.lock) : undefined;
+    const legacyNote = legacy ? `; judged against the ${legacy.lock} lock (FOGA ${legacy.foga}): the entry predates the contract's current revision` : "";
     const codeOutcome = r(`code:${id}`);
     let l1: Verdict;
     let code = "0x";
@@ -158,14 +158,14 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
       const erc165 = decodeBool(hexOf(`iface:${id}:erc165`));
       l2 = erc165 ? "Pass" : "Fail";
       results.push({ layer: 2, subject: id, check: "supportsInterface(0x01ffc9a7)", verdict: l2 });
-      const repoIfaces = ifacesByRepo.get(art.repo) ?? [];
+      const repoIfaces = interfacesAt(bundle, art.repo, entry.lock);
       const expected = new Set(art.baseContracts.filter((b) => repoIfaces.some((i) => i.name === b)));
       const declared: string[] = [];
       for (const iface of repoIfaces) {
         const ok = decodeBool(hexOf(`iface:${id}:${iface.name}`));
         if (ok) declared.push(`${iface.name}=${iface.interfaceId}`);
         if (expected.has(iface.name)) {
-          const published = bundle.interfaceIds[art.repo]?.[iface.name]?.upstream != null;
+          const published = interfaceRecordAt(bundle, art.repo, iface.name, entry.lock)?.upstream != null;
           const v: Verdict = ok ? "Pass" : published ? "Fail" : "Unknown";
           l2 = worst(l2, v);
           results.push({
@@ -175,7 +175,9 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
             verdict: v,
             expected: iface.interfaceId ?? undefined,
             detail: ok
-              ? undefined
+              ? legacy
+                ? legacyNote.slice(2)
+                : undefined
               : published
                 ? entry.deployedRevision
                   ? `known: deployed from ${entry.deployedRevision}; the interface id in the locked source may differ from the one that revision declares`
@@ -204,7 +206,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
         verdict: l3,
         expected: art.runtimeIdentity,
         actual: onChain,
-        detail: l3 === "Fail" ? (entry.deployedRevision ? `known: deployed from ${entry.deployedRevision}; bundle is built from the locked commit` : "runtime code differs from the locked build") : `${art.runtimeCodeSize} bytes, ${art.compiler}`,
+        detail: (l3 === "Fail" ? (entry.deployedRevision ? `known: deployed from ${entry.deployedRevision}; bundle is built from the locked commit` : "runtime code differs from the locked build") : `${art.runtimeCodeSize} bytes, ${art.compiler}`) + legacyNote,
       });
     }
     perContract[id] = { address, layer1: l1, layer2: l2, layer3: l3, layer4: "NotApplicable" };
@@ -219,8 +221,14 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     const bump = (v: Verdict) => {
       if (pc) pc.layer4 = worst(pc.layer4 === "NotApplicable" ? v : pc.layer4, v);
     };
-    const art = subject.bundleKey ? bundle.contracts[subject.bundleKey] : undefined;
+    const art = subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!art || !art.abi.some((f: any) => f.type === "function" && f.name === check.fn)) {
+      // a getter the current revision has and the revision the entry was written under has not: not a question for this entry
+      const legacy = subject.bundleKey ? legacyGenerationOf(bundle, subject.bundleKey, subject.lock) : undefined;
+      if (legacy && bundle.contracts[subject.bundleKey!]?.abi.some((f: any) => f.type === "function" && f.name === check.fn)) {
+        results.push({ layer: 4, subject: check.subject, check: label, verdict: "NotApplicable", detail: `the entry predates the contract's current revision (the ${legacy.lock} lock, FOGA ${legacy.foga}), which has no ${check.fn}` });
+        continue;
+      }
       results.push({ layer: 4, subject: check.subject, check: label, verdict: "Unknown", detail: "getter not in the bundle ABI" });
       bump("Unknown");
       continue;
@@ -273,7 +281,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
   }
   for (const ro of READOUTS) {
     const subject = world.contracts[ro.subject];
-    const art = subject?.bundleKey ? bundle.contracts[subject.bundleKey] : undefined;
+    const art = subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     const outcome = r(`readout:${ro.subject}:${ro.fn}`);
     if (!subject || !art || !outcome) continue;
     if ("error" in outcome) {

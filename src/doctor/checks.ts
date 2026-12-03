@@ -2,6 +2,7 @@ import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
 import { FHEIF } from "../core/fheif.js";
 import { GEOF } from "../core/geof.js";
+import { DEFAULT_SWARM_ELIGIBILITY } from "../world/plan.js";
 import type { WorldFile } from "../world/types.js";
 
 /**
@@ -49,6 +50,10 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: "8447/SwarmTenderAdapter", fn: "swarms", expectRef: "8447/SwarmRegistry" },
   { subject: "8447/SwarmTenderAdapter", fn: "task", expectRef: "8414/TaskToken" },
   { subject: "8447/ERC8004Eligibility", fn: "identity", expectRef: "identity8004" },
+  // v0.5 (ERC-8447 revision 2.5, 2.1.3): the bond, the tip and the maturity the world's parameters name (a v0.3 entry has none: NotApplicable)
+  { subject: "8447/ERC8004Eligibility", fn: "bond", expectParam: (w) => (w.params.swarm ?? DEFAULT_SWARM_ELIGIBILITY).bond },
+  { subject: "8447/ERC8004Eligibility", fn: "tip", expectParam: (w) => (w.params.swarm ?? DEFAULT_SWARM_ELIGIBILITY).tip },
+  { subject: "8447/ERC8004Eligibility", fn: "maturity", expectParam: (w) => (w.params.swarm ?? DEFAULT_SWARM_ELIGIBILITY).maturity },
   { subject: "8447/IdentityStateEligibility", fn: "identities", expectRef: "8434/AIDRegistry" },
   { subject: "8447/SwarmDecisionAdapter", fn: "swarms", expectRef: "8447/SwarmRegistry" },
   { subject: "8447/SwarmDecisionAdapter", fn: "decisions", expectRef: "8436/ACDFRegistry" },
@@ -68,6 +73,8 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: "8471/ADRFACDFBridge", fn: "adrf", expectRef: "8471/ADRFDisputeRegistry" },
   { subject: "8471/ADRFACDFBridge", fn: "acdf", expectRef: "8436/ACDFRegistry" },
   { subject: "8471/ADRFServiceEscrow", fn: "adrf", expectRef: "8471/ADRFDisputeRegistry" },
+  // revision 5 onwards (2.1.3): the reference attestor rule is built for one dispute registry (a revision-4 rule has no such getter: NotApplicable)
+  { subject: "8471/AttestorQuorumRule", fn: "registry", expectRef: "8471/ADRFDisputeRegistry" },
 
   // ERC-8489 (an extension): one deployment is one clock domain, so the registries, the anchor and FOGA's verifier point at each other and at the world's own registries
   { subject: "8489/AIFPChannelRegistry", fn: "paradigmRegistry", expectRef: "8489/AIFPParadigmRegistry" },
@@ -102,6 +109,8 @@ export const READOUTS: { subject: string; fn: string }[] = [
   { subject: "8490/AgentMeditationRegistry", fn: "CLOCK_MODE" },
   // ERC-8489 (an extension): the clock domain of the channel registry, and the gas bound of one predicate leaf
   { subject: "8489/AIFPChannelRegistry", fn: "CLOCK_MODE" },
+  { subject: "8489/AIFPCompositeVerifier", fn: "leafGasLimit" },
+  // v0.1.1 (the composite verifiers attached before 2.1.3) named it as a constant; each readout is made only where the ABI has it
   { subject: "8489/AIFPCompositeVerifier", fn: "LEAF_GAS_LIMIT" },
   // 2.0.0: the clock domains of the declaration registry and of the two ACCF registries that keep time
   { subject: GEOF.registry, fn: "CLOCK_MODE" },

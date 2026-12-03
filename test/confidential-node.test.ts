@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { ZeroHash, getAddress } from "ethers";
 import { dataUriJcs, keccakJcs, keccakUtf8 } from "../src/core/canonical.js";
@@ -151,7 +151,8 @@ test("ERC-8525: the profile at birth, the executor, the re-execution, the holder
     assert.equal(evidence[0]?.mechanism, "fheif.mechanism.re-execution");
     await send("accept2", ledger, k.fheif.encodeAcceptResult(op2Id));
 
-    // --- a release attested by the cell after the ledger says it stands; W's attestation completes the quorum
+    // --- a release attested by the cell after the ledger says it stands; W's attestation completes the quorum, and the cell
+    // contributes only then (ERC-8525 0.2.0: a holder contributes once the disclosure is RELEASED, never before)
     const state = (await k.fheif.operationOf(op1Id))!.outputs[0];
     const disclosure = (nonce: bigint, audience: string): DisclosureRequest => ({ scopeId, objectId: state, viewId: identityView, keyContextId, keyEpoch: 1, policyVersion: 1, audience, deliveryKeyHash: ZeroHash, requester: wAddress, nonce, validAfter: now - 60, validUntil: now + 7 * 86400 });
     const d1 = disclosure(1n, wAddress);
@@ -159,13 +160,22 @@ test("ERC-8525: the profile at birth, the executor, the re-execution, the holder
     await send("d1", ledger, k.fheif.encodeRequestDisclosure(d1));
     const attested = ok(foga(RPC, ["confidential", "attest", "--disclosure", d1Id, "--config", cell.configPath], operatorEnv), "confidential attest").output;
     assert.equal(attested.phase, "attested");
+    assert.equal(attested.release, null, "the quorum is not reached: nothing is contributed");
+    const releases = join(dirname(cell.configPath), "confidential", "releases");
+    const kept = () => (existsSync(releases) ? readdirSync(releases).length : 0);
+    assert.equal(kept(), 0, "no release record before the disclosure is RELEASED");
     await k.blockNumber();
     await send("d1.W", ledger, k.fheif.encodeAttestRelease(d1Id));
     assert.equal((await k.fheif.disclosureOf(d1Id))?.statusName, "RELEASED");
+    const before = await k.world.provider.getTransactionCount(cell.keys.operator.address);
+    const contributed = ok(foga(RPC, ["confidential", "attest", "--disclosure", d1Id, "--config", cell.configPath], operatorEnv), "the same request once the disclosure is RELEASED").output;
+    assert.equal(contributed.phase, "contributed", "the holder that attested before the quorum contributes now");
+    assert.equal(kept(), 1, "the record of what the release made available is kept once it is RELEASED");
+    assert.equal(await k.world.provider.getTransactionCount(cell.keys.operator.address), before, "contributing sends nothing");
     const same = ok(foga(RPC, ["confidential", "attest", "--disclosure", d1Id, "--config", cell.configPath], operatorEnv), "the same request again").output;
-    assert.equal(same.phase, "attested", "the same request (its job) answers what it did, sending nothing");
+    assert.equal(same.phase, "contributed", "the same request (its job) answers what it did, sending nothing");
     const twice = ok(foga(RPC, ["confidential", "attest", "--disclosure", d1Id, "--job-id", "attest-again", "--config", cell.configPath], operatorEnv), "attest again").output;
-    assert.equal(twice.phase, "already", "a holder attests once");
+    assert.equal(twice.phase, "already", "a holder attests once and contributes once");
 
     // --- the public audience loses its grant after the request: the cell asks, is refused, sends nothing
     const d2 = disclosure(2n, AUDIENCE_PUBLIC);

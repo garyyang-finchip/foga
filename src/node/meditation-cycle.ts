@@ -198,7 +198,8 @@ export async function beginCycle(node: Node, o: BeginOptions, persist = true): P
     triggerDetail: o.triggerDetail,
     layerMask: o.layerMask,
     policyVersion: head.policyVersion,
-    startedAt: clock,
+    // revision 5 refuses a cycle that starts before the last one ended (StartBeforePreviousCycle); a lagging read of the clock never puts it there
+    startedAt: Math.max(clock, head.lastCycleEndedAt),
     endedAt: null,
     pre: { stateVersion: head.stateVersion.toString(), root: head.root, commitments: checkpoints.map((cp) => cp.commitment) as Commitments, recordCount: head.recordCount.toString() },
     post: null,
@@ -233,9 +234,13 @@ export async function executeCycle(node: Node, c: CycleFact, persist = true): Pr
   const results: LayerResult[] = [];
   const postDocs: (LayerDocument | null)[] = [null, null, null, null];
   const postCommitments = [...c.pre.commitments] as Commitments;
+  // ERC-8490 revision 5: a completed layer carries its own completion time, read from the registry's clock when its routine ends
+  const perLayer = k.meditation.perLayerCompletion;
+  const routineEnd: number[] = [0, 0, 0, 0];
   for (const layer of layers) {
     const priorDoc = prior?.docs[layer] ?? null;
     const r = await runRoutine(node, layer, docs[layer], priorDoc, c);
+    if (perLayer && r.completed) routineEnd[layer] = await k.meditation.clock();
     // the layer's state after the cycle: the document as built, when the routine completed; the registered state otherwise
     const candidate = layerCommitment(layer, schemaHash(docs[layer].schema), contentHash(docs[layer]), salts[layer]);
     const differs = candidate.toLowerCase() !== c.pre.commitments[layer].toLowerCase();
@@ -256,14 +261,24 @@ export async function executeCycle(node: Node, c: CycleFact, persist = true): Pr
   const completedLayers = results.reduce((m, r) => (r.completed ? m | (1 << r.layer) : m), 0);
   const outcome = outcomeOf(c.layerMask, completedLayers);
 
-  // the completion time: the registry's clock now, and later than every scoped layer's last completion (the registry
-  // refuses a completion that is not later than the recorded one; two cycles in one block would collide otherwise)
+  // the completion times: the registry's clock, and later than each completed layer's last completion (the registry
+  // refuses a completion that is not later than the recorded one; two cycles in one block would collide otherwise).
+  // Revision 5 gives each completed layer the time its routine ended, within the cycle; the cycle ends when the last
+  // one does. Revision 1 knows one time: every completed layer takes the cycle's end.
   const [checkpoints, clock, head, requirements] = await Promise.all([k.meditation.checkpoints(c.subject), k.meditation.clock(), k.meditation.headOf(c.subject), k.meditation.requirementsOf(c.subject)]);
   let endedAt = Math.max(c.startedAt, clock);
-  for (const r of results) if (r.completed && checkpoints[r.layer].lastCompletedAt >= endedAt) endedAt = checkpoints[r.layer].lastCompletedAt + 1;
+  const completedAt: [number, number, number, number] = [0, 0, 0, 0];
+  for (const r of results) {
+    if (!r.completed) continue;
+    let t = perLayer ? Math.max(c.startedAt, routineEnd[r.layer]) : endedAt;
+    if (checkpoints[r.layer].lastCompletedAt >= t) t = checkpoints[r.layer].lastCompletedAt + 1;
+    completedAt[r.layer] = t;
+    if (t > endedAt) endedAt = t;
+  }
+  if (!perLayer) for (const r of results) if (r.completed) completedAt[r.layer] = endedAt;
   // the planning hint: with the watcher on, when it will next find a required layer DUE — the earliest coming deadline
   // less the due window, and not before the cooldown has passed; 0 when cycles run on command alone
-  const nextPlannedAt = node.config.maintenance.auto ? plannedNext(node, { endedAt, completed: completedLayers, checkpoints, enrolledAt: head.enrolledAt, requirements }) : 0;
+  const nextPlannedAt = node.config.maintenance.auto ? plannedNext(node, { endedAt, completed: completedLayers, completedAt, checkpoints, enrolledAt: head.enrolledAt, requirements }) : 0;
 
   const record: CycleRecordDocument = {
     schema: CYCLE_RECORD_SCHEMA,
@@ -275,7 +290,7 @@ export async function executeCycle(node: Node, c: CycleFact, persist = true): Pr
     reportedStartedAt: c.startedAt,
     reportedEndedAt: endedAt,
     budgetsUsed: { duration: Math.max(1, Math.round((Date.now() - started) / 1000)), program: node.config.name },
-    layers: results.map((r) => ({ layer: r.layer, scope: true as const, completed: r.completed, checks: r.checks, observations: r.observations, candidates: r.candidates, changes: r.changes, evaluation: r.evaluation, adoption: r.adoption })),
+    layers: results.map((r) => ({ layer: r.layer, scope: true as const, completed: r.completed, ...(perLayer && r.completed ? { completedAt: completedAt[r.layer] } : {}), checks: r.checks, observations: r.observations, candidates: r.candidates, changes: r.changes, evaluation: r.evaluation, adoption: r.adoption })),
     outcome,
     nextPlannedAt,
     restoresVersion: 0,
@@ -283,7 +298,7 @@ export async function executeCycle(node: Node, c: CycleFact, persist = true): Pr
     postState: { commitments: postCommitments, root: stateRoot(postCommitments), salts: layers.map((l) => ({ layer: l, salt: salts[l] })) },
     cycleId: c.id,
   };
-  const { report } = buildReport(record, { commitments: c.pre.commitments, root: c.pre.root }, { commitments: postCommitments }, c.recordURI);
+  const { report } = buildReport(record, { commitments: c.pre.commitments, root: c.pre.root }, { commitments: postCommitments }, c.recordURI, { rev1: !perLayer });
   c.post = { commitments: postCommitments, root: stateRoot(postCommitments), docs: postDocs };
   c.results = results;
   c.record = record;
@@ -297,11 +312,11 @@ export async function executeCycle(node: Node, c: CycleFact, persist = true): Pr
 }
 
 /** The next time a required layer falls DUE, as the watcher will see it: the earliest deadline less the due window, after the cooldown. */
-export function plannedNext(node: Node, p: { endedAt: number; completed: number; checkpoints: { lastCompletedAt: number }[]; enrolledAt: number; requirements: { requiredLayers: number; dueWindow: number; maxInterval: number[] } }): number {
+export function plannedNext(node: Node, p: { endedAt: number; completed: number; completedAt?: number[]; checkpoints: { lastCompletedAt: number }[]; enrolledAt: number; requirements: { requiredLayers: number; dueWindow: number; maxInterval: number[] } }): number {
   let earliest = 0;
   for (let i = 0; i < 4; i++) {
     if ((p.requirements.requiredLayers & (1 << i)) === 0 || !p.requirements.maxInterval[i]) continue;
-    const completedAt = (p.completed & (1 << i)) !== 0 ? p.endedAt : p.checkpoints[i].lastCompletedAt || p.enrolledAt;
+    const completedAt = (p.completed & (1 << i)) !== 0 ? p.completedAt?.[i] || p.endedAt : p.checkpoints[i].lastCompletedAt || p.enrolledAt;
     const deadline = completedAt + p.requirements.maxInterval[i];
     if (!earliest || deadline < earliest) earliest = deadline;
   }
@@ -314,6 +329,7 @@ export function serializeReport(r: CycleReportStruct): Record<string, unknown> {
 }
 
 export function deserializeReport(r: Record<string, unknown>): CycleReportStruct {
+  // a report frozen for a revision-1 registry has no completedAt; the encoder takes the struct by member name, so either revision's ABI reads its own members
   return { ...(r as unknown as CycleReportStruct), baseVersion: BigInt(r.baseVersion as string), restoresVersion: BigInt(r.restoresVersion as string) };
 }
 

@@ -2,6 +2,7 @@ import { Contract, ContractFactory, NonceManager, Wallet, formatEther, getAddres
 import { PinnedProvider } from "../kernel/provider.js";
 import { join, relative } from "node:path";
 import { loadBundle, getContract } from "../bundle/load.js";
+import { artifactAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
 import { linkBytecode } from "../util/bytecode.js";
 import { exists, readJson, repoRoot, writeJson } from "../util/fs.js";
@@ -70,6 +71,15 @@ function newWorldFile(cfg: WorldConfig, bundle: Bundle | null, mode: "deployed" 
   };
 }
 
+/**
+ * An attached entry as the world file records it (2.1.3): the address checksummed, and the lock generation it is read
+ * under — the config's own `lock` when it declares an older upstream deployment, the bundle's otherwise (bundle/legacy.ts).
+ */
+export function attachedEntry(c: WorldContract, id: string, bundle: Bundle | null): WorldContract {
+  const lock = c.lock ?? (c.bundleKey ? bundle?.lockedAt : undefined);
+  return { ...c, address: normalizeAddress(c.address, id), ...(lock ? { lock } : {}) };
+}
+
 /** Pure transform for public chains: author the address book from the config, no transactions. */
 export function attachWorld(cfg: WorldConfig, bundle: Bundle | null): WorldFile {
   if (cfg.mode !== "attach") throw new Error(`world ${cfg.name} is not an attach-mode config`);
@@ -77,7 +87,7 @@ export function attachWorld(cfg: WorldConfig, bundle: Bundle | null): WorldFile 
   const world = newWorldFile(cfg, bundle, "attached", null);
   world.identity8004 = { mode: "official", address: cfg.identity8004.address, note: cfg.identity8004.note };
   for (const [id, c] of Object.entries(cfg.contracts ?? {})) {
-    world.contracts[id] = { ...c, address: normalizeAddress(c.address, id) };
+    world.contracts[id] = attachedEntry(c, id, bundle);
     world.steps.push({ id, status: "attached", note: c.note });
   }
   world.contracts["identity8004"] = { address: normalizeAddress(cfg.identity8004.address, "identity8004"), note: cfg.identity8004.note ?? "official ERC-8004 Identity Registry" };
@@ -172,7 +182,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
     if (cfg.mode === "attach") {
       for (const [id, c] of Object.entries(cfg.contracts ?? {})) {
         if (world.contracts[id]) continue;
-        world.contracts[id] = { ...c, address: normalizeAddress(c.address, id) };
+        world.contracts[id] = attachedEntry(c, id, bundle);
         world.steps.push({ id, status: "attached", note: c.note });
       }
       for (const [k, v] of Object.entries(cfg.expectations ?? {})) {
@@ -266,6 +276,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
       block: receipt?.blockNumber,
       args: args.map((a) => (typeof a === "bigint" ? a.toString() : a)),
       libraries: Object.keys(libraries).length ? libraries : undefined,
+      lock: bundle.lockedAt,
       note: cfg.mode === "attach" ? `deployed by FOGA from the bundle (not provided upstream at the locked revision)${step.note ? "; " + step.note : ""}` : step.note,
     };
     world.contracts[step.id] = rec;
@@ -290,7 +301,8 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
       const target = world.contracts[call.stepId];
       const step = stepById.get(call.stepId);
       if (!target || !step) throw new Error(`wiring ${wire.id}: unknown step ${call.stepId}`);
-      const art = getContract(bundle, step.bundleKey);
+      // the target as the world reads it: a contract an earlier build attached keeps the ABI of its generation
+      const art = artifactAt(bundle, target.bundleKey ?? step.bundleKey, target.lock) ?? getContract(bundle, step.bundleKey);
       const c = new Contract(target.address, art.abi, wallet);
       const tx = await c.getFunction(call.fn)(...call.args);
       const receipt = await tx.wait();

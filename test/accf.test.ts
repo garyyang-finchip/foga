@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { Interface, getAddress, keccak256, toUtf8Bytes } from "ethers";
 import {
   ACCF_INTERFACE_IDS,
+  ACCF_INTERFACE_IDS_V012,
   ADAPTER_METHODS,
   BASELINE,
   CONFLICT,
@@ -49,6 +50,7 @@ import {
   type ProfileDocument,
 } from "../src/core/accf.js";
 import { accountSubject, subjectKey as kyaSubjectKey } from "../src/core/kya.js";
+import { SURPLUS_REQUIREMENT, policyInputOf, selfPolicyDocument, windowLimitStructs, type PolicyDocument } from "../src/core/completeness.js";
 import { validate } from "./helpers/json-schema.js";
 
 /**
@@ -88,7 +90,10 @@ test("the constants: domain, entries, dependency bits, enums, scopes, flags, ada
   const { firstApplication, ...scopes } = c.scopes;
   assert.deepEqual(Object.fromEntries(Object.entries(SCOPES).map(([k, v]) => [k, Number(v)])), scopes);
   assert.equal(maskHex(1n << 128n), firstApplication);
-  assert.deepEqual({ ...FLAGS }, c.flags);
+  // `window` (0.1.3 onwards) is ACCFTypes' FLAG_WINDOW (1 << 13); the vectors' flag table does not list it yet
+  const { window: windowFlag, ...listed } = FLAGS;
+  assert.deepEqual(listed, c.flags);
+  assert.equal(windowFlag, 1 << 13);
   for (const [erc, text] of Object.entries(ADAPTER_METHODS)) {
     const v = c.methods[`adapter${erc}`];
     assert.equal(text, v.text);
@@ -256,7 +261,7 @@ test("the economic rules: every upstream case gives the expected figures and res
 test("the schemas over the examples (the subset validator the FOGA documents are checked with too)", () => {
   const schemaOf = (name: string) => {
     if (name === "profile") return "profile";
-    if (name === "policy") return "policy";
+    if (name === "policy" || name === "policy-sustained") return "policy";
     const leaf = name.split("/").pop()!;
     if (leaf.startsWith("descriptor")) return "unit-descriptor";
     if (leaf.startsWith("manifest")) return "manifest";
@@ -289,4 +294,30 @@ test("the ERC-8490 adapter's record id and the registries' ABIs in the bundle en
     const abi = new Interface(bundle.contracts[`ai-cell-completeness:${contract}`].abi);
     for (const [sig, sel] of Object.entries(v[iface].selectors as Record<string, string>)) assert.equal(abi.getFunction(sig)?.selector, sel, `${contract}.${sig}`);
   }
+  // the statements registries attached before 2.1.3 (0.1.2) are read with the artifact of that lock, which encodes 0.1.2's selectors
+  const legacy = JSON.parse(readFileSync(resolve("artifacts/legacy.json"), "utf8")).generations.find((g: { lock: string }) => g.lock === "2026-11-30");
+  const old = rd("v0.1.2/interfaces.json");
+  const abi012 = new Interface(legacy.contracts["ai-cell-completeness:ACCFStatementRegistry"].abi);
+  for (const [sig, sel] of Object.entries(old.IACCFStatements.selectors as Record<string, string>)) assert.equal(abi012.getFunction(sig)?.selector, sel, `0.1.2 ACCFStatementRegistry.${sig}`);
+  assert.equal(old.IACCFStatements.interfaceId, ACCF_INTERFACE_IDS_V012.IACCFStatements);
+  assert.equal(legacy.contracts["ai-cell-completeness:IACCFStatements"].interfaceId, ACCF_INTERFACE_IDS_V012.IACCFStatements);
+});
+
+test("window limits (0.1.3 onwards): the policy documents' limits in their on-chain form, and the cell's self view with and without them", () => {
+  const sustained = examples["policy-sustained"] as PolicyDocument;
+  assert.deepEqual(windowLimitStructs(sustained), [{ requirements: 1n << 20n, maxAge: 2_592_000, minDuration: 7_776_000 }]);
+  assert.deepEqual(windowLimitStructs(examples["policy"] as PolicyDocument), [{ requirements: 1n << 20n, maxAge: 7_776_000, minDuration: 0 }]);
+  // FOGA's profile puts class 21 (surplus) at requirement 20, as the reference profile does
+  assert.equal(SURPLUS_REQUIREMENT, 20);
+  const account = "0x00000000000000000000000000000000000000a1";
+  const current = selfPolicyDocument(account);
+  const v012 = selfPolicyDocument(account, { windowLimits: false });
+  assert.deepEqual(current.windowLimits, [{ requirements: [20], maxAge: 30 * 86_400 }]);
+  assert.equal(v012.windowLimits, undefined);
+  assert.notEqual(commit(current), commit(v012));
+  assert.deepEqual(validate(rd("schemas/policy.schema.json"), current), []);
+  assert.deepEqual(validate(rd("schemas/policy.schema.json"), v012), []);
+  const input = policyInputOf(current, "0x" + "11".repeat(32), "data:,");
+  assert.deepEqual(input.windowLimits, [{ requirements: 1n << 20n, maxAge: 30 * 86_400, minDuration: 0 }]);
+  assert.deepEqual(policyInputOf(v012, "0x" + "11".repeat(32), "data:,").windowLimits, []);
 });

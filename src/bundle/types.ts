@@ -1,4 +1,5 @@
 import type { ImmutableReferences, LinkReferences } from "../util/bytecode.js";
+import type { LegacyArtifacts } from "./legacy.js";
 
 export type ContractKind = "contract" | "library" | "interface";
 
@@ -66,10 +67,14 @@ export interface Bundle {
   schema: "foga.bundle/1";
   builtAt: string;
   builtWith: { forge: string; solc: Record<string, string> };
+  /** `lockedAt` of the vendor/LOCK.json the bundle was built from (2.1.3): the lock generation world entries written with it carry. */
+  lockedAt?: string;
   sources: BundleSource[];
   contracts: Record<string, BundleContract>;
   interfaceIds: Record<string, Record<string, InterfaceIdRecord>>;
   extras: Record<string, any>;
   /** sha256 over the canonical, machine-independent subset (see bundleHash in build/bundle.ts). */
   hash: string;
+  /** Earlier lock generations' artifacts (artifacts/legacy.json beside bundle.json), attached by loadBundle; not part of bundle.json. */
+  legacy?: LegacyArtifacts;
 }

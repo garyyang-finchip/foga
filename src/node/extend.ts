@@ -5,6 +5,8 @@ import { ACCF, ACCF_INTERFACE_IDS } from "../core/accf.js";
 import { AIFP, AIFP_INTERFACE_IDS } from "../core/aifp.js";
 import { AITO, AITO_INTERFACE_IDS } from "../core/aito.js";
 import { AMM_CONTRACT, AMM_INTERFACE_ID } from "../core/amm.js";
+import { loadBundle } from "../bundle/load.js";
+import { interfaceIdAt, legacyGenerationOf } from "../bundle/legacy.js";
 import { FHEIF, FHEIF_INTERFACE_IDS } from "../core/fheif.js";
 import { GEOF, GEOF_INTERFACE_IDS } from "../core/geof.js";
 import { chainById, packagedWorld } from "../core/chains.js";
@@ -161,7 +163,9 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
       continue;
     }
     if (o.address && c.id === ext.single) {
-      entries[c.id] = { address: normalizeAddress(o.address, c.id), bundleKey: c.bundleKey, note: `${ext.title}; attached by foga cell extend from the address given` };
+      // an address given is read as the bundle's revision unless the RPC check below finds an earlier one
+      const lock = loadBundle().lockedAt;
+      entries[c.id] = { address: normalizeAddress(o.address, c.id), bundleKey: c.bundleKey, ...(lock ? { lock } : {}), note: `${ext.title}; attached by foga cell extend from the address given` };
       continue;
     }
     const pc = pw?.contracts[c.id];
@@ -179,8 +183,10 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
     return { covenant: o.covenant, contracts: ext.contracts.filter((c) => world.contracts[c.id]).map((c) => ({ id: c.id, address: world.contracts[c.id].address, outcome: "present" as const })), outcome: "present", source: "the world file", backup: null, flows: ext.flows ? (world.flows ? "present" : "none") : null, missing };
   }
 
-  // each address holds a contract that answers for its interface, when an RPC is at hand
+  // each address holds a contract that answers for its interface, when an RPC is at hand — the interface as the revision
+  // the entry is read with declares it (an entry of a world written before 2.1.3: that revision's id, bundle/legacy.ts)
   if (o.rpc && Object.keys(entries).length) {
+    const bundle = loadBundle();
     const provider = new PinnedProvider(o.rpc, undefined, { staticNetwork: true, cacheTimeout: -1 });
     try {
       const net = await provider.getNetwork();
@@ -188,12 +194,24 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
       for (const [id, e] of Object.entries(entries)) {
         const code = await provider.getCode(e.address);
         if (code === "0x") throw new Error(`no contract at ${e.address} (${id}) on chain ${world.chainId}`);
-        const iid = ext.contracts.find((c) => c.id === id)?.interfaceId;
-        if (!iid) continue;
-        const data = "0x01ffc9a7" + iid.slice(2).padEnd(64, "0");
-        const answer = await provider.call({ to: e.address, data });
-        if (!/^0x0*1$/.test(answer)) throw new Error(`${e.address} does not answer supportsInterface(${iid}) with true (${answer}); not the ${id} of ${ext.title}`);
-        log(`  extend: ${id} at ${e.address} answers for ${iid} on chain ${world.chainId}`);
+        const spec = ext.contracts.find((c) => c.id === id);
+        if (!spec?.interfaceId) continue;
+        const repo = spec.bundleKey.split(":")[0];
+        const iid = interfaceIdAt(bundle, repo, spec.interfaceId, e.lock);
+        const answers = async (x: string) => /^0x0*1$/.test(await provider.call({ to: e.address, data: "0x01ffc9a7" + x.slice(2).padEnd(64, "0") }));
+        if (await answers(iid)) {
+          log(`  extend: ${id} at ${e.address} answers for ${iid} on chain ${world.chainId}${legacyGenerationOf(bundle, spec.bundleKey, e.lock) ? " (a revision before 2.1.3, read with its own artifact)" : ""}`);
+          continue;
+        }
+        // a registry given by address may be an earlier revision: it is then written without a lock and read with the artifact it was deployed from
+        const earlier = interfaceIdAt(bundle, repo, spec.interfaceId, undefined);
+        if (o.address && id === ext.single && earlier !== iid && (await answers(earlier))) {
+          delete e.lock;
+          e.note = `${e.note}; an earlier revision (answers for ${earlier}, not ${iid}): read with the artifact it was deployed from (artifacts/legacy.json)`;
+          log(`  extend: ${id} at ${e.address} answers for ${earlier}, the revision before 2.1.3, on chain ${world.chainId}; the entry is written without a lock and read with that revision's artifact`);
+          continue;
+        }
+        throw new Error(`${e.address} does not answer supportsInterface(${iid}) with true; not the ${id} of ${ext.title}`);
       }
     } finally {
       provider.destroy();

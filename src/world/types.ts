@@ -17,6 +17,12 @@ export interface WorldConfig {
     aid: { defaultLivenessWindow: number; maxLivenessWindow: number };
     kya: { issuerSetRoot: string; epochLength: number; epochGrace: number };
     ard: { kindURIs: Record<string, string> };
+    /**
+     * ERC-8447 revision 2.5 (2.1.3): the world's ERC8004Eligibility (v0.5) — the bond a declaration posts (wei, as a
+     * decimal string), the tip paid to whoever voids a lapsed one (below the bond) and the seconds a declaration stands
+     * before it counts; absent, DEFAULT_SWARM_ELIGIBILITY (world/plan.ts).
+     */
+    swarm?: { bond: string; tip: string; maturity: number };
   };
   /** For attach mode: the address book, authored by hand from the upstream deployment records. */
   contracts?: Record<string, WorldContract>;
@@ -39,6 +45,12 @@ export interface WorldContract {
   libraries?: Record<string, string>;
   /** Upstream revision the deployment was made from, when it differs from the locked source. */
   deployedRevision?: string;
+  /**
+   * The lock generation the entry was written under (2.1.3): `lockedAt` of the bundle that deployed or attached it.
+   * An entry without one predates 2.1.3; FOGA reads it with the artifacts of artifacts/legacy.json for any contract
+   * that changed since (bundle/legacy.ts). An attach config may set it to declare an older upstream deployment.
+   */
+  lock?: string;
   note?: string;
 }
 

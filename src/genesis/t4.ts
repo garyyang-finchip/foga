@@ -13,10 +13,12 @@ export const ROLE_WORKER = roleId("worker");
 
 /**
  * T4 — organization. The judged tender the swarm will fulfil is minted first (the objective binds to it); the
- * eligibility modules that need a scheme id are deployed; B forms the swarm, A and C join as workers through
- * their accounts, the roster is met, the swarm account is bound, and the swarm becomes an AUF unit containing
- * the members' units at pinned versions. Negative cases: an ineligible candidate is refused; a revoked assertion
- * suspends a member on challenge and a fresh one reinstates it.
+ * eligibility modules that need a scheme id are deployed; B forms the swarm; each cell declares, for that swarm, the
+ * ERC-8004 agent it acts for and posts the bond (ERC8004Eligibility v0.5, ERC-8447 revision 2.5: a declaration counts in
+ * the swarm it names, once it has stood for the module's maturity); once the declarations have matured A and C join as
+ * workers through their accounts, the roster is met, the swarm account is bound, and the swarm becomes an AUF unit
+ * containing the members' units at pinned versions. Negative cases: a declaration before its maturity does not count;
+ * an ineligible candidate is refused; a revoked assertion suspends a member on challenge and a fresh one reinstates it.
  */
 export async function t4(g: Genesis): Promise<void> {
   const k = g.kernel;
@@ -73,21 +75,12 @@ export async function t4(g: Genesis): Promise<void> {
   const escrow = await k.tenders.escrowBalanceOf(tokenId);
   g.check("T4", "tender.judged", getAddress(auth) === getAddress(tenderAdapter) && (t5Executed || escrow === reward), `tender ${tokenId}: acceptance authority ${auth}, escrow ${escrow} wei${t5Executed ? " (already paid out in T5)" : ""}`);
 
-  // --- 2. eligibility: a registered agent, an ACTIVE anchor, standing >= 2 from W; all three required
+  // --- 2. eligibility: a registered agent, an ACTIVE anchor, standing >= 2 from W; all three required (the declarations of
+  // the agents are made for the swarm once it is formed, in 5)
   const assertionLevel = await k.deploy("T4.deploy.assertionLevel", W, "swarm-ai-framework:AssertionLevelEligibility", [k.kya.registryAddress, sAtt, 2, [k.address(W)]]);
   const composite = await k.deploy("T4.deploy.composite", W, "swarm-ai-framework:CompositeEligibility", [[g.world.address("8447/ERC8004Eligibility"), g.world.address("8447/IdentityStateEligibility"), assertionLevel.address], true]);
   k.setFact("T4.eligibility", { assertionLevel: assertionLevel.address, composite: composite.address });
-  const erc8004Elig = g.world.contract("8447/ERC8004Eligibility");
-  for (const X of CELLS) {
-    const cell = g.cell(X);
-    const agentId = BigInt(k.requireFact<string>(`T1.${X}.agentId`));
-    await cell.execute(`T4.${X}.declareAgent`, g.world.address("8447/ERC8004Eligibility"), erc8004Elig.interface.encodeFunctionData("declareAgent", [agentId]));
-  }
   const compositeContract = g.world.at("swarm-ai-framework:CompositeEligibility", composite.address);
-  const eligible = await Promise.all(CELLS.map((X) => compositeContract.isEligible("0x" + "00".repeat(32), ROLE_WORKER, g.cell(X).address)));
-  g.check("T4", "eligibility.members", eligible.every(Boolean), `CompositeEligibility(requireAll: 8004 agent, AID ACTIVE, S_att >= 2 from W) = ${eligible.join(",")} for A, B, C`, "T9.A.aid.retire");
-  const strangerEligible = await compositeContract.isEligible("0x" + "00".repeat(32), ROLE_WORKER, k.address("E"));
-  g.check("T4", "eligibility.stranger", strangerEligible === false, `a plain account without identity or standing is not eligible (${strangerEligible})`);
 
   // --- 3. the decision adapter the workers decide amendments through (2 of 2 workers)
   const decision = await k.deploy("T4.deploy.decisionAdapter", W, "swarm-ai-framework:SwarmDecisionAdapter", [k.swarms.address, k.acdf.registryAddress, ROLE_WORKER, 2, 2, timing.governanceWindow, timing.margin]);
@@ -168,12 +161,39 @@ export async function t4(g: Genesis): Promise<void> {
   k.setFact("T4.pack", { specHash, ...hashes, charterURI: undefined });
   k.setFact("T4.pack.document", pack);
 
-  // --- 5. B forms, everyone joins through their accounts, anyone activates once the roster is met
+  // --- 5. B forms, everyone declares its agent for the swarm and joins through its account once the declarations have
+  // matured, anyone activates once the roster is met
   const form = await B.execute("T4.B.form", k.swarms.address, k.swarms.encodeForm(spec, hashes.charterHash, hashes.commitmentHash, hashes.charterURI, { kind: originKind("task"), ref: taskOriginRef(chainId, k.tenders.address, tokenId) }, { objectiveHash: hashes.objectiveHash, kind: ObjectiveKind.TERMINAL, acceptanceAuthority: g.world.address("8447/SwarmTenderAdapter"), obligation: { chainId, target: k.tenders.address, id: tokenId }, milestoneCount: 0 }));
   const swarmId = k.swarms.swarmIdFromReceipt(form.receipt);
   k.setFact("T4.swarmId", swarmId);
   const onchainSpecHash = (await k.swarms.getSwarm(swarmId)).specHash;
   g.check("T4", "swarm.specHash", onchainSpecHash === specHash, `specHash ${specHash.slice(0, 10)}… = keccak256(abi.encode(spec)) computed off-chain`);
+
+  // ERC8004Eligibility v0.5 (ERC-8447 revision 2.5): each cell's account declares, for this swarm, the agent it holds and
+  // posts the bond; the declaration counts only in this swarm and only once it has stood for the module's maturity
+  const erc8004Elig = g.world.contract("8447/ERC8004Eligibility");
+  const [bond, tip, maturity] = await Promise.all([erc8004Elig.bond().then(BigInt), erc8004Elig.tip().then(BigInt), erc8004Elig.maturity().then(Number)]);
+  for (const X of CELLS) {
+    const agentId = BigInt(k.requireFact<string>(`T1.${X}.agentId`));
+    await g.cell(X).execute(`T4.${X}.declareAgent`, g.world.address("8447/ERC8004Eligibility"), erc8004Elig.interface.encodeFunctionData("declareAgent", [swarmId, agentId]), { value: bond });
+  }
+  const declarations = await Promise.all(CELLS.map(async (X) => ({ X, agentId: BigInt(k.requireFact<string>(`T1.${X}.agentId`)), d: await erc8004Elig.declarationOf(swarmId, g.cell(X).address) })));
+  // before the maturity a declaration does not count (read once, on the first run: a resumed run is past it)
+  const immature = await k.memo("T4.eligibility.immature", async () => {
+    const latest = Math.max(...declarations.map((x) => Number(x.d.declaredAt)));
+    if ((await k.blockTimestamp()) >= latest + maturity) return null;
+    return (await Promise.all(CELLS.map((X) => compositeContract.isEligible(swarmId, ROLE_WORKER, g.cell(X).address)))).map(String);
+  });
+  g.check("T4", "eligibility.declared", declarations.every((x) => Boolean(x.d.declared) && BigInt(x.d.agentId) === x.agentId && Number(x.d.withdrawalRequestedAt) === 0), `declarationOf(swarm, A | B | C): each declares its own agent (${declarations.map((x) => `${x.X} ${x.agentId}`).join(", ")}) for this swarm with a bond of ${bond} wei (tip ${tip} wei), no withdrawal requested`, "T9.A.aid.retire");
+  if (immature) g.check("T4", "eligibility.immature", immature.every((v) => v === "false"), `before the ${maturity} s maturity the declarations do not count: CompositeEligibility = ${immature.join(",")} for A, B, C`);
+  else g.skipped("T4", "eligibility.immature", "the declarations had matured when they were first read");
+  const due = Math.max(...declarations.map((x) => Number(x.d.declaredAt))) + maturity;
+  const now = await k.blockTimestamp();
+  if (now < due) await k.advanceTime(due - now, `the ERC8004Eligibility maturity of the declarations (${maturity} s)`);
+  const eligible = await Promise.all(CELLS.map((X) => compositeContract.isEligible(swarmId, ROLE_WORKER, g.cell(X).address)));
+  g.check("T4", "eligibility.members", eligible.every(Boolean), `CompositeEligibility(requireAll: 8004 agent declared for the swarm and matured, AID ACTIVE, S_att >= 2 from W) = ${eligible.join(",")} for A, B, C`, "T9.A.aid.retire");
+  const strangerEligible = await compositeContract.isEligible(swarmId, ROLE_WORKER, k.address("E"));
+  g.check("T4", "eligibility.stranger", strangerEligible === false, `a plain account without identity, declaration or standing is not eligible (${strangerEligible})`);
 
   await B.execute("T4.B.join", k.swarms.address, k.swarms.encodeJoin(swarmId, ROLE_COORDINATOR, hashes.charterHash));
   await A.execute("T4.A.join", k.swarms.address, k.swarms.encodeJoin(swarmId, ROLE_WORKER, hashes.charterHash));
@@ -257,7 +277,7 @@ export async function t4(g: Genesis): Promise<void> {
   k.evidence("T4", "swarm", {
     tenderId: tokenId.toString(),
     tenderAdapter,
-    eligibility: { assertionLevel: assertionLevel.address, composite: composite.address },
+    eligibility: { assertionLevel: assertionLevel.address, composite: composite.address, erc8004: { module: g.world.address("8447/ERC8004Eligibility"), bond: bond.toString(), tip: tip.toString(), maturity, declarations: Object.fromEntries(declarations.map((x) => [x.X, { agentId: x.agentId.toString(), declaredAt: Number(x.d.declaredAt) }])) } },
     decisionAdapter: decision.address,
     swarmId,
     specHash,

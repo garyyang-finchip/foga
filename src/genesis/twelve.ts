@@ -109,6 +109,8 @@ export async function cycleGenesisCell(g: Genesis, X: string, cell: Cell, key: s
   // and a completed layer's endedAt after its last completion — the enrollment's block, many blocks back)
   const startedAt = await k.memo(`${key}.startedAt`, async () => await g.world.blockTimestamp());
   const endedAt = startedAt;
+  // revision 5: every completed layer carries its own completion time (the genesis routines are instantaneous: the cycle's one second)
+  const perLayer = k.meditation.perLayerCompletion;
   const record: CycleRecordDocument = {
     schema: "amm.cycle-record/1",
     subject: accountRef(g.chainId, cell.address),
@@ -118,14 +120,14 @@ export async function cycleGenesisCell(g: Genesis, X: string, cell: Cell, key: s
     reportedStartedAt: startedAt,
     reportedEndedAt: endedAt,
     nextPlannedAt: 0,
-    layers: [0, 1, 2, 3].map((layer) => ({ layer, scope: o.layers.includes(layer), completed: o.layers.includes(layer), changes: o.layers.includes(layer) && post.commitments[layer].toLowerCase() !== pre.commitments[layer].toLowerCase() ? [{ op: "update" as const, what: LAYER_NAMES[layer], note: o.note }] : [] })),
+    layers: [0, 1, 2, 3].map((layer) => ({ layer, scope: o.layers.includes(layer), completed: o.layers.includes(layer), ...(perLayer && o.layers.includes(layer) ? { completedAt: endedAt } : {}), changes: o.layers.includes(layer) && post.commitments[layer].toLowerCase() !== pre.commitments[layer].toLowerCase() ? [{ op: "update" as const, what: LAYER_NAMES[layer], note: o.note }] : [] })),
     outcome: "completed",
     note: o.note,
   };
   // layers out of scope keep the pre-state commitment (the registry refuses otherwise)
   const postCommitments = pre.commitments.map((c, i) => (o.layers.includes(i) ? post.commitments[i] : c)) as Commitments;
   const docs = pre.docs.map((d, i) => (o.layers.includes(i) ? o.docs[i] : d)) as Layers;
-  const built = buildReport(record, { commitments: pre.commitments, root: pre.root }, { commitments: postCommitments }, dataUriJcs(record));
+  const built = buildReport(record, { commitments: pre.commitments, root: pre.root }, { commitments: postCommitments }, dataUriJcs(record), { rev1: !perLayer });
   await cell.execute(key, k.meditation.address, k.meditation.encodeReport(cell.address, built.report));
   const head = await k.meditation.headOf(cell.address);
   const state: GenesisUpkeepState = { stateVersion: head.stateVersion.toString(), root: stateRoot(postCommitments), commitments: postCommitments, docs, policyVersion: pre.policyVersion };
