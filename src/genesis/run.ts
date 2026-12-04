@@ -1,6 +1,7 @@
 import { basename, join, relative, resolve } from "node:path";
 import { readJson, repoRoot, writeJson } from "../util/fs.js";
 import { log } from "../util/log.js";
+import { rpcLabel, withoutRpcs } from "../util/rpc.js";
 import type { WorldFile } from "../world/types.js";
 import { Genesis, STEPS, type CheckResult, type StepName } from "./scenario.js";
 
@@ -50,9 +51,9 @@ export async function runGenesis(opts: GenesisRunOptions): Promise<{ evidence: G
   const until = opts.until ?? "T10";
   if (!STEPS.includes(until)) throw new Error(`--until must be one of ${STEPS.join(", ")}`);
 
-  const say = opts.quiet ? () => {} : (line: string) => log.step(line);
+  const say = opts.quiet ? () => {} : (line: string) => log.step(withoutRpcs(line, rpc));
   const g = await Genesis.open({ worldPath, rpc, bundlePath: opts.bundlePath, storePath, skillsDir, fixturesDir, zk: opts.zk ?? "auto", crashBeforeBroadcast: opts.crashBeforeBroadcast, crashAfterBroadcast: opts.crashAfterBroadcast, log: say });
-  log.info(`genesis on world ${world.worldId} (chain ${world.chainId}) via ${rpc}; store ${storePath}`);
+  log.info(`genesis on world ${world.worldId} (chain ${world.chainId}) via ${rpcLabel(rpc)}; store ${storePath}`);
   const before = g.kernel.store.summary();
   if (before.ops.confirmed + before.ops.sent + before.ops.failed > 0) log.info(`resuming: store holds ${before.ops.confirmed} confirmed, ${before.ops.sent} sent, ${before.ops.failed} failed operations`);
   const startSeq = g.kernel.store.journalEntries().at(-1)?.seq ?? 0;

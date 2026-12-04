@@ -12,6 +12,7 @@ import { DEPLOY_PLAN, WIRE_PLAN, type PlanContext } from "./plan.js";
 import type { WorldConfig, WorldContract, WorldFile } from "./types.js";
 import { envMnemonic, mnemonicKeys } from "../genesis/roles.js";
 import { feeFloor, quotePriceOf } from "../genesis/funding.js";
+import { rpcLabel } from "../util/rpc.js";
 import { version } from "../util/version.js";
 
 /**
@@ -163,7 +164,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
   const wallet = new NonceManager(new Wallet(pk, provider));
   const deployer = await wallet.getAddress();
   const balance = await provider.getBalance(deployer);
-  say.info(`world ${cfg.name} on chain ${net.chainId} via ${rpc}; deployer ${deployer} (balance ${Number(balance) / 1e18} ETH)`);
+  say.info(`world ${cfg.name} on chain ${net.chainId} via ${rpcLabel(rpc)}; deployer ${deployer} (balance ${Number(balance) / 1e18} ETH)`);
 
   let world: WorldFile;
   let extending: string[] = [];

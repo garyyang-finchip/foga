@@ -18,6 +18,7 @@ import { clientConfigs, clientLauncher } from "../demo/quickstart.js";
 import { cleanEnv, ownCli, waitForHttp } from "../demo/loop-d.js";
 import { nextFreePort, portInUse } from "../demo/anvil.js";
 import { repoRoot } from "../util/fs.js";
+import { rpcLabel, withoutRpcs } from "../util/rpc.js";
 import { PACKAGE_NAME, version } from "../util/version.js";
 import { checkWorldJson, safeSegment, sha256Of } from "../world/source.js";
 
@@ -120,7 +121,7 @@ async function balanceOf(rpc: string, address: string): Promise<bigint> {
     return await provider.getBalance(address);
   } catch (e) {
     const why = (e as { shortMessage?: string; message?: string }).shortMessage ?? (e as Error).message;
-    throw new Error(`cannot reach the RPC ${rpc} (${why}); pass --rpc <url> for one this machine can reach`);
+    throw new Error(`cannot reach the RPC ${rpcLabel(rpc)} (${withoutRpcs(why, rpc)}); pass --rpc <url> for one this machine can reach`);
   } finally {
     provider.destroy();
   }

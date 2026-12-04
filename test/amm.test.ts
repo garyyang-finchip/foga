@@ -170,6 +170,7 @@ function scriptedNode(store: OperationStore, script: { pendingTimes: number; rev
     hasKey: () => true,
     signerOf: (r: string) => r,
     log: () => {},
+    redact: (text: string) => text,
     serialize: (fn: () => Promise<unknown>) => fn(),
     budgetUse: () => ({ valueWei: 0n, gasWei: 0n, reservedValueWei: 0n, reservedFeeWei: 0n, runningCommitments: 0 }),
     world: { provider: { getFeeData: async () => ({ maxFeePerGas: 1n, gasPrice: 1n }) } },

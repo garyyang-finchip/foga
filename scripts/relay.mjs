@@ -15,5 +15,7 @@ const plan = JSON.parse(readFileSync(planPath, "utf8"));
       results[req.key] = item.error ? { error: String(item.error.message || item.error) } : { result: item.result };
     }
   }
-  process.stdout.write(JSON.stringify({ schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc, results }, null, 2));
+  // the endpoint by its scheme and host: a hosted endpoint's key stays out of the results file
+  const label = (() => { try { const u = new URL(rpc); return u.protocol + "//" + u.host + ((u.pathname && u.pathname !== "/") || u.search || u.hash || u.username || u.password ? "/…" : ""); } catch { return "(rpc)"; } })();
+  process.stdout.write(JSON.stringify({ schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc: label, results }, null, 2));
 })();

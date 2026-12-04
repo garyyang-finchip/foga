@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.4 — 2026-12-04 (an RPC endpoint is named by its scheme and host; the dependencies past two advisories)
+
+Found walking the 2.1.3 release on the reference node: the doctor's first line and its report carried the whole RPC address, and a hosted endpoint carries its key in that address (the path, the query or the user part). ethers writes the same address into the message of every failed request (`info={ "requestUrl": … }`), and a node handed such messages on: to a caller, to a model, into its records and its log.
+
+- **`src/util/rpc.ts`**: `rpcLabel` names an endpoint by its scheme and host, with `/…` where the address goes on (`https://eth-sepolia.example/…`); an address that ends at the host is shown as it is, so a local or public endpoint reads as before. `withoutRpcs` replaces endpoints in a text, before the text is cut.
+- **The doctor**: its first line, the report's `source.rpc` and the probe results, whether the doctor writes them or `scripts/relay.mjs` (and `foga probe relay-script`, the same text) does.
+- **The node** (`Node.redact`): its log; every reason and error `Catalog.invoke` returns — the one way in for MCP, HTTP, A2A and the runner's model — and the reasons kept in decision and job records; an A2A task's failure message; the HTTP server's and the watchers' lines, `foga node run`, `tick` and `watch`; the endpoint fallback of `skill_run`'s probe.
+- **The run logs**: `foga world deploy`, `foga genesis run`, the preflight and `foga join` name the endpoint the same way. The full address stays where it is used: the cell's configuration, the join record, the provider.
+- **Dependencies**: `ws` 8.23.1 through `overrides` — ethers 6.17.0, the newest, pins 8.21.0, inside the range of GHSA-37g9-w4hg-h9qr; FOGA opens no WebSocket. An override holds where this repository is the root of the install (a checkout, CI, a node run from a checkout); an installed package takes ethers' pin until ethers moves. `cross-spawn` 7.1.2 in the lockfile, a development dependency through the tests' MCP client (GHSA-ghv9-86vm-4v8m). `npm audit`: 0 vulnerabilities.
+- **npm**: 2.1.3 was tagged and not published to npm; 2.1.4 is the first npm release of the 2.1.3 changes (the lock of 2026-12-03, two revisions in one program). The bundle is 2.1.3's (`0x443b4305…`): the worlds and entries 2.1.3 wrote read as before.
+- **Tests**: `test/rpc.test.ts` — the label and the replacement; ethers' message for a 403 from a keyed endpoint carries the key and leaves without it; on anvil, through a keyed endpoint in front of the chain: the doctor's first line and report, the relay's results file, the node's log, and what an entrance gets back when the endpoint refuses. 222 tests.
+- docs/doctor.md; README; package.json, package-lock.json, server.json, the alias: 2.1.4.
+
 ## 2.1.3 — 2026-12-04 (the merged revisions locked; two revisions in one program)
 
 Fifteen of the seventeen covenants are merged into ethereum/ERCs, and several moved after the 2.1.2 lock: ERC-8490 to revision 5 (the merged text), ERC-8489 to v0.1.3, ERC-8523 to v0.1.5, ERC-8471 to revision 8, ERC-8468 to revision 12, ERC-8447 to revision 2.5, ERC-8525 to 0.2.1. 2.1.3 locks them all, and keeps the worlds attached before — the OG's among them — running on the instances they were attached to, with no migration.

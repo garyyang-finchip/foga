@@ -8,7 +8,7 @@ import { anvilBinary, launchAnvil, portProblem } from "./demo/anvil.js";
 import { LOOP_D_MODELS, type LoopDEndpoint, type LoopDModel } from "./demo/loop-d.js";
 import { runDoctor } from "./doctor/doctor.js";
 import { exists, readJson, repoRoot, writeJson } from "./util/fs.js";
-import { fail, log } from "./util/log.js";
+import { fail, hideEndpoints, log } from "./util/log.js";
 import { attachWorld, deployWorld, loadWorldConfig, missingPlanSteps } from "./world/deploy.js";
 import { isWorldUrl, resolveWorldSource } from "./world/source.js";
 import { loadBundle } from "./bundle/load.js";
@@ -147,10 +147,27 @@ function str(flags: Args["flags"], key: string): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
+/**
+ * The RPC endpoints this run was given — `--rpc`, the environment's `*_RPC_URL`, a cell configuration's `rpc` — for the
+ * shared log to name by scheme and host (2.1.4, util/rpc.ts), the last error line included.
+ */
+function hideGivenEndpoints(flags: Args["flags"]): void {
+  hideEndpoints(str(flags, "rpc"), ...Object.entries(process.env).filter(([k]) => /RPC_URL$/.test(k)).map(([, v]) => v));
+  const config = str(flags, "config");
+  if (!config) return;
+  try {
+    const rpc = (JSON.parse(readFileSync(resolve(config), "utf8")) as { rpc?: unknown }).rpc;
+    if (typeof rpc === "string") hideEndpoints(rpc);
+  } catch {
+    // not readable here: the command reports it in its own words
+  }
+}
+
 async function main(): Promise<void> {
   const { positional, flags } = parseArgs(process.argv.slice(2));
   const [group, cmd] = positional;
   const root = repoRoot();
+  hideGivenEndpoints(flags);
 
   if (!group || flags.help || group === "help") {
     console.log(USAGE);

@@ -1,6 +1,7 @@
 import { Interface, JsonRpcProvider } from "ethers";
 import { artifactAt, interfacesAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
+import { rpcLabel, withoutRpcs } from "../util/rpc.js";
 import type { WorldFile } from "../world/types.js";
 import { READOUTS, WIRING_CHECKS } from "./checks.js";
 
@@ -90,12 +91,13 @@ export async function executeProbeLive(plan: ProbePlan, rpc: string, concurrency
         const result = await provider.send(req.method, req.params);
         results[req.key] = { result: typeof result === "string" ? result : JSON.stringify(result) };
       } catch (e: any) {
-        results[req.key] = { error: e?.shortMessage ?? e?.message ?? String(e) };
+        results[req.key] = { error: withoutRpcs(e?.shortMessage ?? e?.message ?? String(e), rpc) };
       }
     }
   };
   await Promise.all(Array.from({ length: concurrency }, worker));
-  return { schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc, results };
+  // the endpoint by its scheme and host (2.1.4): results are kept beside a report and replayed elsewhere
+  return { schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc: rpcLabel(rpc), results };
 }
 
 /** Minimal browser/relay-side executor, emitted as text so a relay without this package can run the plan. */
@@ -116,6 +118,8 @@ const plan = JSON.parse(readFileSync(planPath, "utf8"));
       results[req.key] = item.error ? { error: String(item.error.message || item.error) } : { result: item.result };
     }
   }
-  process.stdout.write(JSON.stringify({ schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc, results }, null, 2));
+  // the endpoint by its scheme and host: a hosted endpoint's key stays out of the results file
+  const label = (() => { try { const u = new URL(rpc); return u.protocol + "//" + u.host + ((u.pathname && u.pathname !== "/") || u.search || u.hash || u.username || u.password ? "/…" : ""); } catch { return "(rpc)"; } })();
+  process.stdout.write(JSON.stringify({ schema: "foga.probe-results/1", worldId: plan.worldId, at: new Date().toISOString(), rpc: label, results }, null, 2));
 })();
 `;

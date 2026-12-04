@@ -151,7 +151,7 @@ export class A2AServer {
       return { jsonrpc: "2.0", id, result };
     } catch (e) {
       if (e instanceof A2AError) return { jsonrpc: "2.0", id, error: { code: e.code, message: e.message, ...(e.data ? { data: e.data } : {}) } };
-      this.log(`a2a: ${(e as Error).message}`);
+      this.log(`a2a: ${this.node.redact((e as Error).message)}`);
       return { jsonrpc: "2.0", id, error: { code: A2A_ERRORS.InternalError, message: "Internal error" } };
     }
   }
@@ -210,9 +210,9 @@ export class A2AServer {
     this.setState(t, "TASK_STATE_WORKING", agentMessage(`Working tender ${tokenId}: pre-check, run, submit. Settlement is the node's own duty afterwards.`, undefined, t.task.id, t.task.contextId));
     // the work continues after the response (3.3.3); GetTask reads the result
     void this.takeTender(t, tokenId, caller).catch((e) => {
-      this.log(`a2a: task ${t.task.id}: ${(e as Error).message}`);
+      this.log(`a2a: task ${t.task.id}: ${this.node.redact((e as Error).message)}`);
       const fresh = this.load(t.task.id) ?? t;
-      this.setState(fresh, "TASK_STATE_FAILED", agentMessage(`The work failed: ${(e as Error).message}`, undefined, t.task.id, t.task.contextId));
+      this.setState(fresh, "TASK_STATE_FAILED", agentMessage(`The work failed: ${this.node.redact((e as Error).message)}`, undefined, t.task.id, t.task.contextId));
     });
   }
 

@@ -109,7 +109,9 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
   const { node, catalog } = o;
   const cfg = node.config;
   const http = cfg.runtime.http;
-  const log = o.log ?? node.log;
+  // the server's lines name the node's endpoint by scheme and host (2.1.4, Node.redact), whichever log they go to
+  const sink = o.log ?? node.log;
+  const log = (line: string) => sink(node.redact(line));
   const limiter = new RateLimiter(http.rateLimitPerMinute);
   const nonces = new NonceCache();
   const a2a = new A2AServer(node, catalog, log);

@@ -1,5 +1,6 @@
 import { formatEther, getAddress } from "ethers";
 import { readJson } from "../util/fs.js";
+import { rpcLabel } from "../util/rpc.js";
 import type { WorldFile } from "../world/types.js";
 import { Kernel } from "../kernel/kernel.js";
 import { formatPlan, fundingPlan } from "./funding.js";
@@ -29,7 +30,7 @@ export async function preflight(opts: PreflightOptions): Promise<string[]> {
   try {
     const net = await k.world.provider.getNetwork();
     const block = await k.world.provider.getBlock("latest");
-    say(`world ${world.worldId} (${world.network}, chain ${world.chainId}, ${world.mode}) via ${opts.rpc}: chain ${net.chainId}, block ${block?.number} at ${new Date(Number(block?.timestamp) * 1000).toISOString()}`);
+    say(`world ${world.worldId} (${world.network}, chain ${world.chainId}, ${world.mode}) via ${rpcLabel(opts.rpc)}: chain ${net.chainId}, block ${block?.number} at ${new Date(Number(block?.timestamp) * 1000).toISOString()}`);
 
     say("roles:");
     for (const role of ROLE_ORDER) say(`  ${role.padEnd(11)} ${k.address(role)}`);

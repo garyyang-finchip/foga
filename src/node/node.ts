@@ -4,6 +4,7 @@ import { getAddress, Wallet } from "ethers";
 import { buildSkillPackage, readSkillDir, type SkillPackage } from "../core/pack/skillpack.js";
 import { Cell } from "../kernel/cell.js";
 import { Kernel } from "../kernel/kernel.js";
+import { withoutRpcs } from "../util/rpc.js";
 import { configPath, loadCellConfig, saveCellConfig, type CellConfig, type LoadedConfig } from "./config.js";
 import type { AcceptanceDirectory, BudgetUse } from "./policy.js";
 
@@ -67,8 +68,10 @@ export class Node {
     const worldNetwork = (JSON.parse(readFileSync(worldPath, "utf8")) as { network?: string }).network;
     const rpc = opts.rpc ?? cfg.rpc ?? process.env.FOGA_RPC_URL ?? (worldNetwork === "anvil" ? "http://127.0.0.1:8545" : undefined);
     if (!rpc) throw new Error(`no RPC for cell ${cfg.name}: set "rpc" in the config, pass --rpc or set FOGA_RPC_URL`);
-    const kernel = await Kernel.open({ worldPath, rpc, bundlePath: cfg.bundle ? configPath(loaded, cfg.bundle) : undefined, storePath, keys, log: opts.log });
-    const log = opts.log ?? (() => {});
+    // what the node says names its endpoint by scheme and host (2.1.4, util/rpc.ts): a hosted endpoint's key stays in the configuration
+    const sink = opts.log ?? (() => {});
+    const log = (line: string) => sink(withoutRpcs(line, rpc));
+    const kernel = await Kernel.open({ worldPath, rpc, bundlePath: cfg.bundle ? configPath(loaded, cfg.bundle) : undefined, storePath, keys, log: opts.log ? log : undefined });
     const known = kernel.store.getMeta("cellAccount");
     if (known && cfg.identity.account && known.toLowerCase() !== cfg.identity.account.toLowerCase()) {
       kernel.close();
@@ -115,6 +118,15 @@ export class Node {
   close(): void {
     this.kernel.close();
     this.kernel.world.provider.destroy();
+  }
+
+  /**
+   * A text with the node's endpoint named by its scheme and host (2.1.4): ethers writes the URL of a failed request,
+   * key and all, into the error's message, and every reason and error the node hands a caller, a model or a record
+   * passes through here (Catalog.invoke).
+   */
+  redact(text: string): string {
+    return withoutRpcs(text, this.rpc);
   }
 
   private decisions: Promise<unknown> = Promise.resolve();

@@ -91,7 +91,22 @@ export class Catalog {
     return out;
   }
 
+  /**
+   * Every entrance's way in: MCP, HTTP, A2A and the runner's model all call this. A refusal's reason and an error's
+   * message leave it with the node's endpoint named by scheme and host (2.1.4, Node.redact): the reasons are answered
+   * to callers, kept in decision and job records and read back by models.
+   */
   async invoke(node: Node, name: string, rawInput: unknown, caller: Caller, opts: InvokeOptions = {}): Promise<ToolResult> {
+    try {
+      const r = await this.decideAndAct(node, name, rawInput, caller, opts);
+      if (!r.ok && typeof r.reason === "string") r.reason = node.redact(r.reason);
+      return r;
+    } catch (e) {
+      throw redactedError(node, e);
+    }
+  }
+
+  private async decideAndAct(node: Node, name: string, rawInput: unknown, caller: Caller, opts: InvokeOptions): Promise<ToolResult> {
     const cap = this.caps.get(name);
     if (!cap) return { ok: false, gate: "input", reason: `unknown capability ${name}` };
     const mode: Mode = opts.mode ?? "act";
@@ -234,12 +249,12 @@ export class Catalog {
         try {
           await fn(node, caller, this);
         } catch (e) {
-          node.store.journal("after-act", { capability: cap.name, jobId, failed: explain(e) });
+          node.store.journal("after-act", { capability: cap.name, jobId, failed: node.redact(explain(e)) });
         }
       }
       return { ok: true, output, decisionId: allowed.id, jobId, operations };
     } catch (e) {
-      const reason = explain(e);
+      const reason = node.redact(explain(e));
       if (e instanceof OperationPending) {
         // broadcast and not yet mined when the manager stopped waiting: nothing failed. The job stays running with the
         // operation `sent`; the same request (the same job id) resumes it, and the kernel resolves the operation from
@@ -256,7 +271,8 @@ export class Catalog {
     }
   }
 
-  private refuse(node: Node, cap: Capability, caller: Caller, mode: Mode, inputHash: string, gate: string, reason: string, jobId?: string): Refusal {
+  private refuse(node: Node, cap: Capability, caller: Caller, mode: Mode, inputHash: string, gate: string, refusedFor: string, jobId?: string): Refusal {
+    const reason = node.redact(refusedFor);
     const decision: DecisionRecord = node.store.decide({ entrance: caller.entrance, caller: caller.id, capability: cap.name, mode, inputHash, verdict: "refused", gate, reason, jobId: jobId ?? null, operationId: null, model: null });
     return { ok: false, gate, reason, decisionId: decision.id, jobId };
   }
@@ -309,6 +325,23 @@ async function feeReserve(node: Node, steps: number, gasPerStep: bigint = FEE_RE
 function summarize(gates: Gate[], steps: number): string {
   const names = [...new Set(gates.map((g) => g.gate))];
   return `all gates passed (${names.join(", ")}); ${steps} step(s)`;
+}
+
+/** The same error with the node's endpoint named by scheme and host in its message, short message and stack; a copy where the error will not be rewritten. */
+function redactedError(node: Node, e: unknown): unknown {
+  if (typeof e === "string") return node.redact(e);
+  if (!(e instanceof Error)) return e;
+  try {
+    e.message = node.redact(e.message);
+    const x = e as { shortMessage?: unknown };
+    if (typeof x.shortMessage === "string") x.shortMessage = node.redact(x.shortMessage);
+    if (typeof e.stack === "string") e.stack = node.redact(e.stack);
+    return e;
+  } catch {
+    const copy = new Error(node.redact(e.message));
+    copy.name = e.name;
+    return copy;
+  }
 }
 
 function explain(e: unknown): string {

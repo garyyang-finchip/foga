@@ -9,6 +9,7 @@ import { loadLoopDEvidence, loopDVerdicts, type LoopDRow } from "./loop-d.js";
 import type { LoopDEvidence } from "../demo/evidence.js";
 import { readJson, repoRoot, writeJson } from "../util/fs.js";
 import { log } from "../util/log.js";
+import { rpcLabel } from "../util/rpc.js";
 import type { WorldFile } from "../world/types.js";
 import { READOUTS, WIRING_CHECKS } from "./checks.js";
 import { buildProbePlan, executeProbeLive, type ProbePlan, type ProbeResults } from "./probe.js";
@@ -29,6 +30,7 @@ export interface DoctorReport {
   schema: "foga.doctor-report/1";
   at: string;
   world: { worldId: string; name: string; network: string; chainId: number; mode: string; bundleHash: string | null };
+  /** `rpc`: the endpoint by its scheme and host (2.1.4, util/rpc.ts): a report is pasted and committed, a key must not travel with it. */
   source: { rpc: string; collectedAt: string; mode: "live" | "replay" };
   chain: { chainId: number | null; blockNumber: number | null };
   bundleHash: string;
@@ -323,7 +325,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     schema: "foga.doctor-report/1",
     at: new Date().toISOString(),
     world: { worldId: world.worldId, name: world.name, network: world.network, chainId: world.chainId, mode: world.mode, bundleHash: world.bundleHash },
-    source: { rpc: probe.rpc, collectedAt: probe.at, mode },
+    source: { rpc: rpcLabel(probe.rpc), collectedAt: probe.at, mode },
     chain: { chainId, blockNumber },
     bundleHash: bundle.hash,
     layers: LAYERS,

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { accountRef, dataUri, dataUriJcs, keccakJcs, sha256Hex } from "../core/canonical.js";
 import { kindId, taskDescriptor } from "../core/ard.js";
 import { chainById } from "../core/chains.js";
+import { rpcLabel, withoutRpcs } from "../util/rpc.js";
 import { hashlock, nativeTerms, SubmissionStatus } from "../core/tenders.js";
 import { runExtractIsolated, runProbeIsolated } from "../genesis/skill-runner.js";
 import { PROBE_RPC_FAILURE, PROBE_STATE_GONE, RECENT_BLOCKS, blocksBehind, type ProbeInput } from "../genesis/probe.js";
@@ -49,14 +50,15 @@ async function probeThroughEndpoints(node: Node, probe: ProbeInput): Promise<{ a
   for (const [i, rpc] of [node.rpc, ...others].entries()) {
     try {
       const run = await runProbeIsolated({ worldPath: node.worldPath, rpc, bundlePath: node.bundlePath, input: probe, timeoutMs: skillTimeoutMs(node) });
-      if (i > 0) node.log(`skill_run: foga-probe at block ${probe.block} read through ${rpc}; ${node.rpc} does not serve that block's state`);
+      if (i > 0) node.log(`skill_run: foga-probe at block ${probe.block} read through ${rpcLabel(rpc)}; ${rpcLabel(node.rpc)} does not serve that block's state`);
       return run;
     } catch (e) {
       if (!(e instanceof Error) || !e.message.includes(PROBE_STATE_GONE)) throw e;
       const b = blocksBehind(e.message);
       if (b !== null && (behind === null || b < behind)) behind = b;
-      refusals.push(`${rpc}: ${e.message.slice(0, 200)}`);
-      if (i < others.length) node.log(`skill_run: ${rpc} does not serve the state of block ${probe.block}; asking ${others[i]}`);
+      // each endpoint by scheme and host, and its message without any of them before it is cut (util/rpc.ts)
+      refusals.push(`${rpcLabel(rpc)}: ${withoutRpcs(e.message, rpc, node.rpc).slice(0, 200)}`);
+      if (i < others.length) node.log(`skill_run: ${rpcLabel(rpc)} does not serve the state of block ${probe.block}; asking ${rpcLabel(others[i])}`);
     }
   }
   const asked = `${1 + others.length} endpoint${others.length ? "s" : ""}`;

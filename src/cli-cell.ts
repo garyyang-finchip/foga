@@ -247,8 +247,8 @@ function keysFor(role: "operator" | "owner" | "guardian", strict = false, wallet
   }
 }
 
-function print(value: unknown): void {
-  console.log(JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2));
+function print(value: unknown, redact: (text: string) => string = (t) => t): void {
+  console.log(redact(JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2)));
 }
 
 export async function cellCommand(cmd: string | undefined, rest: string[], flags: Flags): Promise<void> {
@@ -1194,7 +1194,7 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
     const { serveStdio } = await import("@modelcontextprotocol/server/stdio");
     const { version } = await import("./util/version.js");
     log(`foga ${version}: MCP over stdio for cell ${node.config.name}${node.cell ? ` (${node.cell.address})` : ""}; caller ${caller.id} at level ${caller.level}`);
-    const handle = await serveStdio(() => buildMcpServer({ node, catalog, caller, version }), { onerror: (e) => log(`mcp: ${e.message}`) });
+    const handle = await serveStdio(() => buildMcpServer({ node, catalog, caller, version }), { onerror: (e) => log(`mcp: ${node.redact(e.message)}`) });
     const stop = () => {
       handle.close().finally(() => {
         node.close();
@@ -1225,7 +1225,7 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
       const recommended = adviseCell(node).filter((a) => a.level === "recommended");
       if (recommended.length) log(`advice: ${recommended.map((a) => a.id).join(", ")} — foga cell advise --config ${configPath} explains; nothing required`);
     }
-    const stopWatch = !flags["no-watch"] && keys.operator && node.cell ? startWatchLoop(new Watchers(node, catalog), node.config.runtime.pollSeconds * 1000, log) : () => {};
+    const stopWatch = !flags["no-watch"] && keys.operator && node.cell ? startWatchLoop(new Watchers(node, catalog), node.config.runtime.pollSeconds * 1000, (line) => log(node.redact(line))) : () => {};
     const stop = () => {
       stopWatch();
       running.close().finally(() => {
@@ -1258,7 +1258,7 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
       fail((e as Error).message);
     }
     const shown = providerName === "stub" ? `stub/${adapter.model}` : `endpoint/${modelIdentity(node).model}`;
-    const runner = new Runner(node, catalog, adapter, { transcriptsDir: str(flags, "transcripts"), log });
+    const runner = new Runner(node, catalog, adapter, { transcriptsDir: str(flags, "transcripts"), log: node.log });
     const watchers = new Watchers(node, catalog);
     let running: { url: string; close(): Promise<void> } | null = null;
     if (!flags["no-http"]) {
@@ -1279,15 +1279,15 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
       while (!stop && done < ticks) {
         try {
           const w = await watchers.tick();
-          log(formatTick(w));
+          node.log(formatTick(w));
         } catch (e) {
-          log(`watch: ${(e as Error).message}`);
+          node.log(`watch: ${(e as Error).message}`);
         }
         try {
           const r = await runner.tick();
-          if (r.skipped) log(`runner: ${r.skipped}`);
+          if (r.skipped) node.log(`runner: ${r.skipped}`);
         } catch (e) {
-          log(`runner: ${(e as Error).message}`);
+          node.log(`runner: ${(e as Error).message}`);
         }
         done++;
         if (stop || done >= ticks) break;
@@ -1307,7 +1307,7 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
   const watchers = new Watchers(node, defaultCatalog());
   try {
     if (cmd === "tick") {
-      print(await watchers.tick());
+      print(await watchers.tick(), (t) => node.redact(t));
       return;
     }
     const interval = Number(str(flags, "interval") ?? node.config.runtime.pollSeconds) * 1000;
@@ -1318,9 +1318,9 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
     while (!stop) {
       try {
         const r = await watchers.tick();
-        console.error(formatTick(r));
+        console.error(node.redact(formatTick(r)));
       } catch (e) {
-        console.error(`tick failed: ${(e as Error).message}`);
+        console.error(`tick failed: ${node.redact((e as Error).message)}`);
       }
       await new Promise((r) => setTimeout(r, interval));
     }
