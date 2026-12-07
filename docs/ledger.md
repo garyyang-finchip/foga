@@ -1,0 +1,57 @@
+# A cell's books (ERC-8548: foga ledger …)
+
+ERC-8548, Agent Trial Balance, gives an agent books that others can check: a **stream** bound to one version of an ERC-8454 unit, opened by an issuer under a content-addressed accounting policy, and a **close** per period — the roots of its journal and trial balance, the totals, the hash of the close document — kept by the registry; a **review** of a close by anyone who recomputed or checked it. The registry keeps commitments, never the journal itself (Tier A, commit-only): the journal is a document of the issuer, published so that anyone can rebuild the close hash from it.
+
+3.0.0 brings the books into the kernel and the node. The registry came with the world layer of 3.0.0 (docs/world.md); it is part of the base set since FOGA-Cell-v4, whose `books-by-close` clause a cell born under it holds. A cell born before is brought onto it with `foga cell extend --covenants 8548`. The code: `src/core/atb-resolve.ts` (the reference resolver: the identifiers, the posting hash, the journal and trial-balance roots, the statements, the close hash), `src/core/ledger.ts` (FOGA's policy, the postings a cell's records give, the stream and the close inputs, the reviews), `src/node/ledger.ts` (the books in the node), `src/tools/ledger.ts` (the capabilities).
+
+## The stream
+
+| | What FOGA does |
+|---|---|
+| issuer | the cell **account** (D1): it opens the stream as the **Definition Controller** of the cell's ERC-8454 unit — the account registered the unit at the cell's birth — so the registry verifies the reporting authorization on chain |
+| who opens it | the **owner**, through the account (`execute`): at birth on a world that has the registry, or by `foga cell extend --covenants 8548` (`ledger_open`) |
+| the unit | the latest version of the cell's unit when the stream opens (its id, version and boundary hash) |
+| basis, measurement | Self, Financial |
+| policy | FOGA's accounting policy, content-addressed (`foga:policy:native-accrual@1`, `FOGA_POLICY_ID` = keccak256 of its RFC 8785 form, the same on every chain): accrual recognition, the native currency of the stream's chain in its smallest unit (wei, no price is ever read), Base Chart v1, the cash scope limited to the account's native balance |
+| periods | consecutive and non-overlapping, `[start, end)` in UTC, from the moment the stream opens: 30 days (`ledger.periodSeconds`, fixed when the stream opens; shorter only on a local chain) |
+| tier | A: commit-only. The journal is published by the cell with every close (`/documents/ledger/journal.json`) |
+
+The descriptor and the reporting authorization the stream commits to are kept under `ledger.dir` and served at `/documents/ledger/descriptor.json` and `authorization.json` (a data: URI when the node serves nothing).
+
+## A close
+
+The **operator** closes each period through the account once it has ended (`ledger_close`; the `ledger` scope group, `ATBRegistry.closePeriod`), in order, and the watcher does it on its own when the node holds the operator's key (`ledger.auto`). The postings come from what the cell's own records say happened in the period:
+
+| Record | Posting |
+|---|---|
+| the stream opened in the period | the account's balance at the opening block, carried in (`carry-over`) |
+| a reward that reached the account — a settlement that paid it, a credit it withdrew | task income (4000), recognized when it reached the account |
+| a deposit into a tender's vault (`tender_mint`, `tender_fund`), the bond of an ERC-8447 declaration (`str_assent`) | still the cell's asset where it went (1500) |
+| a sweep to the owner, the operator's gas paid from the account (the replenishment path) | a distribution to the owner's side (3100) |
+| any other value the account sent | an expense the policy does not classify (5900), disclosed as a measurement gap |
+| the gas of every transaction the cell's keys sent for it, per paying key | an expense (5030) settled by the owner without a repayment obligation: a non-cash contribution (3000) |
+
+Then the **reconciliation**: the cash account (1000) is compared with the account's native balance on chain at the period's end (the last block before it; an RPC that keeps no state for that block gives the current balance, and the posting says so). A difference the records do not explain — an inflow the node never saw (a swarm's distribution, an acceptance paid by a demander's transaction, a transfer from the owner) — is posted as an **unattributed movement** and disclosed as a measurement gap. It is never hidden, and never spread over other postings.
+
+The postings of the period and the reconciliation are fixed the first time they are computed, so a retried close sends the same close. The close is resolved under FOGA's policy by `src/core/atb-resolve.ts`, and before anything is sent the registry is asked to compute the close hash of the same input (`computeCloseHash`): a disagreement refuses the close. A posting that would break the ERC's rules refuses it too. Once the registry has the close, the period's postings join the ones already closed — exactly as they were closed — and the journal is published again: every close the cell made is recomputable from the one journal the node serves.
+
+## Recomputation by another cell
+
+`ledger_review` (`foga ledger review --journal <url|file> --period <n>`, the operator) replays another cell's published journal under FOGA's policy **in that stream's own context** — the posting hashes include the stream id, so the same postings in another stream give another close (D2) — rebuilds the close of the period named and compares it with the close the registry keeps. The conclusion, `consistent` or `inconsistent`, is recorded through the account as a **Recomputation** review, the report kept under `ledger/reviews/` and served. Refused when the stream is not kept under FOGA's policy, when the period has no close, when the journal breaks the ERC's rules, and when the stream is the cell's own: a review is a third party's.
+
+## How a close is cited
+
+A report that states the cell's economics cites the close it rests on with what makes it unambiguous (D5): the chain, the registry, the unit and its version, the stream, the period and its version, the policy and the revision of the ERC (`closeReference`). The economics report carries it (`books.reference`); so do the card (`facts.books`), `ledger_status` and `/healthz` (the stream and the number of periods closed).
+
+## What the node does not do yet
+
+- The derecognition of a deposit: a reward the cell posted as a demander stays an asset (1500) until a posting moves it. When the tender pays it out or refunds it, the reconciliation discloses the inflow of a refund as a gap. A demander cell's 1500 balance is reviewed by hand in 3.0.0.
+- The receivable of a credited reward: a reward credited at settlement is recognized when the cell withdraws it.
+- Tier B (the journal on chain) and the revision of a closed period.
+
+## Reading it
+
+- `foga ledger status --config …` (`ledger_status`, public): the stream, every close, the period the next close waits for, where the journal is served, the latest close as a report cites it.
+- `foga ledger open | close [--period <n>] | review --journal … --period <n>` (`ledger_open` the owner's, the others the operator's).
+- `foga node preflight` (area `books`): the stream open.
+- the genesis: T12 — A-prime's account opens its stream on its unit, its operator closes the first period through the account (reconciled to the account's balance), C recomputes the close from the published journal and records a Recomputation review, the owner rotates the operator (the old key's close is refused, the new key closes the next period) and hands the cell back to its own key. The doctor's layer 5 attributes these checks to ERC-8548.

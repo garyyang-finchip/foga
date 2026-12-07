@@ -38,6 +38,10 @@ The owner, as the cell's fiduciary, carries it out with `foga economics replenis
 
 Class 23 is satisfied when the declared path covers every resource the cell needs from its own income — the gas by a rule, the inference by a rule or because nothing is bought, the hosting by a rule over a declared cost or because it is declared zero with its reason. A resource the path leaves out stays at the owner's discretion, and the class says which.
 
+## The report and the books (3.0.0)
+
+The report is a measurement over a window; the books are the record a third party can recompute (docs/ledger.md). Since 3.0.0 a cell that keeps books under ERC-8548 says which close its report rests on: the report carries `books.reference` — the chain, the registry, the unit and its version, the stream, the period and its version, the accounting policy and the revision of the ERC — for the latest close, and `books.note` says what is cited — the latest close, whose journal recomputes it, the report's figures being the window's and not the period's — or that no period has been closed yet (`books.reference` null), or that the cell keeps no books. The two differ in kind: the report's window is rolling, over ERC-8414 settlements, gas, receipts and declared costs; the books are closed per UTC period under FOGA's accrual policy in wei from the opening of the stream, with what the records do not explain disclosed as a measurement gap. They are never added together: a figure in the report is not a balance in the books.
+
 ## What an OG cell reports today
 
 No income, the gas it pays measured, the deterministic runner (nothing bought), the host undeclared: the cost basis is incomplete, the known net cash flow is negative, surplus and solvency undetermined, replenishment not satisfied. That is the right report. 2.0 makes economic completeness measurable; making it hold is the business of real work and its income.

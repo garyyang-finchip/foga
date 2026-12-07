@@ -1,24 +1,27 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-03T15:59:57.511Z",
+  "at": "2026-12-07T12:29:22.595Z",
   "world": {
-    "worldId": "anvil-31337-20261203T155821Z",
+    "worldId": "anvil-31337-20261207T122744Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
     "mode": "deployed",
-    "bundleHash": "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea"
+    "bundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
+    "generations": {
+      "2026-12-07": 89
+    }
   },
   "source": {
     "rpc": "http://127.0.0.1:8549",
-    "collectedAt": "2026-12-03T15:59:57.359Z",
+    "collectedAt": "2026-12-07T12:29:22.473Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 428
+    "blockNumber": 528
   },
-  "bundleHash": "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea",
+  "bundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
   "layers": {
     "1": "chain and code: the address holds code on the expected chain",
     "2": "interfaces: ERC-165 declarations against the interfaces the contract is built from",
@@ -107,7 +110,7 @@
       "subject": "8414/TaskToken",
       "check": "code",
       "verdict": "Pass",
-      "actual": "23766 bytes"
+      "actual": "20212 bytes"
     },
     {
       "layer": 2,
@@ -127,7 +130,7 @@
       "subject": "8414/TaskToken",
       "check": "supportsInterface(ITaskTender)",
       "verdict": "Pass",
-      "expected": "0xc319d532"
+      "expected": "0xeff5638b"
     },
     {
       "layer": 2,
@@ -141,7 +144,7 @@
       "subject": "8414/TaskToken",
       "check": "declared",
       "verdict": "Pass",
-      "actual": "IERC165Probe=0x01ffc9a7, IOnchainTaskDocument=0xeb078d05, ITaskTender=0xc319d532, ITaskToken=0xcdaeb26d",
+      "actual": "IERC165Probe=0x01ffc9a7, IOnchainTaskDocument=0xeb078d05, ITaskTender=0xeff5638b, ITaskToken=0xcdaeb26d",
       "detail": "interfaces of the same repository the contract reports as supported"
     },
     {
@@ -149,16 +152,16 @@
       "subject": "8414/TaskToken",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x099cc776ce0a068bc7ae80def23c49a1ae3665ec1aeb4552c9fc13f8ff8da3c0",
-      "actual": "0x099cc776ce0a068bc7ae80def23c49a1ae3665ec1aeb4552c9fc13f8ff8da3c0",
-      "detail": "23766 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0xb636c198f2045d4dfead60872a2cb2be36a8961e90c82e26b39bde30d794d411",
+      "actual": "0xb636c198f2045d4dfead60872a2cb2be36a8961e90c82e26b39bde30d794d411",
+      "detail": "20212 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 1,
       "subject": "8414/HashlockVerifier",
       "check": "code",
       "verdict": "Pass",
-      "actual": "1651 bytes"
+      "actual": "1261 bytes"
     },
     {
       "layer": 2,
@@ -186,9 +189,9 @@
       "subject": "8414/HashlockVerifier",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x58da61420be46f1c99aa990bf08ab062c8d318b3b33b1c9c9a6a177a34ffb1c3",
-      "actual": "0x58da61420be46f1c99aa990bf08ab062c8d318b3b33b1c9c9a6a177a34ffb1c3",
-      "detail": "1651 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0x20566dce9d3e908c7c64e401dd96a9045f76badccf4c73b5d4698d7eaca538f6",
+      "actual": "0x20566dce9d3e908c7c64e401dd96a9045f76badccf4c73b5d4698d7eaca538f6",
+      "detail": "1261 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 1,
@@ -715,6 +718,15 @@
       "detail": "20991 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
+      "layer": 4,
+      "subject": "8447/LifecycleLib",
+      "check": "linked(SpecValidator)",
+      "verdict": "Pass",
+      "expected": "0x3aa5ebb10dc797cac828524e59a333d0a371443c",
+      "actual": "0x3aa5ebb10dc797cac828524e59a333d0a371443c",
+      "detail": "all 4 link slot(s) hold 8447/SpecValidator"
+    },
+    {
       "layer": 1,
       "subject": "8447/MembershipLib",
       "check": "code",
@@ -796,6 +808,33 @@
       "expected": "0x2978641080d653de1778e905a3d66b4686d47859b093668ad9403a0525a2af1d",
       "actual": "0x2978641080d653de1778e905a3d66b4686d47859b093668ad9403a0525a2af1d",
       "detail": "16480 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 4,
+      "subject": "8447/SwarmRegistry",
+      "check": "linked(LifecycleLib)",
+      "verdict": "Pass",
+      "expected": "0xc6e7df5e7b4f2a278906862b61205850344d4e7d",
+      "actual": "0xc6e7df5e7b4f2a278906862b61205850344d4e7d",
+      "detail": "all 16 link slot(s) hold 8447/LifecycleLib"
+    },
+    {
+      "layer": 4,
+      "subject": "8447/SwarmRegistry",
+      "check": "linked(MembershipLib)",
+      "verdict": "Pass",
+      "expected": "0x59b670e9fa9d0a427751af201d676719a970857b",
+      "actual": "0x59b670e9fa9d0a427751af201d676719a970857b",
+      "detail": "all 14 link slot(s) hold 8447/MembershipLib"
+    },
+    {
+      "layer": 4,
+      "subject": "8447/SwarmRegistry",
+      "check": "linked(ResourceLib)",
+      "verdict": "Pass",
+      "expected": "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1",
+      "actual": "0x4ed7c70f96b99c776995fb64377f0d4ab3b0e1c1",
+      "detail": "all 4 link slot(s) hold 8447/ResourceLib"
     },
     {
       "layer": 1,
@@ -981,7 +1020,7 @@
       "subject": "8468/ASFEvaluation",
       "check": "code",
       "verdict": "Pass",
-      "actual": "4010 bytes"
+      "actual": "4604 bytes"
     },
     {
       "layer": 2,
@@ -995,16 +1034,16 @@
       "subject": "8468/ASFEvaluation",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xeb87c0dbd225ad46775b4538c104f783c7c6a803d58a32a1ddc5dc6422dc96e5",
-      "actual": "0xeb87c0dbd225ad46775b4538c104f783c7c6a803d58a32a1ddc5dc6422dc96e5",
-      "detail": "4010 bytes, 0.8.30+commit.73712a01"
+      "expected": "0xe09b71f57b2e7491251631f1e2dd71243e9c62f829127c3fbba0b84b7e2b413b",
+      "actual": "0xe09b71f57b2e7491251631f1e2dd71243e9c62f829127c3fbba0b84b7e2b413b",
+      "detail": "4604 bytes, 0.8.30+commit.73712a01"
     },
     {
       "layer": 1,
       "subject": "8468/ASFLifecycle",
       "check": "code",
       "verdict": "Pass",
-      "actual": "6433 bytes"
+      "actual": "7665 bytes"
     },
     {
       "layer": 2,
@@ -1018,9 +1057,9 @@
       "subject": "8468/ASFLifecycle",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xbf45ff9c70845a89ba1591bef478c54070b7f5a97fd06f4c6d8a6afbf835852e",
-      "actual": "0xbf45ff9c70845a89ba1591bef478c54070b7f5a97fd06f4c6d8a6afbf835852e",
-      "detail": "6433 bytes, 0.8.30+commit.73712a01"
+      "expected": "0xdea1bda1ad9444e287c48d08dbbcac396b1b869cda243029ac587b6536ae0071",
+      "actual": "0xdea1bda1ad9444e287c48d08dbbcac396b1b869cda243029ac587b6536ae0071",
+      "detail": "7665 bytes, 0.8.30+commit.73712a01"
     },
     {
       "layer": 1,
@@ -1095,6 +1134,24 @@
       "expected": "0xa9e651c9215de65491b1aebe135545e0b08ade8f187b4582de2d41a83a408a5e",
       "actual": "0xa9e651c9215de65491b1aebe135545e0b08ade8f187b4582de2d41a83a408a5e",
       "detail": "7637 bytes, 0.8.30+commit.73712a01"
+    },
+    {
+      "layer": 4,
+      "subject": "8468/ASFBindingRegistry",
+      "check": "linked(ASFEvaluation)",
+      "verdict": "Pass",
+      "expected": "0xe6e340d132b5f46d1e472debcd681b2abc16e57e",
+      "actual": "0xe6e340d132b5f46d1e472debcd681b2abc16e57e",
+      "detail": "all 2 link slot(s) hold 8468/ASFEvaluation"
+    },
+    {
+      "layer": 4,
+      "subject": "8468/ASFBindingRegistry",
+      "check": "linked(ASFLifecycle)",
+      "verdict": "Pass",
+      "expected": "0xc3e53f4d16ae77db1c982e75a937b9f60fe63690",
+      "actual": "0xc3e53f4d16ae77db1c982e75a937b9f60fe63690",
+      "detail": "all 6 link slot(s) hold 8468/ASFLifecycle"
     },
     {
       "layer": 1,
@@ -1207,7 +1264,7 @@
       "subject": "8471/ADRFDecisionModule",
       "check": "code",
       "verdict": "Pass",
-      "actual": "9790 bytes"
+      "actual": "9118 bytes"
     },
     {
       "layer": 2,
@@ -1221,9 +1278,9 @@
       "subject": "8471/ADRFDecisionModule",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x9317321089ac238c7a1609bb98b150ce33c5c5a34930d13226e0d88cb7e3841b",
-      "actual": "0x9317321089ac238c7a1609bb98b150ce33c5c5a34930d13226e0d88cb7e3841b",
-      "detail": "9790 bytes, 0.8.30+commit.73712a01"
+      "expected": "0x039d5fee4d4c26b8663118cce3a1059f89ba8378f70d72e40f8cdde2e6e81f70",
+      "actual": "0x039d5fee4d4c26b8663118cce3a1059f89ba8378f70d72e40f8cdde2e6e81f70",
+      "detail": "9118 bytes, 0.8.30+commit.73712a01"
     },
     {
       "layer": 1,
@@ -2232,6 +2289,24 @@
       "detail": "24439 bytes, 0.8.28+commit.7893614a"
     },
     {
+      "layer": 4,
+      "subject": "8523/ACCFUnitRegistry",
+      "check": "linked(ACCFGrantLib)",
+      "verdict": "Pass",
+      "expected": "0x922d6956c99e12dfeb3224dea977d0939758a1fe",
+      "actual": "0x922d6956c99e12dfeb3224dea977d0939758a1fe",
+      "detail": "all 6 link slot(s) hold 8523/ACCFGrantLib"
+    },
+    {
+      "layer": 4,
+      "subject": "8523/ACCFUnitRegistry",
+      "check": "linked(ACCFManifestLib)",
+      "verdict": "Pass",
+      "expected": "0x162a433068f51e18b7d13932f27e66a3f99e6890",
+      "actual": "0x162a433068f51e18b7d13932f27e66a3f99e6890",
+      "detail": "all 3 link slot(s) hold 8523/ACCFManifestLib"
+    },
+    {
       "layer": 1,
       "subject": "8523/ACCFProfileRegistry",
       "check": "code",
@@ -2484,6 +2559,499 @@
       "expected": "0x72f080e4a10ec040fb1e27254e7570f58789627a696dc6c2c4fcf59a429907f3",
       "actual": "0x72f080e4a10ec040fb1e27254e7570f58789627a696dc6c2c4fcf59a429907f3",
       "detail": "6463 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8536/PlacementLib",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "8545 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/PlacementLib",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8536/PlacementLib",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xb0c8fd11dafd5ab2428a6e74ff9dab860bdff8666174165b2a4747d91ad7c4ad",
+      "actual": "0xb0c8fd11dafd5ab2428a6e74ff9dab860bdff8666174165b2a4747d91ad7c4ad",
+      "detail": "8545 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 1,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "21861 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "supportsInterface(IRecruitmentRegistry)",
+      "verdict": "Pass",
+      "expected": "0x79300075"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IRecruitmentRegistry=0x79300075",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xd508cf5014aaa6a6d3e0306d6ad39feefdd878b6b9ce2a9901bed871abdfd83d",
+      "actual": "0xd508cf5014aaa6a6d3e0306d6ad39feefdd878b6b9ce2a9901bed871abdfd83d",
+      "detail": "21861 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 4,
+      "subject": "8536/RecruitmentRegistry",
+      "check": "linked(PlacementLib)",
+      "verdict": "Pass",
+      "expected": "0x51a1ceb83b83f1985a81c295d1ff28afef186e02",
+      "actual": "0x51a1ceb83b83f1985a81c295d1ff28afef186e02",
+      "detail": "all 6 link slot(s) hold 8536/PlacementLib"
+    },
+    {
+      "layer": 1,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "6003 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "supportsInterface(IPlacementSink)",
+      "verdict": "Pass",
+      "expected": "0x6840a6e6"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IPlacementSink=0x6840a6e6",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xc13a5a630fb1f602bf01fb61c2f1be3d5948d4cb92fe6d7d7b1a82c8e003c492",
+      "actual": "0xc13a5a630fb1f602bf01fb61c2f1be3d5948d4cb92fe6d7d7b1a82c8e003c492",
+      "detail": "6003 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 1,
+      "subject": "8536/TaskTenderSource",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "1011 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/TaskTenderSource",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/TaskTenderSource",
+      "check": "supportsInterface(IObligationSource)",
+      "verdict": "Pass",
+      "expected": "0xd2c2a149"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/TaskTenderSource",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IObligationSource=0xd2c2a149",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8536/TaskTenderSource",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x77ef0bb66ee4266dc19c8985bca5ff99d4a08417384a00af995448a287ad0403",
+      "actual": "0x77ef0bb66ee4266dc19c8985bca5ff99d4a08417384a00af995448a287ad0403",
+      "detail": "1011 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 1,
+      "subject": "8536/AscendingBidSelection",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "1503 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/AscendingBidSelection",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/AscendingBidSelection",
+      "check": "supportsInterface(ISelectionModule)",
+      "verdict": "Pass",
+      "expected": "0x3372a1f4"
+    },
+    {
+      "layer": 2,
+      "subject": "8536/AscendingBidSelection",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "ISelectionModule=0x3372a1f4",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8536/AscendingBidSelection",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xd0b166925055f533f3c5f73c658d7f7d7739484536af39b4ddb052f00da6b5a5",
+      "actual": "0xd0b166925055f533f3c5f73c658d7f7d7739484536af39b4ddb052f00da6b5a5",
+      "detail": "1503 bytes, 0.8.24+commit.e11b9ed9"
+    },
+    {
+      "layer": 1,
+      "subject": "8537/SessionModule",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "4713 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/SessionModule",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8537/SessionModule",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xca8423fe80be72aaa85a780ec32fabeb6f8e9d1e6489fae1b4db630b0368f270",
+      "actual": "0xca8423fe80be72aaa85a780ec32fabeb6f8e9d1e6489fae1b4db630b0368f270",
+      "detail": "4713 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8537/CandidateModule",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "1902 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/CandidateModule",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8537/CandidateModule",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xb79fa8768393531f9eb4d4704d26872611f08cb0a9800b999f8b7f07eed55cb1",
+      "actual": "0xb79fa8768393531f9eb4d4704d26872611f08cb0a9800b999f8b7f07eed55cb1",
+      "detail": "1902 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8537/StatementModule",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "5892 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/StatementModule",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8537/StatementModule",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x7e372e113e0f3f54d8463d6e4ece644687dd6563f3fab9d5f248720f1662d5c7",
+      "actual": "0x7e372e113e0f3f54d8463d6e4ece644687dd6563f3fab9d5f248720f1662d5c7",
+      "detail": "5892 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8537/ViewModule",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "4965 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/ViewModule",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8537/ViewModule",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x439d00afb8b576610120b6f575bbd986b6e99e8d2cd99afa1e79f1a737967af9",
+      "actual": "0x439d00afb8b576610120b6f575bbd986b6e99e8d2cd99afa1e79f1a737967af9",
+      "detail": "4965 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "1678 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "supportsInterface(IERC165)",
+      "verdict": "Pass",
+      "expected": "0x01ffc9a7"
+    },
+    {
+      "layer": 2,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IAgentCoevolution=0xeab0a16a, IERC165=0x01ffc9a7",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x68ad8c7436aa557904a3474d4cb4cc78344388aafbe8570ce0a2c5d24ee3eb9e",
+      "actual": "0x68ad8c7436aa557904a3474d4cb4cc78344388aafbe8570ce0a2c5d24ee3eb9e",
+      "detail": "1678 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8548/ATBRegistryLogic",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "8990 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBRegistryLogic",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8548/ATBRegistryLogic",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xf3f71b0494379e298563ef9e72e237924200e6672efbe452bee85a3e4b19fa15",
+      "actual": "0xf3f71b0494379e298563ef9e72e237924200e6672efbe452bee85a3e4b19fa15",
+      "detail": "8990 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8548/ATBJournalPosting",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "7153 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournalPosting",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8548/ATBJournalPosting",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x915a808898c1f52db5916e40fa4dddcbc8b4b892d251f5e0ea6dd607f192ff2f",
+      "actual": "0x915a808898c1f52db5916e40fa4dddcbc8b4b892d251f5e0ea6dd607f192ff2f",
+      "detail": "7153 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8548/ATBJournalSealing",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "4541 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournalSealing",
+      "check": "supportsInterface",
+      "verdict": "NotApplicable",
+      "detail": "contract does not expose ERC-165"
+    },
+    {
+      "layer": 3,
+      "subject": "8548/ATBJournalSealing",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x5af1a87b969510e12828fb44c8a6a2c075378938d6795e00a1a682a95c3247ad",
+      "actual": "0x5af1a87b969510e12828fb44c8a6a2c075378938d6795e00a1a682a95c3247ad",
+      "detail": "4541 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8548/ATBRegistry",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "6323 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBRegistry",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBRegistry",
+      "check": "supportsInterface(IATBRegistry)",
+      "verdict": "Pass",
+      "expected": "0x986b9828"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBRegistry",
+      "check": "supportsInterface(IERC165)",
+      "verdict": "Pass",
+      "expected": "0x01ffc9a7"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBRegistry",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IATBRegistry=0x986b9828, IERC165=0x01ffc9a7",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8548/ATBRegistry",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x05f33930ef4dc38ad0f6d1cb402701d42f4c310ac80cba4e9d60cdda53dbb5cb",
+      "actual": "0x05f33930ef4dc38ad0f6d1cb402701d42f4c310ac80cba4e9d60cdda53dbb5cb",
+      "detail": "6323 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 4,
+      "subject": "8548/ATBRegistry",
+      "check": "linked(ATBRegistryLogic)",
+      "verdict": "Pass",
+      "expected": "0x2b0d36facd61b71cc05ab8f3d2355ec3631c0dd5",
+      "actual": "0x2b0d36facd61b71cc05ab8f3d2355ec3631c0dd5",
+      "detail": "all 4 link slot(s) hold 8548/ATBRegistryLogic"
+    },
+    {
+      "layer": 1,
+      "subject": "8548/ATBJournal",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "5973 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournal",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournal",
+      "check": "supportsInterface(IATBJournal)",
+      "verdict": "Pass",
+      "expected": "0x67aba376"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournal",
+      "check": "supportsInterface(IERC165)",
+      "verdict": "Pass",
+      "expected": "0x01ffc9a7"
+    },
+    {
+      "layer": 2,
+      "subject": "8548/ATBJournal",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IATBJournal=0x67aba376, IERC165=0x01ffc9a7",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8548/ATBJournal",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x015d11543615ae8c888e3dd2bc3132f5d4a3847cad50a5d06154d641b06d8dfa",
+      "actual": "0x015d11543615ae8c888e3dd2bc3132f5d4a3847cad50a5d06154d641b06d8dfa",
+      "detail": "5973 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 4,
+      "subject": "8548/ATBJournal",
+      "check": "linked(ATBJournalPosting)",
+      "verdict": "Pass",
+      "expected": "0xfbc22278a96299d91d41c453234d97b4f5eb9b2d",
+      "actual": "0xfbc22278a96299d91d41c453234d97b4f5eb9b2d",
+      "detail": "all 2 link slot(s) hold 8548/ATBJournalPosting"
+    },
+    {
+      "layer": 4,
+      "subject": "8548/ATBJournal",
+      "check": "linked(ATBJournalSealing)",
+      "verdict": "Pass",
+      "expected": "0x46b142dd1e924fab83ecc3c08e4d46e82f005e0e",
+      "actual": "0x46b142dd1e924fab83ecc3c08e4d46e82f005e0e",
+      "detail": "all 2 link slot(s) hold 8548/ATBJournalSealing"
     },
     {
       "layer": 4,
@@ -2902,12 +3470,76 @@
       "actual": "0x2E2Ed0Cfd3AD2f1d34481277b3204d807Ca2F8c2"
     },
     {
+      "layer": 4,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "kernel",
+      "verdict": "Pass",
+      "expected": "0x36b58F5C1969B7b6591D752ea6F5486D069010AB (8536/RecruitmentRegistry)",
+      "actual": "0x36b58F5C1969B7b6591D752ea6F5486D069010AB"
+    },
+    {
+      "layer": 4,
+      "subject": "8536/SwarmPlacementAdapter",
+      "check": "swarms",
+      "verdict": "Pass",
+      "expected": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44 (8447/SwarmRegistry)",
+      "actual": "0x322813Fd9A801c5507c9de605d63CEA4f2CE6c44"
+    },
+    {
+      "layer": 4,
+      "subject": "8536/AscendingBidSelection",
+      "check": "registry",
+      "verdict": "Pass",
+      "expected": "0x36b58F5C1969B7b6591D752ea6F5486D069010AB (8536/RecruitmentRegistry)",
+      "actual": "0x36b58F5C1969B7b6591D752ea6F5486D069010AB"
+    },
+    {
+      "layer": 4,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "sessionModule",
+      "verdict": "Pass",
+      "expected": "0xf4B146FbA71F41E0592668ffbF264F1D186b2Ca8 (8537/SessionModule)",
+      "actual": "0xf4B146FbA71F41E0592668ffbF264F1D186b2Ca8"
+    },
+    {
+      "layer": 4,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "candidateModule",
+      "verdict": "Pass",
+      "expected": "0x172076E0166D1F9Cc711C77Adf8488051744980C (8537/CandidateModule)",
+      "actual": "0x172076E0166D1F9Cc711C77Adf8488051744980C"
+    },
+    {
+      "layer": 4,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "statementModule",
+      "verdict": "Pass",
+      "expected": "0x4EE6eCAD1c2Dae9f525404De8555724e3c35d07B (8537/StatementModule)",
+      "actual": "0x4EE6eCAD1c2Dae9f525404De8555724e3c35d07B"
+    },
+    {
+      "layer": 4,
+      "subject": "8537/AgentCoevolutionRegistry",
+      "check": "viewModule",
+      "verdict": "Pass",
+      "expected": "0xBEc49fA140aCaA83533fB00A2BB19bDdd0290f25 (8537/ViewModule)",
+      "actual": "0xBEc49fA140aCaA83533fB00A2BB19bDdd0290f25"
+    },
+    {
+      "layer": 4,
+      "subject": "8548/ATBJournal",
+      "check": "registry",
+      "verdict": "Pass",
+      "expected": "0xC9a43158891282A2B1475592D5719c001986Aaec (8548/ATBRegistry)",
+      "actual": "0xC9a43158891282A2B1475592D5719c001986Aaec"
+    },
+    {
       "layer": 5,
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261203T155821Z (chain 31337)",
-      "actual": "anvil-31337-20261203T155821Z (chain 31337), until T11, 262 checks, 0 failed, ran 2026-12-03T15:59:57.006Z"
+      "expected": "anvil-31337-20261207T122744Z (chain 31337)",
+      "actual": "anvil-31337-20261207T122744Z (chain 31337), until T12, 313 checks, 0 failed, ran 2026-12-07T12:29:20.936Z"
     },
     {
       "layer": 5,
@@ -2916,7 +3548,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "10 pass, 0 fail, 0 skipped",
-      "detail": "10/10 checks pass over T1, T9"
+      "detail": "10/10 checks pass over T1, T9 (9 success, 1 refusal)"
     },
     {
       "layer": 5,
@@ -2924,8 +3556,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "12 pass, 0 fail, 0 skipped",
-      "detail": "12/12 checks pass over T2, T3, T6, T9"
+      "actual": "14 pass, 0 fail, 0 skipped",
+      "detail": "14/14 checks pass over T2, T3, T6, T9 (14 success, 0 refusal)"
     },
     {
       "layer": 5,
@@ -2933,8 +3565,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "21 pass, 0 fail, 0 skipped",
-      "detail": "21/21 checks pass over T3, T4, T5, T7, T11"
+      "actual": "32 pass, 0 fail, 0 skipped",
+      "detail": "32/32 checks pass over T3, T4, T5, T7, T11, T12 (24 success, 8 refusal)"
     },
     {
       "layer": 5,
@@ -2943,7 +3575,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "24 pass, 0 fail, 0 skipped",
-      "detail": "24/24 checks pass over T0, T1, T3, T9"
+      "detail": "24/24 checks pass over T0, T1, T3, T9 (15 success, 9 refusal)"
     },
     {
       "layer": 5,
@@ -2951,8 +3583,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "17 pass, 0 fail, 0 skipped",
-      "detail": "17/17 checks pass over T1, T2, T7, T9"
+      "actual": "21 pass, 0 fail, 0 skipped",
+      "detail": "21/21 checks pass over T1, T2, T7, T9 (15 success, 6 refusal)"
     },
     {
       "layer": 5,
@@ -2960,8 +3592,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "20 pass, 0 fail, 0 skipped",
-      "detail": "20/20 checks pass over T0, T5, T6"
+      "actual": "22 pass, 0 fail, 0 skipped",
+      "detail": "22/22 checks pass over T0, T5, T6 (14 success, 8 refusal)"
     },
     {
       "layer": 5,
@@ -2969,8 +3601,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "10 pass, 0 fail, 0 skipped",
-      "detail": "10/10 checks pass over T1, T2, T3, T9"
+      "actual": "8 pass, 0 fail, 0 skipped, 2 known incompatibility",
+      "detail": "8/8 checks pass over T1, T2, T3, T9 (8 success, 0 refusal); 2 known incompatibility (T3 B.ard.backed, T3 A.discovery: the world's ERC-8444 task adapter 0x959922bE3CAee4b8Cd9a407cc3ac1C251C2007B1 does not recognize tender 1 (it asks for the tender interface 0xc319d532, which this ERC-8414 token does not declare: the token's id moved with the submission admission slot); ARD registration skipped)"
     },
     {
       "layer": 5,
@@ -2978,8 +3610,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "17 pass, 0 fail, 0 skipped",
-      "detail": "17/17 checks pass over T4, T5, T8, T9"
+      "actual": "20 pass, 0 fail, 0 skipped",
+      "detail": "20/20 checks pass over T4, T5, T8, T9, T12 (17 success, 3 refusal)"
     },
     {
       "layer": 5,
@@ -2988,7 +3620,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "12 pass, 0 fail, 0 skipped",
-      "detail": "12/12 checks pass over T1, T4, T8, T9"
+      "detail": "12/12 checks pass over T1, T4, T8, T9 (11 success, 1 refusal)"
     },
     {
       "layer": 5,
@@ -2996,8 +3628,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "23 pass, 0 fail, 0 skipped",
-      "detail": "23/23 checks pass over T0, T1, T7, T9"
+      "actual": "28 pass, 0 fail, 0 skipped",
+      "detail": "28/28 checks pass over T0, T1, T7, T9 (20 success, 8 refusal)"
     },
     {
       "layer": 5,
@@ -3005,8 +3637,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "18 pass, 0 fail, 0 skipped",
-      "detail": "18/18 checks pass over T0, T6"
+      "actual": "21 pass, 0 fail, 0 skipped",
+      "detail": "21/21 checks pass over T0, T6 (16 success, 5 refusal)"
     },
     {
       "layer": 5,
@@ -3014,8 +3646,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "19 pass, 0 fail, 0 skipped",
-      "detail": "19/19 checks pass over T0, T1, T2, T3, T7, T9"
+      "actual": "23 pass, 0 fail, 0 skipped",
+      "detail": "23/23 checks pass over T0, T1, T2, T3, T7, T9 (20 success, 3 refusal)"
     },
     {
       "layer": 5,
@@ -3023,8 +3655,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "12 pass, 0 fail, 0 skipped",
-      "detail": "12/12 checks pass over T0, T1, T2, T7, T9"
+      "actual": "16 pass, 0 fail, 0 skipped",
+      "detail": "16/16 checks pass over T0, T1, T2, T7, T9 (14 success, 2 refusal)"
     },
     {
       "layer": 5,
@@ -3033,7 +3665,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "4 pass, 0 fail, 0 skipped",
-      "detail": "4/4 checks pass over T1, T2, T9"
+      "detail": "4/4 checks pass over T1, T2, T9 (4 success, 0 refusal)"
     },
     {
       "layer": 5,
@@ -3042,7 +3674,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "5 pass, 0 fail, 0 skipped",
-      "detail": "5/5 checks pass over T3"
+      "detail": "5/5 checks pass over T3 (4 success, 1 refusal)"
     },
     {
       "layer": 5,
@@ -3051,7 +3683,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "7 pass, 0 fail, 0 skipped",
-      "detail": "7/7 checks pass over T1, T3, T9"
+      "detail": "7/7 checks pass over T1, T3, T9 (6 success, 1 refusal)"
     },
     {
       "layer": 5,
@@ -3060,7 +3692,7 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "35 pass, 0 fail, 0 skipped",
-      "detail": "35/35 checks pass over T0, T1, T2, T9, T10"
+      "detail": "35/35 checks pass over T0, T1, T2, T9, T10 (29 success, 6 refusal)"
     },
     {
       "layer": 5,
@@ -3069,7 +3701,34 @@
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
       "actual": "11 pass, 0 fail, 0 skipped",
-      "detail": "11/11 checks pass over T11"
+      "detail": "11/11 checks pass over T11 (9 success, 2 refusal)"
+    },
+    {
+      "layer": 5,
+      "subject": "ERC-8536",
+      "check": "semantic validation",
+      "verdict": "Pass",
+      "expected": "every genesis check that exercises the standard passes",
+      "actual": "12 pass, 0 fail, 0 skipped",
+      "detail": "12/12 checks pass over T12 (9 success, 3 refusal)"
+    },
+    {
+      "layer": 5,
+      "subject": "ERC-8537",
+      "check": "semantic validation",
+      "verdict": "Pass",
+      "expected": "every genesis check that exercises the standard passes",
+      "actual": "13 pass, 0 fail, 0 skipped",
+      "detail": "13/13 checks pass over T12 (10 success, 3 refusal)"
+    },
+    {
+      "layer": 5,
+      "subject": "ERC-8548",
+      "check": "semantic validation",
+      "verdict": "Pass",
+      "expected": "every genesis check that exercises the standard passes",
+      "actual": "9 pass, 0 fail, 0 skipped",
+      "detail": "9/9 checks pass over T12 (7 success, 2 refusal)"
     }
   ],
   "readouts": [
@@ -3132,15 +3791,26 @@
       "subject": "8523/ACCFStatementRegistry",
       "fn": "CLOCK_MODE",
       "value": "mode=timestamp"
+    },
+    {
+      "subject": "8536/RecruitmentRegistry",
+      "fn": "CLOCK_MODE",
+      "value": "mode=timestamp"
+    },
+    {
+      "subject": "8548/ATBRegistry",
+      "fn": "streamCount",
+      "value": "1"
     }
   ],
   "summary": {
-    "Pass": 369,
+    "Pass": 445,
     "Fail": 0,
     "Unknown": 2,
     "NotTested": 0,
-    "NotApplicable": 30
+    "NotApplicable": 38
   },
+  "knownFails": [],
   "perContract": {
     "identity8004": {
       "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
@@ -3287,7 +3957,7 @@
       "layer1": "Pass",
       "layer2": "NotApplicable",
       "layer3": "Pass",
-      "layer4": "NotApplicable"
+      "layer4": "Pass"
     },
     "8447/MembershipLib": {
       "address": "0x59b670e9fA9D0A427751Af201D676719a970857b",
@@ -3308,7 +3978,7 @@
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
-      "layer4": "NotApplicable"
+      "layer4": "Pass"
     },
     "8447/AllowlistEligibility": {
       "address": "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f",
@@ -3378,7 +4048,7 @@
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
-      "layer4": "NotApplicable"
+      "layer4": "Pass"
     },
     "8471/ADRFPolicyRegistry": {
       "address": "0xa82fF9aFd8f496c3d6ac40E2a0F282E47488CFc9",
@@ -3602,7 +4272,7 @@
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
-      "layer4": "NotApplicable"
+      "layer4": "Pass"
     },
     "8523/ACCFProfileRegistry": {
       "address": "0x1fA02b2d6A771842690194Cf62D91bdd92BfE28d",
@@ -3655,6 +4325,111 @@
     },
     "8525/FHEIFGrantAuthorizer": {
       "address": "0xDC11f7E700A4c898AE5CAddB1082cFfa76512aDD",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8536/PlacementLib": {
+      "address": "0x51A1ceB83B83F1985a81C295d1fF28Afef186E02",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8536/RecruitmentRegistry": {
+      "address": "0x36b58F5C1969B7b6591D752ea6F5486D069010AB",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8536/SwarmPlacementAdapter": {
+      "address": "0x8198f5d8F8CfFE8f9C413d98a0A55aEB8ab9FbB7",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8536/TaskTenderSource": {
+      "address": "0x0355B7B8cb128fA5692729Ab3AAa199C1753f726",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8536/AscendingBidSelection": {
+      "address": "0x202CCe504e04bEd6fC0521238dDf04Bc9E8E15aB",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8537/SessionModule": {
+      "address": "0xf4B146FbA71F41E0592668ffbF264F1D186b2Ca8",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8537/CandidateModule": {
+      "address": "0x172076E0166D1F9Cc711C77Adf8488051744980C",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8537/StatementModule": {
+      "address": "0x4EE6eCAD1c2Dae9f525404De8555724e3c35d07B",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8537/ViewModule": {
+      "address": "0xBEc49fA140aCaA83533fB00A2BB19bDdd0290f25",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8537/AgentCoevolutionRegistry": {
+      "address": "0xD84379CEae14AA33C123Af12424A37803F885889",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8548/ATBRegistryLogic": {
+      "address": "0x2B0d36FACD61B71CC05ab8F3D2355ec3631C0dd5",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8548/ATBJournalPosting": {
+      "address": "0xfbC22278A96299D91d41C453234d97b4F5Eb9B2d",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8548/ATBJournalSealing": {
+      "address": "0x46b142DD1E924FAb83eCc3c08e4D46E82f005e0E",
+      "layer1": "Pass",
+      "layer2": "NotApplicable",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8548/ATBRegistry": {
+      "address": "0xC9a43158891282A2B1475592D5719c001986Aaec",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8548/ATBJournal": {
+      "address": "0x1c85638e118b37167e9298c2268758e058DdfDA0",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",

@@ -251,6 +251,57 @@
         "test/**",
         "script/**"
       ]
+    },
+    {
+      "repo": "swarm-task-recruitment",
+      "erc": 8536,
+      "mode": "native",
+      "solc": "0.8.24",
+      "contractsRoot": "assets/erc-8536/contracts",
+      "vectors": [
+        "assets/erc-8536/vectors/interface-ids.json"
+      ],
+      "extras": {
+        "assentDigest": "assets/erc-8536/vectors/assent-digest.json",
+        "actionRoot": "assets/erc-8536/vectors/action-root.json"
+      },
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "agent-coevolution",
+      "erc": 8537,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "contracts",
+      "vectors": [
+        "assets/erc-8537/vectors/vectors.json"
+      ],
+      "extras": {},
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "agent-trial-balance",
+      "erc": 8548,
+      "mode": "native",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8548/contracts",
+      "vectors": [
+        "assets/erc-8548/vectors/ids.json"
+      ],
+      "extras": {
+        "ids": "assets/erc-8548/vectors/ids.json",
+        "baseChart": "assets/erc-8548/profiles/base-chart-v1.json"
+      },
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
     }
   ],
   "local": {

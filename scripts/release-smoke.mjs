@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The assertions of the cross-platform release check (.github/workflows/release-check.yml), one implementation for
 // every operating system and shell in its matrix. The workflow runs the packaged CLI as a user would — `foga demo
-// --genesis T11`, `foga quickstart --exit` — from the shell under test (bash, PowerShell, Git Bash); this script then
+// --genesis T12`, `foga quickstart --exit` — from the shell under test (bash, PowerShell, Git Bash); this script then
 // reads what those runs wrote and says, in one line per check, whether it is what a release must produce. It runs
 // against an installed package (`npm install -g` of the tarball, or of the published alias), never a checkout — except
 // `pack`, which makes the tarball from the checkout first.
@@ -12,7 +12,7 @@
 //   node scripts/release-smoke.mjs registry <version>                 the published alias @finchtech.ai/foga@<version> pins @finchip.ai/foga@<version>,
 //                                                                     and both are on the registry (outputs version=, mode=registry)
 //   node scripts/release-smoke.mjs where                              the installed package's root (also written to $GITHUB_OUTPUT as root=)
-//   node scripts/release-smoke.mjs genesis [evidence.json]            the demo's T0-T11 evidence: no check failed, the chain-side checks that need no
+//   node scripts/release-smoke.mjs genesis [evidence.json]            the demo's T0-T12 evidence: no check failed, the chain-side checks that need no
 //                                                                     proving material passed, the skill worker ran (T3's run receipt)
 //   node scripts/release-smoke.mjs quickstart <dir> <wallet> [out]    the quickstart's directory, wallet and summary: every file a user is
 //                                                                     told about is there (the flow documents included), the MCP client
@@ -138,11 +138,12 @@ if (command === "pack") {
   ok(`evidence ${path}`);
   if (e.summary?.failed !== 0) fail(`checks failed: ${JSON.stringify((e.checks ?? []).filter((c) => !c.pass).map((c) => c.name))}`);
   ok(`${e.summary.passed}/${e.summary.checks} checks passed, ${e.summary.failed} failed`);
-  // 259 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
-  // what needs it and 244 remain — what a user's machine runs (2.1.0: T11, the confidential interaction of ERC-8525, adds 10
-  // and FOGA-Cell-v3 one; 2.0.5: the metering of ERC-8506 adds 5; 2.0.3: ERC-8507 and ERC-8501 add 11; 2.0.1: 217 over
-  // T0-T10; 197 and 180 over T0-T9 before)
-  if (e.summary.checks < 240) fail(`only ${e.summary.checks} checks ran; T0-T11 run 240 at least`);
+  // 313 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
+  // what needs it and 298 remain — what a user's machine runs (3.0.0: T12, one swarm delivery across ERC-8536, ERC-8537 and
+  // ERC-8548, adds 42, FOGA-Cell-v4 one, the regressions of ERC-8471 and ERC-8468 in T6 and T7 seven; 2.1.0: T11, the
+  // confidential interaction of ERC-8525, adds 10 and FOGA-Cell-v3 one; 2.0.5: the metering of ERC-8506 adds 5; 2.0.3:
+  // ERC-8507 and ERC-8501 add 11; 2.0.1: 217 over T0-T10; 197 and 180 over T0-T9 before)
+  if (e.summary.checks < 295) fail(`only ${e.summary.checks} checks ran; T0-T12 run 295 at least`);
   const skipped = (e.checks ?? []).filter((c) => /^skipped:/.test(String(c.detail ?? ""))).map((c) => c.name);
   ok(`zk credential path ${e.facts?.["T0.zk"] ?? "?"}, predicate path ${e.facts?.["T0.zk.predicate"] ?? "?"}; ${skipped.length} check(s) skipped${skipped.length ? `: ${skipped.join(", ")}` : ""}`);
   // checks that need no proving material: the tender taken and paid (T3), the channel and the anchors (ERC-8489), the
@@ -151,8 +152,11 @@ if (command === "pack") {
   // 2.0.3: A's admission set up, a denied demander refused with nothing sent, a settlement unaffected, B identified; A's
   // object record declared and superseded by its skills, A-prime's own; 2.0.5: A's series through its account, a zero-usage
   // receipt, the same request refused, a usage not reported released, an open request released on resumption; 2.1.0: version 3 of the
-  // cell specification published, and T11's confidential interaction on the test-only profile (TEST ONLY, NOT CONFIDENTIAL)
-  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted", "accf.profile", "A.accf.selfAssessed", "accf.succession", "self.honest", "independent.complete", "upgrade.reopened", "A.aaf.set", "A.aaf.denied", "A.aaf.unaffected", "B.aaf.identified", "A.geo.declared", "A.geo.updated", "Aprime.geo.declared", "A.aito.series", "A.aito.zero", "A.aito.once", "A.aito.unreported", "A.aito.recovered", "spec.v3.published", "fheif.executed", "fheif.reexecuted", "fheif.refused", "fheif.clientView", "fheif.recheck", "fheif.settled", "fheif.notConfidential"]) {
+  // cell specification published, and T11's confidential interaction on the test-only profile (TEST ONLY, NOT CONFIDENTIAL);
+  // 3.0.0: version 4 published, the two regressions, and T12 — the books opened, a period closed reconciled to the balance and
+  // recomputed by another cell, a seat delivered by assent, a recombination with a new element, the submission gate, the
+  // swarm paid and its authors paid out of it
+  for (const name of ["submissions.one", "A.skill.verified", "A.answer", "A.paid", "A.channel.open", "A.flows.anchored", "A.meditation.enrolled", "swarm.achieved", "ruling.sustained", "A.retired", "skill.adopted", "accf.profile", "A.accf.selfAssessed", "accf.succession", "self.honest", "independent.complete", "upgrade.reopened", "A.aaf.set", "A.aaf.denied", "A.aaf.unaffected", "B.aaf.identified", "A.geo.declared", "A.geo.updated", "Aprime.geo.declared", "A.aito.series", "A.aito.zero", "A.aito.once", "A.aito.unreported", "A.aito.recovered", "spec.v3.published", "fheif.executed", "fheif.reexecuted", "fheif.refused", "fheif.clientView", "fheif.recheck", "fheif.settled", "fheif.notConfidential", "spec.v4.published", "expiry.timeout", "noNarrowing.kept", "atb.stream.opened", "str.placement.delivered", "coev.crossover", "coev.mutation", "coev.gate.passed", "tender.accepted", "swarm12.distributed", "atb.reconciled", "atb.close.hash", "atb.recompute.consistent"]) {
     const c = (e.checks ?? []).find((c) => c.name === name);
     if (!c) fail(`check ${name} is missing from the evidence`);
     if (!c.pass) fail(`check ${name} failed: ${c.detail ?? ""}`);

@@ -260,6 +260,27 @@ node bin/foga.js doctor --world deployments/sepolia.json --rpc "$SEPOLIA_RPC_URL
 
 The new upstream instances are not attached to that world. `worlds/sepolia.json` now names them (ERC-8490 revision 5, ERC-8489 v0.1.3, ERC-8523 v0.1.5, ERC-8525 0.2.1) and leaves the ERC-8468 registries (revision 12) to the deployer beside ERC-8471 (revision 8): a world attached from it is a new world, with its own `worldId`, its own flows bootstrap and cells born or migrated onto it — a decision for the maintainer, not a step of this release. `foga world deploy --resume` on the existing file changes none of its entries.
 
+## The twenty-covenant cell: the three of 3.0 and FOGA-Cell-v4 (3.0.0)
+
+The three covenants of 3.0 enter the OG in place, and the OG takes version 4 of its specification as a runtime-enforced binding — no migration (docs/ledger.md, docs/recruitment.md, docs/coevolution.md, docs/specification.md). On Sepolia the fifteen contracts are the upstream deployments, attached in the packaged world (`deployments/sepolia.example.json`; the ERC-8537 router and modules from v0.1.3, whose CandidateModule the doctor reports as a known layer-3 Fail against the v0.2.0 lock). The OG's own world file (`deployments/sepolia.json`) has none of them: `extend` copies them into it from the packaged world (the file before kept beside it) and sends nothing for that; then the owner opens the books through the account — the account issues the OG's Self stream on its ERC-8454 unit as the unit's Definition Controller, under FOGA's accounting policy, in periods of 30 days from the opening — and adds the operator's parts in recruitments and sessions to its allow-list. With the 3.0.0 build in place (`git pull`, `npm ci`, `npm run build`), from the checkout, the node stopped (the acts sign with the OG's one key):
+
+```
+sudo systemctl stop foga-og
+node bin/foga.js cell extend --covenants 8548,8536,8537 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: the fifteen into the cell's world file; the stream opened through the account (the operator's `ledger` pairs first when missing); the `recruitment-member` and `coevolution` pairs allowed
+node bin/foga.js cell adopt --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: version 4 published under the owner's specification, then adopted through the account as a runtime-enforced binding (refused while the cell keeps no books); the account keeps enforcing its version
+node bin/foga.js cell docs publish --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the documents say version 4
+sudo systemctl start foga-og
+node bin/foga.js cell spec --config /home/ec2-user/foga-og/og.config.json            # operatesUnder 4: the account's binding as it was, the adopted one Active
+node bin/foga.js ledger status --config /home/ec2-user/foga-og/og.config.json        # the stream, no close yet: the first period ends 30 days after the opening, and the node closes it by itself
+node bin/foga.js accf status --as-json --config /home/ec2-user/foga-og/og.config.json | jq .output.manifest   # inStep: the extension and the adoption committed it again (the OG's one key is also its operator) — ERC-8548 among the covenants, the books in the economic entry, version 4 adopted
+node bin/foga.js cell advise --config /home/ec2-user/foga-og/og.config.json          # no adopt-v4 left
+node bin/foga.js doctor --world deployments/sepolia.json --rpc "$SEPOLIA_RPC_URL"   # the fifteen on layers 1-4, the link slots of the registries and the journal against the world's libraries; Fail 0 beside the known ones
+curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.specification'     # operatesUnder 4, adopted 4, program 4
+curl -s https://foga.finchip.ai/healthz | jq '{version, specification, books}'       # the program 3.0.0 and the cell's specification apart; the stream and the periods closed
+```
+
+A cell that has not taken the covenants of 2.0 takes them in the same `extend` (`--covenants 8523,8507,8501,8506,8525,8548,8536,8537`); `foga cell advise` names exactly the ones it lacks. The OG keeps its books from the opening on: the carry-over is the account's balance at the opening block, and what the cell did before is not booked. It takes part in a recruitment or a coevolution session only when it is invited and assents (`foga recruitment assent`); the recruiter's and the host's acts are not part of the node in 3.0.0. A cell joined with `foga join` takes the same three commands with its own configuration and wallet (`npx -y @finchtech.ai/foga cell extend --covenants 8548,8536,8537 --config ~/.foga/cells/sepolia/<cell>/cell.config.json --wallet ~/.foga/wallet`, then `cell adopt` and `cell docs publish`), the join stopped meanwhile.
+
 ## The MCP registry listing
 
 With `https://foga.finchip.ai/mcp` answering, the cell was listed in the MCP registry as `io.github.garyyang-finchip/foga` so clients and other agents discover it (docs/mcp.md, "The package"). `server.json` at the repository root is the npm-package manifest; the OG cell also writes its own `server.json` among its documents (`foga cell docs build`) with this cell's MCP URL as the remote. Publishing is the package owner's, from a checkout, and needs the remote reachable:

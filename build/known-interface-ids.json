@@ -7,11 +7,12 @@
     }
   },
   "task-token-standard": {
-    "source": "README.md and examples/DEPLOYMENTS.md (published upstream; the repository has no vectors file)",
+    "source": "README.md (compiler-verified ids published upstream, ITaskTender 0xeff5638b since the admission slot, previously 0xc319d532; the repository has no vectors file)",
     "ids": {
       "ITaskToken": "0xcdaeb26d",
-      "ITaskTender": "0xc319d532",
+      "ITaskTender": "0xeff5638b",
       "ITaskVerifier": "0x9977db15",
+      "ITaskAdmission": "0x1262f0b4",
       "IOnchainTaskDocument": "0xeb078d05"
     }
   },

@@ -26132,6 +26132,4666 @@
           "sourceKeccak": "0xccf8e73b76d1ca1fa7ab923f0c866974a03e355424ef202f24eeca72433ef93c"
         }
       }
+    },
+    {
+      "lock": "2026-12-03",
+      "foga": "2.1.4",
+      "bundleHash": "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea",
+      "nextBundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
+      "commits": {
+        "task-token-standard": "8158a2565f5242bb99a97229c498d6a46b36c4b1",
+        "agent-safety-framework": "0861a8aaabf7714400c39a6fb10fd42bfbd368bf",
+        "ai-dispute-resolution": "372a97104a8eba57318f56c4ec84bbccad49e352"
+      },
+      "changed": {
+        "agent-safety-framework:ASFEvaluation": [
+          "runtimeIdentity"
+        ],
+        "agent-safety-framework:ASFLifecycle": [
+          "runtimeIdentity"
+        ],
+        "ai-dispute-resolution:ADRFDecisionModule": [
+          "runtimeIdentity",
+          "immutableReferences"
+        ],
+        "task-token-standard:HashlockVerifier": [
+          "runtimeIdentity"
+        ],
+        "task-token-standard:ITaskTender": [
+          "abi",
+          "interfaceId"
+        ],
+        "task-token-standard:JuryPanel": [
+          "runtimeIdentity",
+          "immutableReferences"
+        ],
+        "task-token-standard:TaskToken": [
+          "abi",
+          "runtimeIdentity"
+        ],
+        "task-token-standard:TaskVault": [
+          "runtimeIdentity",
+          "immutableReferences"
+        ]
+      },
+      "added": [
+        "agent-coevolution:AgentCoevolutionRegistry",
+        "agent-coevolution:CandidateModule",
+        "agent-coevolution:CoevolutionCodes",
+        "agent-coevolution:CoevolutionRoles",
+        "agent-coevolution:CoevolutionStorage",
+        "agent-coevolution:IAgentCoevolution",
+        "agent-coevolution:ICoevolutionErrors",
+        "agent-coevolution:IERC165",
+        "agent-coevolution:SessionModule",
+        "agent-coevolution:StatementModule",
+        "agent-coevolution:ViewModule",
+        "agent-trial-balance:ATBJournal",
+        "agent-trial-balance:ATBJournalPosting",
+        "agent-trial-balance:ATBJournalSealing",
+        "agent-trial-balance:ATBMerkle",
+        "agent-trial-balance:ATBRegistry",
+        "agent-trial-balance:ATBRegistryLogic",
+        "agent-trial-balance:AccountClass",
+        "agent-trial-balance:AccountFlags",
+        "agent-trial-balance:CashActivity",
+        "agent-trial-balance:Crossing",
+        "agent-trial-balance:IATBJournal",
+        "agent-trial-balance:IATBRegistry",
+        "agent-trial-balance:IAUFUnitRegistry",
+        "agent-trial-balance:IERC165",
+        "agent-trial-balance:PostingKind",
+        "agent-trial-balance:SupportKind",
+        "foga:FogaSwarmAdmission",
+        "foga:ISwarmMembershipLike",
+        "swarm-task-recruitment:AscendingBidSelection",
+        "swarm-task-recruitment:IBondModule",
+        "swarm-task-recruitment:IObligationSource",
+        "swarm-task-recruitment:IPlacementSink",
+        "swarm-task-recruitment:IRecruitmentRegistry",
+        "swarm-task-recruitment:IScreeningModule",
+        "swarm-task-recruitment:ISelectionModule",
+        "swarm-task-recruitment:ISwarmKernel",
+        "swarm-task-recruitment:ITaskKernel",
+        "swarm-task-recruitment:ListScreen",
+        "swarm-task-recruitment:NativeBondModule",
+        "swarm-task-recruitment:PlacementLib",
+        "swarm-task-recruitment:RecruitmentRegistry",
+        "swarm-task-recruitment:STRStore",
+        "swarm-task-recruitment:STRTypes",
+        "swarm-task-recruitment:SignatureChecker",
+        "swarm-task-recruitment:SwarmPlacementAdapter",
+        "swarm-task-recruitment:TaskTenderSource",
+        "task-token-standard:ITaskAdmission"
+      ],
+      "interfaceIds": {
+        "task-token-standard": {
+          "ITaskTender": {
+            "computed": "0xc319d532",
+            "upstream": "0xc319d532",
+            "match": true,
+            "source": "README.md and examples/DEPLOYMENTS.md (published upstream; the repository has no vectors file)"
+          }
+        }
+      },
+      "contracts": {
+        "agent-safety-framework:ASFEvaluation": {
+          "key": "agent-safety-framework:ASFEvaluation",
+          "repo": "agent-safety-framework",
+          "erc": 8468,
+          "name": "ASFEvaluation",
+          "upstreamPath": "assets/erc-asf/contracts/libraries/ASFEvaluation.sol",
+          "kind": "library",
+          "abstract": false,
+          "role": "library",
+          "deployable": true,
+          "baseContracts": [],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "error",
+              "name": "InvalidRequirement",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "LengthMismatch",
+              "inputs": []
+            }
+          ],
+          "methodIdentifiers": {
+            "check(ASFTypes.Store storage,bytes)": "36ca1b87",
+            "checkBinding(ASFTypes.Store storage,bytes)": "0e2dd8c3"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {},
+          "runtimeIdentity": "0xeb87c0dbd225ad46775b4538c104f783c7c6a803d58a32a1ddc5dc6422dc96e5",
+          "creationCodeSize": 4040,
+          "runtimeCodeSize": 4010,
+          "compiler": "0.8.30+commit.73712a01",
+          "settings": {
+            "optimizer": true,
+            "runs": 200,
+            "viaIr": true,
+            "evmVersion": "cancun",
+            "bytecodeHash": "none",
+            "remappings": [
+              "asf/=assets/erc-asf/contracts/",
+              "forge-std/=lib/forge-std/src/"
+            ]
+          },
+          "sourceKeccak": "0xfa72b670f335bc0580f9e72e2d9457fab02a2e21442249f2562ede3dbd95f68f"
+        },
+        "agent-safety-framework:ASFLifecycle": {
+          "key": "agent-safety-framework:ASFLifecycle",
+          "repo": "agent-safety-framework",
+          "erc": 8468,
+          "name": "ASFLifecycle",
+          "upstreamPath": "assets/erc-asf/contracts/libraries/ASFLifecycle.sol",
+          "kind": "library",
+          "abstract": false,
+          "role": "library",
+          "deployable": true,
+          "baseContracts": [],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "event",
+              "name": "BindingCreated",
+              "inputs": [
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "adopter",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "subjectKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "scopeKey",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "specRegistry",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "specId",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "version",
+                  "type": "uint32",
+                  "indexed": false,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "contentHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "parentBindingId",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "BindingStateChanged",
+              "inputs": [
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "previous",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ASFTypes.BindingState"
+                },
+                {
+                  "name": "current",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ASFTypes.BindingState"
+                },
+                {
+                  "name": "restrictions",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "uint8"
+                },
+                {
+                  "name": "responseRef",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "actor",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "reasonRef",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "StopLifted",
+              "inputs": [
+                {
+                  "name": "adopter",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "subjectKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "specRegistry",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "specId",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "intervener",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "actor",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "reasonRef",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "StopLifterSet",
+              "inputs": [
+                {
+                  "name": "intervener",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "lifter",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "StopRecorded",
+              "inputs": [
+                {
+                  "name": "adopter",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "subjectKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "specRegistry",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "specId",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "intervener",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "restrictions",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "uint8"
+                },
+                {
+                  "name": "responseRef",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "error",
+              "name": "BindingExists",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ContentHashMismatch",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "DepthExceeded",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "DuplicateIntervener",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "InvalidRestriction",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "InvalidRights",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "InvalidState",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "InvalidValidity",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "NotAuthorized",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ParentMismatch",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ParentNotActive",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ParentWindowExceeded",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "SpecRegistryNotSupported",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "TooManyInterveners",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "UnknownBinding",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "UnknownVersion",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ZeroIntervener",
+              "inputs": []
+            }
+          ],
+          "methodIdentifiers": {
+            "adopt(ASFTypes.Store storage,ASFTypes.BindingInput)": "b1a26066",
+            "liftStop(ASFTypes.Store storage,address,bytes32,address,bytes32,address,bytes32)": "d61bd47d",
+            "resume(ASFTypes.Store storage,bytes32,bytes32)": "b5bd416e",
+            "setStopLifter(ASFTypes.Store storage,address)": "8203f250",
+            "suspend(ASFTypes.Store storage,bytes32,uint8,bytes32,bytes32)": "0fa8d51f",
+            "terminate(ASFTypes.Store storage,bytes32,bytes32)": "2c54c2ad"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {
+            "library_deploy_address": [
+              {
+                "start": 7,
+                "length": 32
+              }
+            ]
+          },
+          "runtimeIdentity": "0xbf45ff9c70845a89ba1591bef478c54070b7f5a97fd06f4c6d8a6afbf835852e",
+          "creationCodeSize": 6465,
+          "runtimeCodeSize": 6433,
+          "compiler": "0.8.30+commit.73712a01",
+          "settings": {
+            "optimizer": true,
+            "runs": 200,
+            "viaIr": true,
+            "evmVersion": "cancun",
+            "bytecodeHash": "none",
+            "remappings": [
+              "asf/=assets/erc-asf/contracts/",
+              "forge-std/=lib/forge-std/src/"
+            ]
+          },
+          "sourceKeccak": "0xf2564ba5dffdcc681ca53955888dda72a648d5944403f330b62a51aa0335dbe2"
+        },
+        "ai-dispute-resolution:ADRFDecisionModule": {
+          "key": "ai-dispute-resolution:ADRFDecisionModule",
+          "repo": "ai-dispute-resolution",
+          "erc": 8471,
+          "name": "ADRFDecisionModule",
+          "upstreamPath": "assets/erc-adrf/contracts/modules/ADRFDecisionModule.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "module",
+          "deployable": true,
+          "baseContracts": [
+            "ADRFModule"
+          ],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "constructor",
+              "inputs": [
+                {
+                  "name": "policies_",
+                  "type": "address",
+                  "internalType": "contract IADRFPolicyRegistry"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "applySilence",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "decide",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "enforceDeadline",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "expireDecision",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "finalize",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "policies",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "contract IADRFPolicyRegistry"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "event",
+              "name": "BindingRegistered",
+              "inputs": [
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "source",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "policyId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "mode",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.AcceptanceMode"
+                },
+                {
+                  "name": "scopeKey",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "BindingRevoked",
+              "inputs": [
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "source",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseAccepted",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "respondent",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseAdmitted",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "effectClass",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.EffectClass"
+                },
+                {
+                  "name": "admittedAt",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                },
+                {
+                  "name": "decisionDeadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                },
+                {
+                  "name": "hardDeadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseAnswered",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "respondent",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseDowngraded",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "reason",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Reason"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseFiled",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "policyId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "bindingId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "claimant",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "respondent",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                },
+                {
+                  "name": "proposition",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseFinalized",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "state",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.ProcedureState"
+                },
+                {
+                  "name": "result",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.SubstantiveResult"
+                },
+                {
+                  "name": "reason",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Reason"
+                },
+                {
+                  "name": "sourceRound",
+                  "type": "uint32",
+                  "indexed": false,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "adoptedFromEarlierRound",
+                  "type": "bool",
+                  "indexed": false,
+                  "internalType": "bool"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseNotAdmitted",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "reason",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Reason"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "CaseWithdrawn",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "EnactmentReported",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "effectId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "reporter",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "status",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.EnactmentStatus"
+                },
+                {
+                  "name": "ref",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "EvidenceSubmitted",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "subQuestion",
+                  "type": "uint32",
+                  "indexed": true,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "party",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "commitment",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "uri",
+                  "type": "string",
+                  "indexed": false,
+                  "internalType": "string"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FindingRecorded",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "subQuestion",
+                  "type": "uint32",
+                  "indexed": true,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "round",
+                  "type": "uint32",
+                  "indexed": false,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "value",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Value"
+                },
+                {
+                  "name": "supportKinds",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "uint8"
+                },
+                {
+                  "name": "reason",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Reason"
+                },
+                {
+                  "name": "acceptedBy",
+                  "type": "address",
+                  "indexed": false,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "JudgmentOpened",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "subQuestion",
+                  "type": "uint32",
+                  "indexed": true,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "method",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "handle",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "LeadReported",
+              "inputs": [
+                {
+                  "name": "objectKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "reporter",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "commitment",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "uri",
+                  "type": "string",
+                  "indexed": false,
+                  "internalType": "string"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "ReviewRequested",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "newRound",
+                  "type": "uint32",
+                  "indexed": true,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "reviewType",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "uint8"
+                },
+                {
+                  "name": "by",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "RoundDecided",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "round",
+                  "type": "uint32",
+                  "indexed": true,
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "result",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.SubstantiveResult"
+                },
+                {
+                  "name": "reason",
+                  "type": "uint8",
+                  "indexed": false,
+                  "internalType": "enum ADRFTypes.Reason"
+                },
+                {
+                  "name": "bySilence",
+                  "type": "bool",
+                  "indexed": false,
+                  "internalType": "bool"
+                },
+                {
+                  "name": "reviewOpenUntil",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "error",
+              "name": "ADRF_AlreadyAnswered",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_AlreadyResolved",
+              "inputs": [
+                {
+                  "name": "subQuestion",
+                  "type": "uint32",
+                  "internalType": "uint32"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_DecisiveUnresolved",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_DirectCall",
+              "inputs": []
+            },
+            {
+              "type": "error",
+              "name": "ADRF_InsufficientGas",
+              "inputs": [
+                {
+                  "name": "required",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_NotOptimistic",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_ReentrantChange",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_WindowOpen",
+              "inputs": [
+                {
+                  "name": "which",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ]
+            },
+            {
+              "type": "error",
+              "name": "ADRF_WrongState",
+              "inputs": [
+                {
+                  "name": "caseId",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "state",
+                  "type": "uint8",
+                  "internalType": "uint8"
+                }
+              ]
+            }
+          ],
+          "methodIdentifiers": {
+            "applySilence(bytes32)": "6c70b2d7",
+            "decide(bytes32)": "975d0a3c",
+            "enforceDeadline(bytes32)": "04ff8864",
+            "expireDecision(bytes32)": "d1435144",
+            "finalize(bytes32)": "92584d80",
+            "policies()": "702e7e1f"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {
+            "11905": [
+              {
+                "start": 243,
+                "length": 32
+              },
+              {
+                "start": 670,
+                "length": 32
+              },
+              {
+                "start": 978,
+                "length": 32
+              },
+              {
+                "start": 2696,
+                "length": 32
+              },
+              {
+                "start": 2967,
+                "length": 32
+              },
+              {
+                "start": 3548,
+                "length": 32
+              }
+            ],
+            "11907": [
+              {
+                "start": 114,
+                "length": 32
+              },
+              {
+                "start": 539,
+                "length": 32
+              },
+              {
+                "start": 814,
+                "length": 32
+              },
+              {
+                "start": 2766,
+                "length": 32
+              },
+              {
+                "start": 3365,
+                "length": 32
+              }
+            ]
+          },
+          "runtimeIdentity": "0x9317321089ac238c7a1609bb98b150ce33c5c5a34930d13226e0d88cb7e3841b",
+          "creationCodeSize": 9995,
+          "runtimeCodeSize": 9790,
+          "compiler": "0.8.30+commit.73712a01",
+          "settings": {
+            "optimizer": true,
+            "runs": 200,
+            "viaIr": true,
+            "evmVersion": "cancun",
+            "bytecodeHash": "none",
+            "remappings": [
+              "acdf/=test/vendor/acdf/",
+              "adrf/=assets/erc-adrf/contracts/",
+              "forge-std/=lib/forge-std/src/"
+            ]
+          },
+          "sourceKeccak": "0xa5fb55781d33027e9e1f95ac88b1541e63339fbc358d6c88a3db051855222dc4"
+        },
+        "task-token-standard:HashlockVerifier": {
+          "key": "task-token-standard:HashlockVerifier",
+          "repo": "task-token-standard",
+          "erc": 8414,
+          "name": "HashlockVerifier",
+          "upstreamPath": "contracts/verifiers/HashlockVerifier.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "verifier",
+          "deployable": true,
+          "baseContracts": [
+            "ITaskVerifier"
+          ],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "function",
+              "name": "answerHashOf",
+              "inputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "commitAnswer",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "answerHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "key",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "pure"
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "inputs": [
+                {
+                  "name": "id",
+                  "type": "bytes4",
+                  "internalType": "bytes4"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "pure"
+            },
+            {
+              "type": "function",
+              "name": "verifyFulfillment",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "resultHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "proof",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "event",
+              "name": "AnswerCommitted",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "answerHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            }
+          ],
+          "methodIdentifiers": {
+            "answerHashOf(bytes32)": "bbc1b90d",
+            "commitAnswer(address,uint256,bytes32)": "b953e308",
+            "key(address,uint256)": "a4f0e6db",
+            "supportsInterface(bytes4)": "01ffc9a7",
+            "verifyFulfillment(address,uint256,uint256,address,bytes32,bytes)": "9977db15"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {},
+          "runtimeIdentity": "0x58da61420be46f1c99aa990bf08ab062c8d318b3b33b1c9c9a6a177a34ffb1c3",
+          "creationCodeSize": 1680,
+          "runtimeCodeSize": 1651,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 1,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0xc41443095dd8f320f3d42c618181d22cc004e44a740881756fa8dd90c290a183"
+        },
+        "task-token-standard:ITaskTender": {
+          "key": "task-token-standard:ITaskTender",
+          "repo": "task-token-standard",
+          "erc": 8414,
+          "name": "ITaskTender",
+          "upstreamPath": "contracts/interfaces/ITaskTender.sol",
+          "kind": "interface",
+          "abstract": false,
+          "role": "interface",
+          "deployable": false,
+          "baseContracts": [],
+          "interfaceId": "0xc319d532",
+          "abi": [
+            {
+              "type": "function",
+              "name": "acceptFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "acceptanceAuthorityOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "cancelTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "claimUnjudged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "completionsInEpochOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "epoch",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "completionsOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "creditOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "escrowBalanceOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "fundTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "payable"
+            },
+            {
+              "type": "function",
+              "name": "isTenderCancelled",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "lockedEscrowOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "pendingOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "reclaimEscrow",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "reclaimResidual",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "rejectFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "releaseExpired",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "setAcceptanceAuthority",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "settleFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "proof",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "submissionCountOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "submissionOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "tuple",
+                  "internalType": "struct ITaskTender.Submission",
+                  "components": [
+                    {
+                      "name": "fulfiller",
+                      "type": "address",
+                      "internalType": "address"
+                    },
+                    {
+                      "name": "resultHash",
+                      "type": "bytes32",
+                      "internalType": "bytes32"
+                    },
+                    {
+                      "name": "taskVersion",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "submittedAt",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "machineSettled",
+                      "type": "bool",
+                      "internalType": "bool"
+                    },
+                    {
+                      "name": "status",
+                      "type": "uint8",
+                      "internalType": "enum ITaskTender.SubmissionStatus"
+                    }
+                  ]
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "submitFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "resultHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "resultURI",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "tenderTermsOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "tuple",
+                  "internalType": "struct ITaskTender.TenderTerms",
+                  "components": [
+                    {
+                      "name": "asset",
+                      "type": "address",
+                      "internalType": "address"
+                    },
+                    {
+                      "name": "rewardPerCompletion",
+                      "type": "uint256",
+                      "internalType": "uint256"
+                    },
+                    {
+                      "name": "maxCompletions",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "submitBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "settleBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "epochLength",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "maxCompletionsPerEpoch",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "judgmentWindow",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    }
+                  ]
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "vaultOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "withdrawCredit",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "event",
+              "name": "AcceptanceAuthorityChanged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "previousAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "EscrowReclaimed",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "funder",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentAccepted",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "reward",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentClaimedUnjudged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentRejected",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentSubmitted",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "resultHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "resultURI",
+                  "type": "string",
+                  "indexed": false,
+                  "internalType": "string"
+                },
+                {
+                  "name": "taskVersion",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "PayoutCredited",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "PayoutWithdrawn",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "ResidualReclaimed",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "owner",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "SubmissionReleased",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TenderCancelled",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TenderFunded",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "funder",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "escrowBalance",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            }
+          ],
+          "methodIdentifiers": {
+            "acceptFulfillment(uint256,uint256)": "d9583497",
+            "acceptanceAuthorityOf(uint256)": "225b34b5",
+            "cancelTask(uint256)": "7eec20a8",
+            "claimUnjudged(uint256,uint256)": "14cbce22",
+            "completionsInEpochOf(uint256,uint64)": "34983307",
+            "completionsOf(uint256)": "0302b6e7",
+            "creditOf(uint256,address)": "141ab415",
+            "escrowBalanceOf(uint256)": "87c7366c",
+            "fundTask(uint256,uint256)": "4d4780d8",
+            "isTenderCancelled(uint256)": "2f0c3cb7",
+            "lockedEscrowOf(uint256)": "572c372f",
+            "pendingOf(uint256)": "7e7feaa7",
+            "reclaimEscrow(uint256)": "1f9cc9af",
+            "reclaimResidual(uint256)": "75e63b94",
+            "rejectFulfillment(uint256,uint256)": "b8b22328",
+            "releaseExpired(uint256,uint256)": "37f0e352",
+            "setAcceptanceAuthority(uint256,address)": "8f5ecd81",
+            "settleFulfillment(uint256,uint256,bytes)": "f7091206",
+            "submissionCountOf(uint256)": "6abd756d",
+            "submissionOf(uint256,uint256)": "dba5be8e",
+            "submitFulfillment(uint256,bytes32,string)": "b19a3cbf",
+            "tenderTermsOf(uint256)": "d1c197eb",
+            "vaultOf(uint256)": "daa0bfba",
+            "withdrawCredit(uint256,address)": "2bee6f2f"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {},
+          "runtimeIdentity": "0x",
+          "creationCodeSize": 0,
+          "runtimeCodeSize": 0,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 1,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0xe84445ddd8239410dac31aa06169aaba87060a4a56a6fcfca5f9bca1cdac59b2"
+        },
+        "task-token-standard:JuryPanel": {
+          "key": "task-token-standard:JuryPanel",
+          "repo": "task-token-standard",
+          "erc": 8414,
+          "name": "JuryPanel",
+          "upstreamPath": "contracts/judgment/JuryPanel.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "authority",
+          "deployable": true,
+          "baseContracts": [],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "constructor",
+              "inputs": [
+                {
+                  "name": "jurors_",
+                  "type": "address[]",
+                  "internalType": "address[]"
+                },
+                {
+                  "name": "quorum_",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "voteWindow_",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "caseKey",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "pure"
+            },
+            {
+              "type": "function",
+              "name": "caseOf",
+              "inputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "firstVoteAt",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                },
+                {
+                  "name": "approvals",
+                  "type": "uint32",
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "rejections",
+                  "type": "uint32",
+                  "internalType": "uint32"
+                },
+                {
+                  "name": "closed",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "finalizeTimeout",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "isJuror",
+              "inputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "jurorCount",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "jurors",
+              "inputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "quorum",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "vote",
+              "inputs": [
+                {
+                  "name": "taskContract",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "approve",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "voteWindow",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "voted",
+              "inputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "event",
+              "name": "CaseClosed",
+              "inputs": [
+                {
+                  "name": "caseKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "accepted",
+                  "type": "bool",
+                  "indexed": false,
+                  "internalType": "bool"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "Voted",
+              "inputs": [
+                {
+                  "name": "caseKey",
+                  "type": "bytes32",
+                  "indexed": true,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "juror",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "approve",
+                  "type": "bool",
+                  "indexed": false,
+                  "internalType": "bool"
+                }
+              ],
+              "anonymous": false
+            }
+          ],
+          "methodIdentifiers": {
+            "caseKey(address,uint256,uint256)": "24824e44",
+            "caseOf(bytes32)": "d49224e9",
+            "finalizeTimeout(address,uint256,uint256)": "e3477f66",
+            "isJuror(address)": "2037a7aa",
+            "jurorCount()": "4206ea4c",
+            "jurors(uint256)": "7cd38ff8",
+            "quorum()": "1703a018",
+            "vote(address,uint256,uint256,bool)": "1d318f1b",
+            "voteWindow()": "6d430747",
+            "voted(bytes32,address)": "d9a75572"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {
+            "3767": [
+              {
+                "start": 149,
+                "length": 32
+              },
+              {
+                "start": 1195,
+                "length": 32
+              },
+              {
+                "start": 1473,
+                "length": 32
+              }
+            ],
+            "3769": [
+              {
+                "start": 304,
+                "length": 32
+              },
+              {
+                "start": 814,
+                "length": 32
+              },
+              {
+                "start": 1956,
+                "length": 32
+              }
+            ]
+          },
+          "runtimeIdentity": "0xc6d0bff6c75b039ed5b39d52e29f0fe04bfbc59fda186cab92224ab7202e2c82",
+          "creationCodeSize": 3844,
+          "runtimeCodeSize": 2720,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 1,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0x418d5ed8bb62079da82bc9063da6ff8aec11d6f0732412e6396cdae022984e3d"
+        },
+        "task-token-standard:TaskToken": {
+          "key": "task-token-standard:TaskToken",
+          "repo": "task-token-standard",
+          "erc": 8414,
+          "name": "TaskToken",
+          "upstreamPath": "contracts/TaskToken.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "kernel",
+          "deployable": true,
+          "baseContracts": [
+            "ITaskToken",
+            "ITaskTender",
+            "IOnchainTaskDocument"
+          ],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "constructor",
+              "inputs": [
+                {
+                  "name": "name_",
+                  "type": "string",
+                  "internalType": "string"
+                },
+                {
+                  "name": "symbol_",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "acceptFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "acceptanceAuthorityOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "approve",
+              "inputs": [
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "balanceOf",
+              "inputs": [
+                {
+                  "name": "a",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "cancelTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "claimUnjudged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "completionsInEpochOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "epoch",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "completionsOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "creditOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "escrowBalanceOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "freezeTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "fundTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "payable"
+            },
+            {
+              "type": "function",
+              "name": "getApproved",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "hasOnchainTaskDocument",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "isApprovedForAll",
+              "inputs": [
+                {
+                  "name": "o",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "op",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "isTaskFrozen",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "isTenderCancelled",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "lockedEscrowOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "mintTask",
+              "inputs": [
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "updateAuthority_",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "acceptanceAuthority_",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tdHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "taskHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "taskURI_",
+                  "type": "string",
+                  "internalType": "string"
+                },
+                {
+                  "name": "terms",
+                  "type": "tuple",
+                  "internalType": "struct ITaskTender.TenderTerms",
+                  "components": [
+                    {
+                      "name": "asset",
+                      "type": "address",
+                      "internalType": "address"
+                    },
+                    {
+                      "name": "rewardPerCompletion",
+                      "type": "uint256",
+                      "internalType": "uint256"
+                    },
+                    {
+                      "name": "maxCompletions",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "submitBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "settleBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "epochLength",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "maxCompletionsPerEpoch",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "judgmentWindow",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    }
+                  ]
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "name",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "nextId",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "ownerOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "pendingOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint64",
+                  "internalType": "uint64"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "publishTaskDocument",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "document",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "reclaimEscrow",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "reclaimResidual",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "rejectFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "releaseExpired",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "safeTransferFrom",
+              "inputs": [
+                {
+                  "name": "from",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "safeTransferFrom",
+              "inputs": [
+                {
+                  "name": "from",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "data",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "setAcceptanceAuthority",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "setApprovalForAll",
+              "inputs": [
+                {
+                  "name": "op",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "ok",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "setTaskURI",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "taskURI_",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "setUpdateAuthority",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "settleFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "proof",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "submissionCountOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "submissionOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "tuple",
+                  "internalType": "struct ITaskTender.Submission",
+                  "components": [
+                    {
+                      "name": "fulfiller",
+                      "type": "address",
+                      "internalType": "address"
+                    },
+                    {
+                      "name": "resultHash",
+                      "type": "bytes32",
+                      "internalType": "bytes32"
+                    },
+                    {
+                      "name": "taskVersion",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "submittedAt",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "machineSettled",
+                      "type": "bool",
+                      "internalType": "bool"
+                    },
+                    {
+                      "name": "status",
+                      "type": "uint8",
+                      "internalType": "enum ITaskTender.SubmissionStatus"
+                    }
+                  ]
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "submitFulfillment",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "resultHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "resultURI",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "supportsInterface",
+              "inputs": [
+                {
+                  "name": "id",
+                  "type": "bytes4",
+                  "internalType": "bytes4"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "pure"
+            },
+            {
+              "type": "function",
+              "name": "symbol",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "taskDocument",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "taskOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "tuple",
+                  "internalType": "struct ITaskToken.TaskBinding",
+                  "components": [
+                    {
+                      "name": "tdHash",
+                      "type": "bytes32",
+                      "internalType": "bytes32"
+                    },
+                    {
+                      "name": "taskHash",
+                      "type": "bytes32",
+                      "internalType": "bytes32"
+                    },
+                    {
+                      "name": "version",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    }
+                  ]
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "taskURI",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "tenderTermsOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "tuple",
+                  "internalType": "struct ITaskTender.TenderTerms",
+                  "components": [
+                    {
+                      "name": "asset",
+                      "type": "address",
+                      "internalType": "address"
+                    },
+                    {
+                      "name": "rewardPerCompletion",
+                      "type": "uint256",
+                      "internalType": "uint256"
+                    },
+                    {
+                      "name": "maxCompletions",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "submitBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "settleBy",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "epochLength",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "maxCompletionsPerEpoch",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    },
+                    {
+                      "name": "judgmentWindow",
+                      "type": "uint64",
+                      "internalType": "uint64"
+                    }
+                  ]
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "tokenURI",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "string",
+                  "internalType": "string"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "transferFrom",
+              "inputs": [
+                {
+                  "name": "from",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "updateAuthorityOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "updateTask",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "tdHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "taskHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "updateTaskWithDocument",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "document",
+                  "type": "bytes",
+                  "internalType": "bytes"
+                },
+                {
+                  "name": "taskHash",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "vaultOf",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "withdrawCredit",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "event",
+              "name": "AcceptanceAuthorityChanged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "previousAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "Approval",
+              "inputs": [
+                {
+                  "name": "owner",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "approved",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "ApprovalForAll",
+              "inputs": [
+                {
+                  "name": "owner",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "operator",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "approved",
+                  "type": "bool",
+                  "indexed": false,
+                  "internalType": "bool"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "EscrowReclaimed",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "funder",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentAccepted",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "reward",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentClaimedUnjudged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentRejected",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "FulfillmentSubmitted",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "resultHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "resultURI",
+                  "type": "string",
+                  "indexed": false,
+                  "internalType": "string"
+                },
+                {
+                  "name": "taskVersion",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "PayoutCredited",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "fulfiller",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "PayoutWithdrawn",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "account",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "ResidualReclaimed",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "owner",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "SubmissionReleased",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "submissionId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "deadline",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TaskDocumentPublished",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "tdHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TaskFrozen",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TaskURIUpdated",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "taskURI",
+                  "type": "string",
+                  "indexed": false,
+                  "internalType": "string"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TaskUpdateAuthorityChanged",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "previousAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "newAuthority",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TaskUpdated",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "tdHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "taskHash",
+                  "type": "bytes32",
+                  "indexed": false,
+                  "internalType": "bytes32"
+                },
+                {
+                  "name": "version",
+                  "type": "uint64",
+                  "indexed": false,
+                  "internalType": "uint64"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TenderCancelled",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "TenderFunded",
+              "inputs": [
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "funder",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                },
+                {
+                  "name": "escrowBalance",
+                  "type": "uint256",
+                  "indexed": false,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            },
+            {
+              "type": "event",
+              "name": "Transfer",
+              "inputs": [
+                {
+                  "name": "from",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "indexed": true,
+                  "internalType": "address"
+                },
+                {
+                  "name": "tokenId",
+                  "type": "uint256",
+                  "indexed": true,
+                  "internalType": "uint256"
+                }
+              ],
+              "anonymous": false
+            }
+          ],
+          "methodIdentifiers": {
+            "acceptFulfillment(uint256,uint256)": "d9583497",
+            "acceptanceAuthorityOf(uint256)": "225b34b5",
+            "approve(address,uint256)": "095ea7b3",
+            "balanceOf(address)": "70a08231",
+            "cancelTask(uint256)": "7eec20a8",
+            "claimUnjudged(uint256,uint256)": "14cbce22",
+            "completionsInEpochOf(uint256,uint64)": "34983307",
+            "completionsOf(uint256)": "0302b6e7",
+            "creditOf(uint256,address)": "141ab415",
+            "escrowBalanceOf(uint256)": "87c7366c",
+            "freezeTask(uint256)": "66c4e434",
+            "fundTask(uint256,uint256)": "4d4780d8",
+            "getApproved(uint256)": "081812fc",
+            "hasOnchainTaskDocument(uint256)": "d1265739",
+            "isApprovedForAll(address,address)": "e985e9c5",
+            "isTaskFrozen(uint256)": "a0fb4937",
+            "isTenderCancelled(uint256)": "2f0c3cb7",
+            "lockedEscrowOf(uint256)": "572c372f",
+            "mintTask(address,address,address,bytes32,bytes32,string,(address,uint256,uint64,uint64,uint64,uint64,uint64,uint64))": "0af9e38b",
+            "name()": "06fdde03",
+            "nextId()": "61b8ce8c",
+            "ownerOf(uint256)": "6352211e",
+            "pendingOf(uint256)": "7e7feaa7",
+            "publishTaskDocument(uint256,bytes)": "5fc42a71",
+            "reclaimEscrow(uint256)": "1f9cc9af",
+            "reclaimResidual(uint256)": "75e63b94",
+            "rejectFulfillment(uint256,uint256)": "b8b22328",
+            "releaseExpired(uint256,uint256)": "37f0e352",
+            "safeTransferFrom(address,address,uint256)": "42842e0e",
+            "safeTransferFrom(address,address,uint256,bytes)": "b88d4fde",
+            "setAcceptanceAuthority(uint256,address)": "8f5ecd81",
+            "setApprovalForAll(address,bool)": "a22cb465",
+            "setTaskURI(uint256,string)": "8678412b",
+            "setUpdateAuthority(uint256,address)": "d1087e1a",
+            "settleFulfillment(uint256,uint256,bytes)": "f7091206",
+            "submissionCountOf(uint256)": "6abd756d",
+            "submissionOf(uint256,uint256)": "dba5be8e",
+            "submitFulfillment(uint256,bytes32,string)": "b19a3cbf",
+            "supportsInterface(bytes4)": "01ffc9a7",
+            "symbol()": "95d89b41",
+            "taskDocument(uint256)": "bddada43",
+            "taskOf(uint256)": "d5b36e24",
+            "taskURI(uint256)": "e1a5b261",
+            "tenderTermsOf(uint256)": "d1c197eb",
+            "tokenURI(uint256)": "c87b56dd",
+            "transferFrom(address,address,uint256)": "23b872dd",
+            "updateAuthorityOf(uint256)": "0216fcb2",
+            "updateTask(uint256,bytes32,bytes32)": "6ae100a8",
+            "updateTaskWithDocument(uint256,bytes,bytes32)": "d83f2a0e",
+            "vaultOf(uint256)": "daa0bfba",
+            "withdrawCredit(uint256,address)": "2bee6f2f"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {},
+          "runtimeIdentity": "0x099cc776ce0a068bc7ae80def23c49a1ae3665ec1aeb4552c9fc13f8ff8da3c0",
+          "creationCodeSize": 24515,
+          "runtimeCodeSize": 23766,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 1,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0x234159a8c34115e50d906e167206b0fc67bc6a9312c4680cbb23a0105783c729"
+        },
+        "task-token-standard:TaskVault": {
+          "key": "task-token-standard:TaskVault",
+          "repo": "task-token-standard",
+          "erc": 8414,
+          "name": "TaskVault",
+          "upstreamPath": "contracts/TaskVault.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "kernel",
+          "deployable": true,
+          "baseContracts": [],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "constructor",
+              "inputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "receive",
+              "stateMutability": "payable"
+            },
+            {
+              "type": "function",
+              "name": "controller",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "payout",
+              "inputs": [
+                {
+                  "name": "asset",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [],
+              "stateMutability": "nonpayable"
+            },
+            {
+              "type": "function",
+              "name": "tryPayout",
+              "inputs": [
+                {
+                  "name": "asset",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "to",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "amount",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "nonpayable"
+            }
+          ],
+          "methodIdentifiers": {
+            "controller()": "f77c4791",
+            "payout(address,address,uint256)": "20f801d4",
+            "tryPayout(address,address,uint256)": "d305050b"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {
+            "3059": [
+              {
+                "start": 167,
+                "length": 32
+              },
+              {
+                "start": 236,
+                "length": 32
+              },
+              {
+                "start": 511,
+                "length": 32
+              }
+            ]
+          },
+          "runtimeIdentity": "0x620993f719c2e2482231c34837ec86c34e1fadbc6b7e239096cd6607e35953db",
+          "creationCodeSize": 1261,
+          "runtimeCodeSize": 1205,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 1,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0xd9f73d3e1688936fc3cdeb2760597afea5f892718200c404552dbfc9ec6c81b5"
+        }
+      }
     }
   ]
 }
