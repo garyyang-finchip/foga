@@ -295,6 +295,12 @@ test("Loop D cases a-g through the CLI on anvil: birth, skills, two tenders take
     // within the cap, the cell can be a demander too (a tender for someone else)
     const minted = ok(foga(["cell", "tender_mint", "--config", configPath, "--json", JSON.stringify({ skill: "foga-probe", packageHash: probeHash, input: inputA, answerHash: hashlock.answerHash(answerA), rewardWei: parseEther("0.0006").toString(), submitIn: day, settleIn: 7 * day })], { FOGA_OPERATOR_KEY: operator.privateKey }), "tender_mint within the cap");
     assert.equal(minted.output.operations.length, 3);
+    // with an ERC-8444 record (3.0.2): the world's task adapter recognizes this TaskToken's tenders (both tender kernel
+    // interface ids), so the record is the fourth operation and nothing is skipped
+    const recorded = ok(foga(["cell", "tender_mint", "--config", configPath, "--json", JSON.stringify({ skill: "foga-probe", packageHash: probeHash, input: inputA, answerHash: hashlock.answerHash(answerA), rewardWei: parseEther("0.0006").toString(), submitIn: day, settleIn: 7 * day, record: true })], { FOGA_OPERATOR_KEY: operator.privateKey }), "tender_mint with a record");
+    assert.equal(recorded.output.operations.length, 4);
+    assert.match(String(recorded.output.recordId), /^0x[0-9a-f]{64}$/);
+    assert.ok(!recorded.output.recordSkipped, `the record was skipped: ${recorded.output.recordSkipped}`);
     // and in build mode a third party gets the calls for its own account
     const built = ok(foga(["cell", "tender_mint", "--config", configPath, "--mode", "build", "--as", W.address, "--json", JSON.stringify({ skill: "foga-probe", packageHash: probeHash, input: inputA, answerHash: hashlock.answerHash(answerA), rewardWei: parseEther("0.0006").toString(), submitIn: day, settleIn: 7 * day })]), "tender_mint build");
     assert.equal(built.output.as, W.address);

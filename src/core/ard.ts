@@ -176,8 +176,9 @@ export class ARD {
    * `exists(target, id)`, the check `register` makes (3.0.0). An adapter built against ERC-8414's earlier tender
    * interface id does not recognize a tender of a TaskToken whose id moved with the submission admission slot
    * (`0xeff5638b`): a registration would revert, so the caller skips it and says so — a known incompatibility, not an
-   * untested case. On such a world a task is found through the token itself; an adapter that recognizes both ids makes
-   * the record possible again (the fix is the adapter's: ERC-8444).
+   * untested case. On such a world a task is found through the token itself. The adapter of the 3.0.2 lock
+   * (ard-onchain-framework a2aa17e) recognizes both ids, so a world built from it records its tasks; a world built by
+   * 3.0.0 or 3.0.1 keeps the adapter it deployed (an in-place extension does not replace it).
    */
   async taskAnchorRecognized(target: string, id: bigint): Promise<{ ok: boolean; adapter: string; detail: string }> {
     const adapter = String(await this.contract().kindAdapter(kindId("task")));
@@ -187,6 +188,27 @@ export class ARD {
     if (ok) return { ok, adapter, detail: `the task adapter ${adapter} recognizes tender ${id}` };
     const wants = await a.TENDER_INTERFACE_ID().then((x: string) => String(x)).catch(() => null);
     return { ok: false, adapter, detail: `the world's ERC-8444 task adapter ${adapter} does not recognize tender ${id} of ${target}${wants ? ` (it asks for the tender interface ${wants}, which this ERC-8414 token does not declare: the token's id moved with the submission admission slot)` : ""}; ARD registration skipped` };
+  }
+
+  /**
+   * Whether the world's task adapter recognizes the tenders of a token at all, asked before any is minted (3.0.2): the
+   * tender kernel interface ids the adapter names (`TENDER_INTERFACE_ID`, and `TENDER_INTERFACE_ID_ADMISSION` on an
+   * adapter that recognizes both revisions) against the token's ERC-165 — the test the adapter's `exists` makes, without
+   * a tender. `null` when the adapter names no id (another implementation): then only a tender's own `exists` can tell.
+   */
+  async taskTokenRecognized(target: string): Promise<{ ok: boolean; adapter: string; detail: string } | null> {
+    const adapter = String(await this.contract().kindAdapter(kindId("task")));
+    if (/^0x0{40}$/i.test(adapter)) return { ok: false, adapter, detail: "the registry names no adapter for the task kind" };
+    const runner = this.contract().runner;
+    const a = new Contract(adapter, ["function TENDER_INTERFACE_ID() view returns (bytes4)", "function TENDER_INTERFACE_ID_ADMISSION() view returns (bytes4)"], runner);
+    const named = await Promise.all([a.TENDER_INTERFACE_ID().catch(() => null), a.TENDER_INTERFACE_ID_ADMISSION().catch(() => null)]);
+    const ids = named.filter((x) => x !== null && x !== undefined).map((x) => String(x).toLowerCase());
+    if (ids.length === 0) return null;
+    const token = new Contract(target, ["function supportsInterface(bytes4) view returns (bool)"], runner);
+    for (const id of ids) {
+      if (await token.supportsInterface(id).then(Boolean).catch(() => false)) return { ok: true, adapter, detail: `the task adapter ${adapter} recognizes the tenders of ${target} (${id})` };
+    }
+    return { ok: false, adapter, detail: `the world's ERC-8444 task adapter ${adapter} does not recognize the tenders of ${target} (it asks for the tender interface ${ids.join(" or ")}, which this ERC-8414 token does not declare: the token's id moved with the submission admission slot); ARD registration skipped` };
   }
 
   async isAdopted(recordId: string): Promise<boolean> {

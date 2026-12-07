@@ -30792,6 +30792,202 @@
           "sourceKeccak": "0xd9f73d3e1688936fc3cdeb2760597afea5f892718200c404552dbfc9ec6c81b5"
         }
       }
+    },
+    {
+      "lock": "2026-12-07",
+      "foga": "3.0.1",
+      "bundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
+      "nextBundleHash": "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace",
+      "commits": {
+        "ard-onchain-framework": "26416854e489564fc32c4a69cf9c176b703dc089"
+      },
+      "changed": {
+        "ard-onchain-framework:TaskAdapter": [
+          "abi",
+          "runtimeIdentity"
+        ]
+      },
+      "added": [],
+      "interfaceIds": {},
+      "contracts": {
+        "ard-onchain-framework:TaskAdapter": {
+          "key": "ard-onchain-framework:TaskAdapter",
+          "repo": "ard-onchain-framework",
+          "erc": 8444,
+          "name": "TaskAdapter",
+          "upstreamPath": "assets/erc-8444/contracts/adapters/TaskAdapter.sol",
+          "kind": "contract",
+          "abstract": false,
+          "role": "adapter",
+          "deployable": true,
+          "baseContracts": [
+            "IARDKindAdapter"
+          ],
+          "interfaceId": null,
+          "abi": [
+            {
+              "type": "function",
+              "name": "KIND",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "TENDER_INTERFACE_ID",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes4",
+                  "internalType": "bytes4"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "anchorHint",
+              "inputs": [
+                {
+                  "name": "target",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "id",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "backed",
+              "inputs": [
+                {
+                  "name": "target",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "id",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "controllerOf",
+              "inputs": [
+                {
+                  "name": "target",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "id",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "address",
+                  "internalType": "address"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "exists",
+              "inputs": [
+                {
+                  "name": "target",
+                  "type": "address",
+                  "internalType": "address"
+                },
+                {
+                  "name": "id",
+                  "type": "uint256",
+                  "internalType": "uint256"
+                }
+              ],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bool",
+                  "internalType": "bool"
+                }
+              ],
+              "stateMutability": "view"
+            },
+            {
+              "type": "function",
+              "name": "kind",
+              "inputs": [],
+              "outputs": [
+                {
+                  "name": "",
+                  "type": "bytes32",
+                  "internalType": "bytes32"
+                }
+              ],
+              "stateMutability": "pure"
+            }
+          ],
+          "methodIdentifiers": {
+            "KIND()": "c872da3c",
+            "TENDER_INTERFACE_ID()": "b3cdb3f1",
+            "anchorHint(address,uint256)": "2cfd2a75",
+            "backed(address,uint256)": "8ea07b19",
+            "controllerOf(address,uint256)": "2c7320f9",
+            "exists(address,uint256)": "ed2933ed",
+            "kind()": "04baa00b"
+          },
+          "linkReferences": {},
+          "deployedLinkReferences": {},
+          "immutableReferences": {},
+          "runtimeIdentity": "0x3915e61694e81341db6e52d4c5be2bc696acc81cbbe8ebb9cb97651ca411781d",
+          "creationCodeSize": 1962,
+          "runtimeCodeSize": 1933,
+          "compiler": "0.8.24+commit.e11b9ed9",
+          "settings": {
+            "optimizer": true,
+            "runs": 200,
+            "viaIr": false,
+            "evmVersion": "cancun",
+            "bytecodeHash": "ipfs",
+            "remappings": []
+          },
+          "sourceKeccak": "0x40fb18a7c94f8cf44a7537467a2a23629ded2fc1f93b7f3c186876ca74af1058"
+        }
+      }
     }
   ]
 }

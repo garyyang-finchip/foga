@@ -18,14 +18,16 @@ import { attachedEntry } from "../src/world/deploy.js";
  * Two revisions in one program (2.1.3, docs/version-lock.md): a world entry written before 2.1.3 carries no lock and is
  * read with the artifact of the 2026-11-30 generation (artifacts/legacy.json) wherever its contract changed since; an
  * entry 2.1.3 or 2.1.4 wrote carries the lock of 2026-12-03 and is read with that generation's artifact wherever its
- * contract changed under 3.0.0 (ERC-8414, ERC-8468, ERC-8471); an entry stamped with the bundle's lock is read with the
- * bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
+ * contract changed under 3.0.0 (ERC-8414, ERC-8468, ERC-8471); an entry 3.0.0 or 3.0.1 wrote carries the lock of
+ * 2026-12-07 and is read with that generation's artifact where its contract changed under 3.0.2 (ERC-8444's task adapter);
+ * an entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
  * doctor's interface ids follow the revision the entry is read with.
  */
 const bundle = loadBundle();
 const LEGACY = "2026-11-30";
 const PREVIOUS = "2026-12-03";
-const NOW = "2026-12-07";
+const V3 = "2026-12-07";
+const NOW = "2026-12-08";
 const addr = (n: number) => "0x" + n.toString(16).padStart(40, "0");
 
 function worldOf(lock: string | undefined): World {
@@ -46,15 +48,17 @@ function worldOf(lock: string | undefined): World {
   return new World(file, bundle, {} as never);
 }
 
-test("the legacy file: two generations in a chain, the 2.1.2 bundle's and the 2.1.4 one's, each with what changed after it", () => {
+test("the legacy file: three generations in a chain, the 2.1.2 bundle's, the 2.1.4 one's and the 3.0.1 one's, each with what changed after it", () => {
   assert.equal(bundle.lockedAt, NOW);
   const gens = bundle.legacy?.generations ?? [];
-  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"]]);
-  const [g, h] = gens;
+  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"], [V3, "3.0.1"]]);
+  const [g, h, v] = gens;
   assert.equal(g.bundleHash, "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a");
   assert.equal(h.bundleHash, "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea", "the bundle 2.1.3 built and 2.1.4 published");
   assert.equal(g.nextBundleHash, h.bundleHash, "each generation is measured against the next one");
-  assert.equal(h.nextBundleHash, bundle.hash, "the last one against this bundle");
+  assert.equal(h.nextBundleHash, v.bundleHash);
+  assert.equal(v.bundleHash, "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1", "the bundle 3.0.0 built and 3.0.1 published");
+  assert.equal(v.nextBundleHash, bundle.hash, "the last one against this bundle");
   for (const gen of gens) for (const c of Object.values(gen.contracts)) assert.equal((c as { bytecode?: string }).bytecode, undefined, `${c.key}: no code is carried`);
   // the contracts that changed their ABI are all there; one that did not is not
   for (const k of ["agent-meditation-mechanism:AgentMeditationRegistry", "ai-cell-completeness:ACCFStatementRegistry", "aif-paradigm:AIFPEventAnchor", "swarm-ai-framework:ERC8004Eligibility", "ai-dispute-resolution:ADRFBindingModule"]) assert.ok(g.contracts[k], k);
@@ -76,6 +80,12 @@ test("the legacy file: two generations in a chain, the 2.1.2 bundle's and the 2.
   assert.ok(h.added.includes("agent-trial-balance:ATBRegistry"));
   assert.equal(generationOfBundleHash(bundle, g.bundleHash)?.lock, LEGACY);
   assert.equal(generationOfBundleHash(bundle, h.bundleHash)?.lock, PREVIOUS);
+  // 3.0.2: ERC-8444's task adapter, which recognizes both tender kernel interface ids; nothing else moved
+  assert.deepEqual(Object.keys(v.contracts), ["ard-onchain-framework:TaskAdapter"]);
+  assert.deepEqual(v.changed["ard-onchain-framework:TaskAdapter"], ["abi", "runtimeIdentity"]);
+  assert.deepEqual(v.added, []);
+  assert.deepEqual(v.commits, { "ard-onchain-framework": "26416854e489564fc32c4a69cf9c176b703dc089" });
+  assert.equal(generationOfBundleHash(bundle, v.bundleHash)?.lock, V3);
 });
 
 test("generations: an unmarked entry is the oldest, each lock its own, a lock between two the next, the bundle's lock (or a newer one) the bundle's", () => {
@@ -83,8 +93,9 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   assert.equal(generationIndex(bundle, LEGACY), 0);
   assert.equal(generationIndex(bundle, "2026-12-01"), 1);
   assert.equal(generationIndex(bundle, PREVIOUS), 1);
-  assert.equal(generationIndex(bundle, "2026-12-05"), -1, "a lock after the last generation reads as the bundle");
-  assert.equal(generationIndex(bundle, NOW), -1);
+  assert.equal(generationIndex(bundle, "2026-12-05"), 2);
+  assert.equal(generationIndex(bundle, V3), 2);
+  assert.equal(generationIndex(bundle, NOW), -1, "the bundle's lock (or one after the last generation) reads as the bundle");
   assert.equal(generationIndex(bundle, "2027-01-01"), -1);
   assert.equal(generationIndex(bundle, "2026-11-01"), 0);
   const key = "agent-meditation-mechanism:AgentMeditationRegistry";
@@ -99,6 +110,12 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   // a contract that changed only under 3.0.0: an unmarked entry reads it through the next generation
   const tt = "task-token-standard:TaskToken";
   assert.equal(artifactAt(bundle, tt, undefined), bundle.legacy!.generations[1].contracts[tt]);
+  // the task adapter changed only under 3.0.2: every entry written before reads it through the 3.0.1 generation
+  const ta = "ard-onchain-framework:TaskAdapter";
+  for (const lock of [undefined, LEGACY, PREVIOUS, V3]) assert.equal(artifactAt(bundle, ta, lock), bundle.legacy!.generations[2].contracts[ta], String(lock));
+  assert.equal(artifactAt(bundle, ta, NOW), bundle.contracts[ta]);
+  assert.ok(!new Interface(artifactAt(bundle, ta, V3)!.abi).getFunction("TENDER_INTERFACE_ID_ADMISSION"), "the earlier adapter has one id");
+  assert.ok(new Interface(bundle.contracts[ta].abi).getFunction("TENDER_INTERFACE_ID_ADMISSION"), "this one recognizes the second");
   // an unchanged contract is the bundle's whatever the lock
   assert.equal(artifactAt(bundle, "skill-token-standard:SkillToken", undefined), bundle.contracts["skill-token-standard:SkillToken"]);
   // a contract added after the generation did not exist under it: the bundle's

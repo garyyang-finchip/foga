@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.2 — 2026-12-08 (a task finds its ARD record again)
+
+ERC-8444's task adapter now recognizes a tender by either revision of ERC-8414's tender kernel interface (ard-onchain-framework `a2aa17e`; the text through ethereum/ERCs#2333), and 3.0.2 locks it: the known incompatibility of 3.0.0 (docs/version-lock.md, seam 6) is closed on every world deployed from this build.
+
+- **The lock** (`vendor/LOCK.json`, 2026-12-08): ERC-8444 `2641685` → `a2aa17e`. Only `TaskAdapter` changed: `exists` admits a token declaring `0xc319d532` or `0xeff5638b` and refuses one declaring neither; its ABI gains `TENDER_INTERFACE_ID_ADMISSION`. Bundle: 303 contracts, `0xaef28038…4ace`.
+- **Three generations** (`artifacts/legacy.json`): the 3.0.0 bundle (lock 2026-12-07, published in 3.0.1) measured against this one, carrying the earlier task adapter. An entry 3.0.0 or 3.0.1 wrote is read with the adapter it deployed, and an entry written before reads it through the same generation. CI rebuilds all three from the published 2.1.2, 2.1.4 and 3.0.1 packages.
+- **The genesis**: T3 registers the task record, and `B.ard.backed` and `A.discovery` are checks again (A no longer reads the task from the token instead); T4 registers the swarm's task. A T0–T12 run is 419 operations and 312 checks (416 and 297 without the proving material). CI requires T3's two task checks as passed checks — never skipped, never a known incompatibility.
+- **`tender_mint` with a record** asks the world's task adapter about the token itself (the ids the adapter names, against the token's ERC-165), so the answer holds before the token's first tender. 3.0.0 asked the latest tender and could not tell on a token with none: on a world built by 3.0.0 or 3.0.1, the first tender minted with a record failed its job at the record, after the mint. Such a world keeps its adapter, and the record is skipped and reported (`recordSkipped`), as on its later tenders.
+- **The genesis's T7 bypass** waits for its receipt by asking for it until it is there. `waitForTransaction` compared a cached block number with the receipt's and then waited for a block that an idle anvil never mines (a hang seen under load).
+- **Tests**: `test/ard-recognition.test.ts` (an adapter that recognizes both ids, one that knows the earlier id only, asked by tender and by token); `test/legacy.test.ts` (three generations, the task adapter read with each); `test/node-cli.test.ts` (a tender minted with a record: four operations and the record id).
+- Rehearsed on anvil: a world built from this lock (T0–T12 crashed after T3's submission and resumed, replayed, the doctor); the attach path; a world and a one-key cell written by the published 2.1.4, extended to the twenty covenants; a world written by the published 3.0.1, read by this build (the doctor without a Fail, the task adapter judged with the 3.0.1 generation) and a tender minted there with a record (minted, funded, committed; the record skipped and reported).
+- docs/version-lock.md (the 3.0.2 lock; seam 6), docs/compatibility-matrix.md, docs/genesis.md, docs/doctor.md; README; the committed examples (`deployments/local*.example.json`); package.json, package-lock.json, server.json, the alias: 3.0.2.
+
 ## 3.0.1 — 2026-12-07 (the books of a one-key cell on a revision-2 account)
 
 Found upgrading the Sepolia reference cell: its account is a revision-2 `FogaCellAccount` with one key, which judges the owner's own call through `execute` as the operator's, so `foga cell extend --covenants 8548` failed at the opening of the stream (`OperatorNotAllowed(ATBRegistry, openStream)`), and the same command run again answered with that failure.

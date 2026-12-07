@@ -920,7 +920,9 @@ export class Genesis {
     });
     // 3.0.0: the record is registered when the world's task adapter recognizes the tender (its own exists(), the check
     // register makes); an adapter built against ERC-8414's earlier tender interface id does not, and then no record is
-    // registered, the ARD checks of the task are not tested, and A finds the task through the token itself
+    // registered, the ARD checks of the task are not tested, and A finds the task through the token itself (3.0.2: the
+    // locked adapter recognizes both ids, so a world built from this lock registers; the skip stays for a world built by
+    // 3.0.0 or 3.0.1)
     const recognized = k.store.get("T3.B.ard")?.status === "confirmed" ? { ok: true, detail: "registered" } : await k.ard.taskAnchorRecognized(k.tenders.address, tokenId);
     let taskRecordId: string | null = null;
     if (recognized.ok) {

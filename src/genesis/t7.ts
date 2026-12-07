@@ -84,7 +84,13 @@ export async function t7(g: Genesis): Promise<void> {
       const data = A.iface.encodeFunctionData("execute", [k.tenders.address, 0n, submitAsA]);
       const reasonText = await g.wouldRevertCall(operator.address, A.address, data);
       const tx = await operator.sendTransaction({ to: A.address, data, gasLimit: 400_000n });
-      const r = await g.world.provider.waitForTransaction(tx.hash); // unlike tx.wait(), returns a status-0 receipt instead of throwing
+      // the receipt asked for until it is there (a status-0 receipt, which tx.wait() would throw on): waitForTransaction
+      // compares a cached block number with the receipt's and then waits for the next block, which an idle anvil never mines
+      let r: Awaited<ReturnType<typeof g.world.provider.getTransactionReceipt>> = null;
+      for (let i = 0; i < 1200 && !r; i++) {
+        r = await g.world.provider.getTransactionReceipt(tx.hash);
+        if (!r) await new Promise((res) => setTimeout(res, 500));
+      }
       return { txHash: tx.hash, status: r?.status ?? null, gasUsed: r?.gasUsed.toString() ?? null, reason: reasonText };
     });
     g.check("T7", "bypass.reverted", bypass.status === 0 && bypass.reason !== null, `operator.A's direct transaction ${bypass.txHash.slice(0, 10)}… to execute(submitFulfillment) failed on chain (status ${bypass.status}, ${bypass.gasUsed} gas): ${bypass.reason}`);

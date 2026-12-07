@@ -1,27 +1,27 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-07T12:29:22.595Z",
+  "at": "2026-12-07T17:49:33.572Z",
   "world": {
-    "worldId": "anvil-31337-20261207T122744Z",
+    "worldId": "anvil-31337-20261207T174735Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
     "mode": "deployed",
-    "bundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
+    "bundleHash": "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace",
     "generations": {
-      "2026-12-07": 89
+      "2026-12-08": 89
     }
   },
   "source": {
     "rpc": "http://127.0.0.1:8549",
-    "collectedAt": "2026-12-07T12:29:22.473Z",
+    "collectedAt": "2026-12-07T17:49:33.462Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 528
+    "blockNumber": 530
   },
-  "bundleHash": "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1",
+  "bundleHash": "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace",
   "layers": {
     "1": "chain and code: the address holds code on the expected chain",
     "2": "interfaces: ERC-165 declarations against the interfaces the contract is built from",
@@ -607,7 +607,7 @@
       "subject": "8444/TaskAdapter",
       "check": "code",
       "verdict": "Pass",
-      "actual": "1933 bytes"
+      "actual": "2061 bytes"
     },
     {
       "layer": 2,
@@ -621,9 +621,9 @@
       "subject": "8444/TaskAdapter",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x3915e61694e81341db6e52d4c5be2bc696acc81cbbe8ebb9cb97651ca411781d",
-      "actual": "0x3915e61694e81341db6e52d4c5be2bc696acc81cbbe8ebb9cb97651ca411781d",
-      "detail": "1933 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0xfeb28a06c22de0578c07a0f2a685b78ff73cdf5b6a0f9cca91a66778d2e34597",
+      "actual": "0xfeb28a06c22de0578c07a0f2a685b78ff73cdf5b6a0f9cca91a66778d2e34597",
+      "detail": "2061 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 1,
@@ -3538,8 +3538,8 @@
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261207T122744Z (chain 31337)",
-      "actual": "anvil-31337-20261207T122744Z (chain 31337), until T12, 313 checks, 0 failed, ran 2026-12-07T12:29:20.936Z"
+      "expected": "anvil-31337-20261207T174735Z (chain 31337)",
+      "actual": "anvil-31337-20261207T174735Z (chain 31337), until T12, 312 checks, 0 failed, ran 2026-12-07T17:49:32.414Z"
     },
     {
       "layer": 5,
@@ -3565,8 +3565,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "32 pass, 0 fail, 0 skipped",
-      "detail": "32/32 checks pass over T3, T4, T5, T7, T11, T12 (24 success, 8 refusal)"
+      "actual": "31 pass, 0 fail, 0 skipped",
+      "detail": "31/31 checks pass over T3, T4, T5, T7, T11, T12 (23 success, 8 refusal)"
     },
     {
       "layer": 5,
@@ -3601,8 +3601,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "8 pass, 0 fail, 0 skipped, 2 known incompatibility",
-      "detail": "8/8 checks pass over T1, T2, T3, T9 (8 success, 0 refusal); 2 known incompatibility (T3 B.ard.backed, T3 A.discovery: the world's ERC-8444 task adapter 0x959922bE3CAee4b8Cd9a407cc3ac1C251C2007B1 does not recognize tender 1 (it asks for the tender interface 0xc319d532, which this ERC-8414 token does not declare: the token's id moved with the submission admission slot); ARD registration skipped)"
+      "actual": "10 pass, 0 fail, 0 skipped",
+      "detail": "10/10 checks pass over T1, T2, T3, T9 (10 success, 0 refusal)"
     },
     {
       "layer": 5,

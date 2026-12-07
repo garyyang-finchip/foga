@@ -138,8 +138,8 @@ if (command === "pack") {
   ok(`evidence ${path}`);
   if (e.summary?.failed !== 0) fail(`checks failed: ${JSON.stringify((e.checks ?? []).filter((c) => !c.pass).map((c) => c.name))}`);
   ok(`${e.summary.passed}/${e.summary.checks} checks passed, ${e.summary.failed} failed`);
-  // 313 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
-  // what needs it and 298 remain — what a user's machine runs (3.0.0: T12, one swarm delivery across ERC-8536, ERC-8537 and
+  // 312 checks with the proving material (the CI's `--zk require`); a clean install has none, the demo's `--zk auto` skips
+  // what needs it and 297 remain — what a user's machine runs (3.0.0: T12, one swarm delivery across ERC-8536, ERC-8537 and
   // ERC-8548, adds 42, FOGA-Cell-v4 one, the regressions of ERC-8471 and ERC-8468 in T6 and T7 seven; 2.1.0: T11, the
   // confidential interaction of ERC-8525, adds 10 and FOGA-Cell-v3 one; 2.0.5: the metering of ERC-8506 adds 5; 2.0.3:
   // ERC-8507 and ERC-8501 add 11; 2.0.1: 217 over T0-T10; 197 and 180 over T0-T9 before)

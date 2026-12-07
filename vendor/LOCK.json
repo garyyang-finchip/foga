@@ -1,7 +1,7 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-12-07",
-  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-12-08",
+  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
   "sources": [
     {
       "erc": 8338,
@@ -78,11 +78,11 @@
       "title": "Agentic Resource Discovery (ARD) Onchain",
       "repo": "ard-onchain-framework",
       "url": "https://github.com/garyyang-finchip/ard-onchain-framework.git",
-      "commit": "26416854e489564fc32c4a69cf9c176b703dc089",
+      "commit": "a2aa17eb353716176ddc35e09547342dc40cc47c",
       "contractsRoot": "assets/erc-8444/contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, optimizer runs 200)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-10-15; descriptor adoption 2026-10-16)",
+        "status": "Draft (merged into ethereum/ERCs 2026-10-15; descriptor adoption 2026-10-16; both tender kernel interface ids through ethereum/ERCs#2333, open)",
         "where": "https://eips.ethereum.org/EIPS/eip-8444 (ethereum/ERCs ERCS/erc-8444.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8444-agentic-resource-discovery-ard-onchain/29963"
       }

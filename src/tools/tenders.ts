@@ -379,12 +379,20 @@ export const tender_mint: ActCapability = {
     // 3.0.0: an ERC-8444 record only where the world's task adapter recognizes this token's tenders (asked of the latest
     // tender: an adapter built against ERC-8414's earlier tender interface id recognizes none of them) — otherwise the
     // registration is skipped and the output says so, a known incompatibility; the tender is found through the token
+    // 3.0.2: asked of the token (the ids the adapter names against the token's ERC-165), so the answer holds before the
+    // token's first tender too — asked of the latest tender, 3.0.0 could not tell on a token with none, and the record
+    // then failed the job after its mint; an adapter that names no id is asked of the latest tender, as before
     let recordSkipped: string | null = null;
     if (input.record && ctx.mode !== "build") {
-      const last = (await k.tenders.nextId()) - 1n;
-      if (last >= 1n) {
-        const r = await k.ard.taskAnchorRecognized(k.tenders.address, last);
-        if (!r.ok) recordSkipped = `known incompatibility: ${r.detail}`;
+      const byToken = await k.ard.taskTokenRecognized(k.tenders.address);
+      if (byToken) {
+        if (!byToken.ok) recordSkipped = `known incompatibility: ${byToken.detail}`;
+      } else {
+        const last = (await k.tenders.nextId()) - 1n;
+        if (last >= 1n) {
+          const r = await k.ard.taskAnchorRecognized(k.tenders.address, last);
+          if (!r.ok) recordSkipped = `known incompatibility: ${r.detail}`;
+        }
       }
     }
     const mintIntent = (): Intent => ({ target: k.tenders.address, value: 0n, data: k.tenders.encodeMint({ to: owner, updateAuthority: owner, acceptanceAuthority: k.tenders.hashlockAddress, tdHash, taskHash, taskURI, terms }), label: `mintTask(${input.skill}, reward ${reward})` });

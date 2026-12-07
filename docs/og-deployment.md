@@ -292,6 +292,10 @@ mcp-publisher publish                 # publishes the manifest whose mcpName the
 
 This is a one-time registration (and a re-publish when the manifest changes), not part of the running service.
 
+## ERC-8444's task adapter (3.0.2)
+
+Nothing changes on chain for the OG. Its world attaches ERC-8444's Sepolia deployment, whose TaskToken declares the earlier tender interface id, so its tasks were recorded under 3.0.0 and 3.0.1 as before; 3.0.2's adapter matters to worlds deployed from the new lock. A pull, `npm ci && npm run build` and a restart take it (`/healthz` reports 3.0.2), and `foga doctor --world deployments/sepolia.json` reads as before.
+
 ## The documentation site
 
 `docs.foga.finchip.ai` is a static site served by GitHub Pages, not from this box. The `site/` folder is it: `index.html` (a landing page with the covenants, the one-command quickstart and the links), `llms.txt` (the machine-readable index answer engines and agents ingest — llmstxt.org), and `CNAME` (the custom domain). Point GitHub Pages at it in the repository settings (Pages → deploy from the `main` branch, folder `/site`) and add a DNS `CNAME` record for `docs.foga.finchip.ai` at `garyyang-finchip.github.io`. This is the free discovery surface that pairs with the cell's own `/.well-known/foga-cell.json` (docs/propagation.md): being well-described and findable, at no cost, is what gets FOGA adopted.
