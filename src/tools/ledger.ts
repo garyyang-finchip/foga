@@ -96,10 +96,21 @@ export const ledger_open: ActCapability = {
     if (plan.refusal) gates.push(refused("policy", plan.refusal));
     const version = await node.accountVersion();
     if (version < 2) gates.push(refused("policy", `the account is a revision-${version} FogaCellAccount (no operator allow-list); migrate first`));
-    const scope = oneKey(node) ? mergeScope(operatorScope(k, ["ledger"]), ownerExecuteScope(k)) : operatorScope(k, ["ledger"]);
+    // a one-key cell on an account before revision 3 is scope-checked as the operator even for the owner's own call through
+    // `execute` — the opening of the stream among them — so the owner's pairs are opened with the operator's (3.0.1)
+    const scope = oneKey(node) && version < 3 ? mergeScope(operatorScope(k, ["ledger"]), ownerExecuteScope(k)) : operatorScope(k, ["ledger"]);
     const missing: number[] = version >= 2 ? await missingOf(node, scope) : [];
     if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `open the stream on unit ${plan.unit!.unitId} v${plan.unit!.unitVersion} from ${new Date(plan.openedFrom * 1000).toISOString()}, periods of ${plan.periodSeconds} s${missing.length ? `; ${missing.length} allow-list pair(s) to open first (${missing.map((i) => scope.names[i]).join(", ")})` : ""}`));
-    const jobId = input.jobId ?? derivedJobId("ledger-open", { account: cell.address, unitId: node.config.identity.unitId ?? null });
+    // 3.0.1: an attempt that failed before its opening was ever broadcast (refused by the account at the dry run, say) is
+    // not the last word: the next attempt is a new job, derived from the failed one; an attempt whose opening went out
+    // keeps its job, so nothing can open a second stream
+    let derived = derivedJobId("ledger-open", { account: cell.address, unitId: node.config.identity.unitId ?? null });
+    for (let i = 0; i < 16; i++) {
+      const prior = node.store.getJob(derived);
+      if (!prior || prior.status !== "failed" || prior.operations.some((o) => o.endsWith(":open"))) break;
+      derived = derivedJobId("ledger-open", { account: cell.address, unitId: node.config.identity.unitId ?? null, after: derived });
+    }
+    const jobId = input.jobId ?? derived;
     let uris: { input: unknown[]; descriptorURI: string; authorizationURI: string } | null = null;
     if (!gates.some((g) => !g.ok)) {
       if (!fixed) node.store.setFact("ledger.opening", { openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, unit: { unitRegistry: plan.unit!.unitRegistry, unitId: plan.unit!.unitId.toString(), unitVersion: plan.unit!.unitVersion, boundaryHash: plan.unit!.boundaryHash }, descriptor: plan.descriptor!, authorization: plan.authorization! } satisfies OpeningFact);

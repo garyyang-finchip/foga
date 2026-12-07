@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.1 — 2026-12-07 (the books of a one-key cell on a revision-2 account)
+
+Found upgrading the Sepolia reference cell: its account is a revision-2 `FogaCellAccount` with one key, which judges the owner's own call through `execute` as the operator's, so `foga cell extend --covenants 8548` failed at the opening of the stream (`OperatorNotAllowed(ATBRegistry, openStream)`), and the same command run again answered with that failure.
+
+- **The opening among the owner's pairs** (`src/genesis/operator-scope.ts`): `8548/ATBRegistry.openStream` joins the owner's pairs through `execute` that a one-key account before revision 3 carries on its operator allow-list; `ledger_open` opens them with the operator's `ledger` pairs on such an account only (a revision-3 account asks its owner first).
+- **A new attempt after a failed opening** (`src/tools/ledger.ts`): an opening that failed before it was broadcast is followed by a new job, derived from the failed one; an opening that went out keeps its job, so no second stream can be opened.
+- Rehearsed on anvil the way the reference cell took it: a one-key cell born by the published 1.0.2 package (a revision-2 account), its world extended in place, the published 3.0.0's `extend` failing as on the reference cell, then 3.0.1's: the stream opened under a new job, the recruitment and session pairs allowed, version 4 adopted, the documents published.
+- **Tests**: `test/ledger-node.test.ts` — the opening among the owner's pairs; a failed opening followed by a new attempt under its own job.
+- docs/ledger.md; README; package.json, package-lock.json, server.json, the alias: 3.0.1.
+
 ## 3.0.0 — 2026-12-07 (the twenty-covenant cell: ERC-8548, ERC-8536 and ERC-8537; FOGA-Cell-v4)
 
 Three covenants published since 2.1.4 enter at once — ERC-8548 Agent Trial Balance, ERC-8536 Swarm Task Recruitment and ERC-8537 Agent Coevolution — in the world, the kernel, the catalog, the doctor and the cell, and with them the fourth version of the cell specification. The same release locks the reviewed revisions of ERC-8414, ERC-8468 and ERC-8471. A world and a cell made before keep running as they are; a running cell takes the three in place.

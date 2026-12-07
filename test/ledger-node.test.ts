@@ -13,6 +13,8 @@ import { Watchers } from "../src/node/watchers.js";
 import { defaultCatalog } from "../src/tools/index.js";
 import { anvilKeys } from "../src/genesis/roles.js";
 import { anvilPath, bornCell, foga, ok, startAnvil } from "./helpers/anvil-cell.js";
+import { derivedJobId } from "../src/tools/common.js";
+import { ownerExecuteScope } from "../src/genesis/operator-scope.js";
 
 /**
  * ERC-8548 in the node (3.0.0, docs/ledger.md; D1, D2, D5, D18): a cell born on a world that has the registry opens its books
@@ -167,8 +169,25 @@ test("ERC-8548 in the node: books at birth, a period closed by the watcher and r
     assert.equal(bornO.ledger, null, "no ERC-8548 registry in its world file: no books at birth");
     const noBooks = ok(foga(RPC, ["ledger", "status", "--config", O.configPath]), "ledger status O").output;
     assert.equal(noBooks.available, false);
+    // 3.0.1: a one-key cell on a revision-2 account opens its stream through the account as its operator, so the opening
+    // is among the owner's pairs through execute; and an opening that failed before it was broadcast (the account
+    // refusing it at the dry run, as on such a cell under 3.0.0) is followed by a new attempt, not by the old refusal
+    assert.ok(ownerExecuteScope(k).names.includes("8548/ATBRegistry.openStream"), "the stream's opening is an owner pair through execute");
+    {
+      const cfgO = JSON.parse(readFileSync(O.configPath, "utf8"));
+      const node = await Node.open({ configPath: O.configPath, rpc: RPC, keys: {}, log: () => {} });
+      try {
+        const failed = derivedJobId("ledger-open", { account: getAddress(cfgO.identity.account), unitId: cfgO.identity.unitId ?? null });
+        node.store.createJob({ id: failed, kind: "admin", inputHash: "0x00", input: {} });
+        node.store.updateJob(failed, { addOperation: `job:${failed}:scope` });
+        node.store.updateJob(failed, { status: "failed", error: "operation job:ledger-open:…:open would revert: OperatorNotAllowed(…)" });
+      } finally {
+        node.close();
+      }
+    }
     const ext = ok(foga(RPC, ["cell", "extend", "--covenants", "8548,8536,8537", "--config", O.configPath, "--from", base.worldPath], { FOGA_OWNER_KEY: O.owner.privateKey }), "extend 8548,8536,8537");
     assert.ok(ext["8548"].opened.streamId, "the books are opened by the account");
+    assert.notEqual(ext["8548"].opened.jobId, derivedJobId("ledger-open", { account: getAddress(JSON.parse(readFileSync(O.configPath, "utf8")).identity.account), unitId: JSON.parse(readFileSync(O.configPath, "utf8")).identity.unitId ?? null }), "a new attempt after the failed one, under its own job");
     assert.ok(ext["8548"].opened.scopeOpened.length === 0 || ext["8548"].opened.scopeOpened.includes("8548/ATBRegistry.closePeriod"), "the ledger pairs opened with it when missing");
     assert.ok(ext["8536"].scope.added?.includes("8536/RecruitmentRegistry.assent") || ext["8536"].scope.complete, "the recruitment-member pairs");
     assert.ok(ext["8537"].scope.added?.includes("8537/AgentCoevolutionRegistry.submitCandidate") || ext["8537"].scope.complete, "the coevolution pairs");

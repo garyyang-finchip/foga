@@ -9,7 +9,7 @@ ERC-8548, Agent Trial Balance, gives an agent books that others can check: a **s
 | | What FOGA does |
 |---|---|
 | issuer | the cell **account** (D1): it opens the stream as the **Definition Controller** of the cell's ERC-8454 unit — the account registered the unit at the cell's birth — so the registry verifies the reporting authorization on chain |
-| who opens it | the **owner**, through the account (`execute`): at birth on a world that has the registry, or by `foga cell extend --covenants 8548` (`ledger_open`) |
+| who opens it | the **owner**, through the account (`execute`): at birth on a world that has the registry, or by `foga cell extend --covenants 8548` (`ledger_open`). A one-key cell on an account before revision 3 is scope-checked as its operator even for that call, so the opening is among the owner's pairs its allow-list carries, opened in the same job (3.0.1); an opening that failed before it was broadcast is retried as a new job |
 | the unit | the latest version of the cell's unit when the stream opens (its id, version and boundary hash) |
 | basis, measurement | Self, Financial |
 | policy | FOGA's accounting policy, content-addressed (`foga:policy:native-accrual@1`, `FOGA_POLICY_ID` = keccak256 of its RFC 8785 form, the same on every chain): accrual recognition, the native currency of the stream's chain in its smallest unit (wei, no price is ever read), Base Chart v1, the cash scope limited to the account's native balance |

@@ -290,6 +290,8 @@ export const OWNER_EXECUTE_SCOPE: ScopeEntry[] = [
   { contract: "8506/AITOLedger", fn: "revoke((address,address,uint256,uint256,uint64,uint64,bytes32,uint256))" },
   // 2.1.0: the cell's test-only profile (ERC-8525), registered through the account when no one registered it before
   { contract: "8525/FHEIFRegistry", fn: "registerProfile(bytes32,bytes32,string)" },
+  // 3.0.1: the cell's books (ERC-8548), the Self stream the account opens as its unit's Definition Controller
+  { contract: "8548/ATBRegistry", fn: "openStream" },
 ];
 
 /** The owner-through-operator pairs on this world: the entries whose registry the world has (empty without any extension). */
