@@ -53,3 +53,19 @@ test("maskEmbeddedMetadataHashes zeroes nested ipfs hashes but keeps structure a
   const odd = "0x" + "a" + "a2646970667358" + "22" + "11".repeat(34) + "b";
   assert.equal(maskEmbeddedMetadataHashes(odd), odd.toLowerCase());
 });
+
+test("a legacy-codegen library's own address is masked: a build and its deployment share one identity (3.0.0)", async () => {
+  const { maskLibraryGuard } = await import("../src/util/bytecode.js");
+  // PUSH20 <address> ADDRESS EQ: the call guard the legacy code generator opens a library's runtime with
+  const body = "3014608060405260043610";
+  const built = "0x73" + "00".repeat(20) + body;
+  const deployed = "0x73" + "fdf6b1084e5ca784df3119b1b47f3e0e5bbf62ec" + body;
+  assert.equal(maskLibraryGuard(deployed), built);
+  assert.equal(maskLibraryGuard(built), built, "a build's zeros mask to themselves");
+  assert.equal(runtimeIdentity(deployed), runtimeIdentity(built));
+  // code that does not open with the guard is left alone, a contract's first push of 20 bytes included
+  const contract = "0x6080604052" + "73" + "11".repeat(20) + "3014";
+  assert.equal(maskLibraryGuard(contract), contract);
+  const notGuard = "0x73" + "22".repeat(20) + "3114";
+  assert.equal(maskLibraryGuard(notGuard), notGuard);
+});

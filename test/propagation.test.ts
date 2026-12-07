@@ -46,7 +46,7 @@ test("propagation: a free manifest from the configuration, served live and read 
     assert.equal(m.cell.account, cell.account);
     assert.equal(m.cell.agentId, cell.agentId);
     assert.deepEqual(m.covenants, FOGA_COVENANTS);
-    assert.equal(m.covenants.length, 18, "the seventeen covenants plus ERC-8004 (2.1.0)");
+    assert.equal(m.covenants.length, 21, "the twenty covenants plus ERC-8004 (3.0.0)");
     assert.equal(m.program.package, "@finchip.ai/foga");
     assert.match(m.program.becomeACell, /quickstart/);
     assert.equal(m.replication.optional, true);
@@ -54,10 +54,10 @@ test("propagation: a free manifest from the configuration, served live and read 
     assert.deepEqual(m.skills.sort(), ["finch-extract-verify", "foga-probe"]);
     assert.equal(m.discovery.onchain.optional, true, "on-chain discoverability is opt-in");
     assert.ok(m.discovery.free.length >= 2, "there are free discovery routes");
-    // the covenants the world actually has, read off its contract keys — the local world carries the whole base set (the seventeen
-    // and ERC-8004: since 2.1.0, FOGA-Cell-v3, the five of 2.0 are part of it); no extension beyond it, nothing missing
-    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the seventeen covenants and ERC-8004");
-    assert.deepEqual(m.world.extensions, [], "the five of 2.0 are part of the base set since FOGA-Cell-v3");
+    // the covenants the world actually has, read off its contract keys — the local world carries the whole base set (the twenty
+    // and ERC-8004: the five of 2.0 are part of it since FOGA-Cell-v3, the three of 3.0 since FOGA-Cell-v4); no extension beyond it, nothing missing
+    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the twenty covenants and ERC-8004");
+    assert.deepEqual(m.world.extensions, [], "the five of 2.0 and the three of 3.0 are part of the base set since FOGA-Cell-v3 and FOGA-Cell-v4");
     assert.deepEqual(m.world.missing, [], "and none of the base set missing");
     assert.ok(m.maintenance && m.maintenance.registry, "the manifest points at the maintenance registry");
     assert.ok(m.flows && m.flows.registries.channels, "the manifest points at the flow registries");

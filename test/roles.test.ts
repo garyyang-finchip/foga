@@ -21,7 +21,7 @@ function restoreEnv() {
   }
 }
 
-test("the twelve roles are anvil's first twelve accounts, in order", () => {
+test("the thirteen roles are the phrase's first thirteen accounts, in order (anvil's well-known phrase)", () => {
   const keys = anvilKeys();
   const addresses = roleAddresses(keys);
   assert.equal(addresses.W, "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266");
@@ -29,16 +29,17 @@ test("the twelve roles are anvil's first twelve accounts, in order", () => {
   assert.equal(addresses["operator.A"], "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc");
   assert.equal(addresses.J3, "0x71bE63f3384f5fb98995898A86B02Fb2426c5788");
   assert.deepEqual(mnemonicKeys(ANVIL_MNEMONIC), keys);
-  assert.equal(new Set(Object.values(keys)).size, ROLE_ORDER.length, "twelve distinct keys");
+  assert.equal(new Set(Object.values(keys)).size, ROLE_ORDER.length, "thirteen distinct keys");
+  assert.equal(ROLE_ORDER.length, 13, "operator2.A joined the roles in 3.0.0 (the key A-prime's operator is rotated to in T12)");
 });
 
-test("a fresh phrase has twelve words and derives twelve distinct roles; the same phrase derives the same roles", () => {
+test("a fresh phrase has twelve words and derives thirteen distinct roles; the same phrase derives the same roles", () => {
   const phrase = newMnemonic();
   assert.equal(phrase.split(" ").length, 12);
   const a = mnemonicKeys(phrase);
   const b = mnemonicKeys("  " + phrase.replace(/ /g, "   ") + "\n");
   assert.deepEqual(a, b, "surrounding and repeated whitespace does not matter");
-  assert.equal(new Set(Object.values(a)).size, 12);
+  assert.equal(new Set(Object.values(a)).size, ROLE_ORDER.length);
   assert.notEqual(a.W, anvilKeys().W);
 });
 

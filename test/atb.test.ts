@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { canonicalHash, jcsOfDocument, loadChart, merkleProof, merkleRoot, policyIdOf, resolveJournal, type ChartDocument, type Journal } from "../src/core/atb-resolve.js";
+
+/**
+ * ERC-8548 offline: src/core/atb-resolve.ts, FOGA's port of the reference resolver, against the ERC's acceptance vectors
+ * (test/fixtures/atb/SOURCE.md): for each of the eleven cases, every posting's struct and hash, and every close's
+ * roots, totals, period-close document, documentHash and close hash, byte for byte.
+ */
+const FIX = join("test", "fixtures", "atb");
+const rd = <T = any>(p: string): T => JSON.parse(readFileSync(join(FIX, p), "utf8")) as T;
+const chart = rd<ChartDocument>("profiles/base-chart-v1.json");
+const policy = rd<Record<string, unknown> & { id: string }>("profiles/base-policy-usd-accrual.json");
+const ids = rd("vectors/ids.json");
+
+test("Base Chart v1 and the base policy: the chart id, the account ids and the policy id of the vectors", () => {
+  const c = loadChart(chart);
+  assert.equal(c.chartId, ids.chartId);
+  assert.equal(policyIdOf(policy), ids.policyId);
+  for (const [code, a] of Object.entries<any>(ids.accounts)) {
+    const mine = c.byCode.get(code)!;
+    assert.deepEqual([mine.accountId, mine.nature, mine.class, mine.flags], [a.accountId, a.nature, a.class, a.flags], code);
+  }
+});
+
+test("the ATB Merkle root and proofs of the vectors", () => {
+  for (const v of rd<any[]>("vectors/merkle.json")) {
+    assert.equal(merkleRoot(v.leaves), v.root, `${v.leafCount} leaves`);
+    v.leaves.forEach((_: string, i: number) => assert.deepEqual(merkleProof(v.leaves, i), v.proofs[i], `${v.leafCount} leaves, proof ${i}`));
+  }
+});
+
+const cases = readdirSync(join(FIX, "vectors", "cases")).filter((f) => f.endsWith(".journal.json")).sort();
+
+test("eleven acceptance cases", () => assert.equal(cases.length, 11));
+
+for (const file of cases) {
+  const name = file.replace(/\.journal\.json$/, "");
+  test(`${name}: postings, roots, documents and close hashes as the vectors`, () => {
+    const journal = rd<Journal>(`vectors/cases/${file}`);
+    const expected = rd(`vectors/${name}.expected.json`);
+    const res = resolveJournal(journal, { chart, policy });
+    assert.equal(res.streamId.toString(), expected.streamId);
+    assert.equal(res.chart.chartId, expected.chartId);
+    assert.equal(res.policyId, expected.policyId);
+    assert.deepEqual(res.violations.map((v) => ({ ...v, close: v.close === undefined ? undefined : v.close })), expected.violations.map((v: any) => ({ ...v, close: v.close === undefined ? undefined : v.close })));
+    assert.equal(res.postings.length, expected.postings.length);
+    res.postings.forEach((p, i) => {
+      const e = expected.postings[i];
+      assert.equal(p.ref, e.ref);
+      assert.equal(p.hash, e.postingHash, `${name} ${p.ref}: postingHash`);
+      assert.equal(p.struct.postingRef, e.struct.postingRef);
+      assert.equal(p.struct.measurementHash, e.struct.measurementHash, `${p.ref}: measurementHash`);
+      assert.equal(p.struct.evidenceHash, e.struct.evidenceHash, `${p.ref}: evidenceHash`);
+      assert.equal(p.struct.dimensionsHash, e.struct.dimensionsHash, `${p.ref}: dimensionsHash`);
+    });
+    assert.equal(res.closes.length, expected.closes.length);
+    res.closes.forEach((c, i) => {
+      const e = expected.closes[i];
+      const at = `${name} close ${i} (period ${c.periodIndex} v${c.version})`;
+      assert.deepEqual([c.periodIndex, c.version, c.periodStart, c.periodEnd, c.cutoff, c.activity], [e.periodIndex, e.version, e.periodStart, e.periodEnd, e.cutoff, e.activity], at);
+      assert.deepEqual([c.prevCloseHash, c.revises, Boolean(c.affected)], [e.prevCloseHash, e.revises, e.affected], `${at}: succession`);
+      assert.deepEqual([c.tables.journalRoot, c.tables.postingCount, c.tables.trialBalanceRoot, c.tables.quantityRoot, c.tables.debitTotal.toString(), c.tables.creditTotal.toString()], [e.journalRoot, e.postingCount, e.trialBalanceRoot, e.quantityRoot, e.debitTotal, e.creditTotal], `${at}: roots and totals`);
+      assert.equal(jcsOfDocument(c.document), jcsOfDocument(e.document), `${at}: the period-close document`);
+      assert.equal(c.documentHash, e.documentHash, `${at}: documentHash`);
+      assert.equal(canonicalHash(e.document), e.documentHash, `${at}: the vector's own document hashes to its documentHash`);
+      assert.equal(c.closeHash, e.closeHash, `${at}: closeHash`);
+    });
+  });
+}

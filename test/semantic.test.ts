@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ercsOf, semanticVerdicts, type GenesisEvidenceFile } from "../src/doctor/semantic.js";
+import { ercsOf, isRefusalCase, semanticVerdicts, type GenesisEvidenceFile } from "../src/doctor/semantic.js";
 
 function evidence(checks: GenesisEvidenceFile["checks"]): GenesisEvidenceFile {
   return { schema: "foga.genesis-evidence/1", worldId: "w", chainId: 31337, until: "T9", ranAt: "now", checks, summary: { checks: checks.length, passed: checks.filter((c) => c.pass).length, failed: checks.filter((c) => !c.pass).length, operations: {} }, facts: {} };
@@ -35,4 +35,23 @@ test("a standard passes when every effective check passes, fails on any failure,
   assert.equal(v["8454"].verdict, "NotTested");
   const onlySkipped = semanticVerdicts(evidence([{ step: "T3", name: "A.kya.S_pred.shown", pass: true, detail: "skipped: x" }]), ["8419"])[0];
   assert.equal(onlySkipped.verdict, "NotTested");
+});
+
+test("3.0.0: the three covenants of T12 are attributed, and each standard's checks are counted as success or refusal cases", () => {
+  assert.deepEqual(ercsOf({ step: "T12", name: "str.mandate.stranger", pass: true, detail: "" }), ["8536"]);
+  assert.deepEqual(ercsOf({ step: "T12", name: "coev.gate.refused", pass: true, detail: "" }), ["8537"]);
+  assert.deepEqual(ercsOf({ step: "T12", name: "atb.rotation.oldRefused", pass: true, detail: "" }), ["8548"]);
+  assert.deepEqual(ercsOf({ step: "T12", name: "str.members.active", pass: true, detail: "" }).sort(), ["8447", "8536"]);
+  assert.deepEqual(ercsOf({ step: "T12", name: "tender.policy.otherRole", pass: true, detail: "" }), ["8414"]);
+  assert.deepEqual(ercsOf({ step: "T12", name: "swarm12.distributed", pass: true, detail: "" }), ["8447"]);
+  for (const n of ["str.mandate.stranger", "str.assent.wrongTerms", "coev.seed.early", "str.authorizedFor.outside", "tender.policy.swarmOnly", "tender.policy.otherRole", "atb.rotation.oldRefused", "gov.coordinator.cannotVote", "represent.enforced", "join.ineligible.refused", "A.aaf.denied"]) assert.ok(isRefusalCase({ step: "T12", name: n, pass: true, detail: "" }), n);
+  assert.ok(isRefusalCase({ step: "T6", name: "expiry.no.refund", pass: true, detail: "no refund can be enacted on the expired case: CallFailed(Escrow_NotEnactable(0x94)) [execution reverted]" }));
+  for (const n of ["atb.close.hash", "str.placement.delivered", "coev.crossover", "tender.accepted"]) assert.ok(!isRefusalCase({ step: "T12", name: n, pass: true, detail: "ok" }), n);
+  const v = semanticVerdicts(evidence([
+    { step: "T12", name: "atb.close.hash", pass: true, detail: "ok" },
+    { step: "T12", name: "atb.close.stranger", pass: true, detail: "C's account closing reverts: NotIssuer" },
+    { step: "T12", name: "atb.rotation.oldRefused", pass: true, detail: "skipped: replayed run" },
+  ]), ["8548"])[0];
+  assert.deepEqual([v.verdict, v.success, v.refusal, v.skipped], ["Pass", 1, 1, 1]);
+  assert.match(v.detail, /\(1 success, 1 refusal\)/);
 });

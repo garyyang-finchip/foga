@@ -1,6 +1,6 @@
 {
   "name": "@finchip.ai/foga",
-  "version": "2.1.4",
+  "version": "3.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/garyyang-finchip/foga.git"
@@ -69,8 +69,8 @@
     "world:local": "tsx src/cli.ts world deploy --world worlds/local.json --out deployments/local.json",
     "doctor:local": "tsx src/cli.ts doctor --world deployments/local.json --out deployments/local.doctor.json",
     "demo": "tsx src/cli.ts demo",
-    "demo:genesis": "tsx src/cli.ts demo --genesis T11",
-    "genesis:local": "tsx src/cli.ts genesis run --world deployments/local.json --until T11",
+    "demo:genesis": "tsx src/cli.ts demo --genesis T12",
+    "genesis:local": "tsx src/cli.ts genesis run --world deployments/local.json --until T12",
     "rehearse:attach": "bash scripts/rehearse-attach.sh",
     "test": "node --test --import tsx test/*.test.ts",
     "test:contracts": "cd contracts && forge test -vv",

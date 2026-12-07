@@ -7,6 +7,7 @@ import { ACCF, ACCF_INTERFACE_IDS, ACCF_INTERFACE_IDS_V012, Completeness } from 
 import { AIFP, AIFP_INTERFACE_IDS, AIFP_INTERFACE_IDS_V011 } from "../src/core/aifp.js";
 import { AMM_CONTRACT, AMM_INTERFACE_ID, AMM_INTERFACE_ID_REV1, Meditation } from "../src/core/amm.js";
 import { policyInputOf, selfPolicyDocument } from "../src/core/completeness.js";
+import { nativeTerms, Tenders } from "../src/core/tenders.js";
 import { World } from "../src/core/world.js";
 import { buildProbePlan } from "../src/doctor/probe.js";
 import { operatorScope } from "../src/genesis/operator-scope.js";
@@ -16,11 +17,15 @@ import { attachedEntry } from "../src/world/deploy.js";
 /**
  * Two revisions in one program (2.1.3, docs/version-lock.md): a world entry written before 2.1.3 carries no lock and is
  * read with the artifact of the 2026-11-30 generation (artifacts/legacy.json) wherever its contract changed since; an
- * entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report,
- * the policy, the scope selectors and the doctor's interface ids follow the revision the entry is read with.
+ * entry 2.1.3 or 2.1.4 wrote carries the lock of 2026-12-03 and is read with that generation's artifact wherever its
+ * contract changed under 3.0.0 (ERC-8414, ERC-8468, ERC-8471); an entry stamped with the bundle's lock is read with the
+ * bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
+ * doctor's interface ids follow the revision the entry is read with.
  */
 const bundle = loadBundle();
 const LEGACY = "2026-11-30";
+const PREVIOUS = "2026-12-03";
+const NOW = "2026-12-07";
 const addr = (n: number) => "0x" + n.toString(16).padStart(40, "0");
 
 function worldOf(lock: string | undefined): World {
@@ -41,41 +46,69 @@ function worldOf(lock: string | undefined): World {
   return new World(file, bundle, {} as never);
 }
 
-test("the legacy file: one generation, the 2.1.2 bundle's, with the contracts that changed after it", () => {
-  assert.equal(bundle.lockedAt, "2026-12-03");
+test("the legacy file: two generations in a chain, the 2.1.2 bundle's and the 2.1.4 one's, each with what changed after it", () => {
+  assert.equal(bundle.lockedAt, NOW);
   const gens = bundle.legacy?.generations ?? [];
-  assert.equal(gens.length, 1);
-  const g = gens[0];
-  assert.equal(g.lock, LEGACY);
-  assert.equal(g.foga, "2.1.2");
+  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"]]);
+  const [g, h] = gens;
   assert.equal(g.bundleHash, "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a");
-  assert.equal(g.nextBundleHash, bundle.hash, "the generation was measured against this bundle");
-  for (const c of Object.values(g.contracts)) assert.equal((c as { bytecode?: string }).bytecode, undefined, `${c.key}: no code is carried`);
+  assert.equal(h.bundleHash, "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea", "the bundle 2.1.3 built and 2.1.4 published");
+  assert.equal(g.nextBundleHash, h.bundleHash, "each generation is measured against the next one");
+  assert.equal(h.nextBundleHash, bundle.hash, "the last one against this bundle");
+  for (const gen of gens) for (const c of Object.values(gen.contracts)) assert.equal((c as { bytecode?: string }).bytecode, undefined, `${c.key}: no code is carried`);
   // the contracts that changed their ABI are all there; one that did not is not
   for (const k of ["agent-meditation-mechanism:AgentMeditationRegistry", "ai-cell-completeness:ACCFStatementRegistry", "aif-paradigm:AIFPEventAnchor", "swarm-ai-framework:ERC8004Eligibility", "ai-dispute-resolution:ADRFBindingModule"]) assert.ok(g.contracts[k], k);
   assert.equal(g.contracts["skill-token-standard:SkillToken"], undefined);
   assert.ok(g.added.includes("agent-meditation-mechanism:IAgentMeditationStart"));
+  // 3.0.0: the admission slot of ERC-8414, ERC-8468 revisions 13 and 14, ERC-8471 revision 9
+  assert.deepEqual(Object.keys(h.contracts).sort(), [
+    "agent-safety-framework:ASFEvaluation",
+    "agent-safety-framework:ASFLifecycle",
+    "ai-dispute-resolution:ADRFDecisionModule",
+    "task-token-standard:HashlockVerifier",
+    "task-token-standard:ITaskTender",
+    "task-token-standard:JuryPanel",
+    "task-token-standard:TaskToken",
+    "task-token-standard:TaskVault",
+  ]);
+  assert.deepEqual(h.changed["task-token-standard:TaskToken"], ["abi", "runtimeIdentity"]);
+  assert.ok(h.added.includes("task-token-standard:ITaskAdmission"));
+  assert.ok(h.added.includes("agent-trial-balance:ATBRegistry"));
   assert.equal(generationOfBundleHash(bundle, g.bundleHash)?.lock, LEGACY);
+  assert.equal(generationOfBundleHash(bundle, h.bundleHash)?.lock, PREVIOUS);
 });
 
-test("generations: an unmarked entry is the oldest, the bundle's lock (or a newer one) is the bundle's, a lock between two is the next", () => {
+test("generations: an unmarked entry is the oldest, each lock its own, a lock between two the next, the bundle's lock (or a newer one) the bundle's", () => {
   assert.equal(generationIndex(bundle, undefined), 0);
   assert.equal(generationIndex(bundle, LEGACY), 0);
-  assert.equal(generationIndex(bundle, "2026-12-03"), -1);
+  assert.equal(generationIndex(bundle, "2026-12-01"), 1);
+  assert.equal(generationIndex(bundle, PREVIOUS), 1);
+  assert.equal(generationIndex(bundle, "2026-12-05"), -1, "a lock after the last generation reads as the bundle");
+  assert.equal(generationIndex(bundle, NOW), -1);
   assert.equal(generationIndex(bundle, "2027-01-01"), -1);
   assert.equal(generationIndex(bundle, "2026-11-01"), 0);
   const key = "agent-meditation-mechanism:AgentMeditationRegistry";
   assert.equal(artifactAt(bundle, key, undefined), bundle.legacy!.generations[0].contracts[key]);
-  assert.equal(artifactAt(bundle, key, "2026-12-03"), bundle.contracts[key]);
+  assert.equal(artifactAt(bundle, key, PREVIOUS), bundle.contracts[key], "unchanged under 3.0.0: the bundle's");
+  // a contract that changed in both steps: each generation its own artifact
+  const asf = "agent-safety-framework:ASFLifecycle";
+  assert.equal(artifactAt(bundle, asf, undefined), bundle.legacy!.generations[0].contracts[asf]);
+  assert.equal(artifactAt(bundle, asf, PREVIOUS), bundle.legacy!.generations[1].contracts[asf]);
+  assert.equal(artifactAt(bundle, asf, NOW), bundle.contracts[asf]);
+  assert.notEqual(artifactAt(bundle, asf, undefined)!.runtimeIdentity, artifactAt(bundle, asf, PREVIOUS)!.runtimeIdentity);
+  // a contract that changed only under 3.0.0: an unmarked entry reads it through the next generation
+  const tt = "task-token-standard:TaskToken";
+  assert.equal(artifactAt(bundle, tt, undefined), bundle.legacy!.generations[1].contracts[tt]);
   // an unchanged contract is the bundle's whatever the lock
   assert.equal(artifactAt(bundle, "skill-token-standard:SkillToken", undefined), bundle.contracts["skill-token-standard:SkillToken"]);
   // a contract added after the generation did not exist under it: the bundle's
   assert.equal(legacyGenerationOf(bundle, "agent-meditation-mechanism:IAgentMeditationStart", undefined), undefined);
+  assert.equal(legacyGenerationOf(bundle, "task-token-standard:ITaskAdmission", PREVIOUS), undefined);
 });
 
 test("the World reads each entry with its own generation: ERC-8490, ERC-8523, ERC-8489, ERC-8447", () => {
   const old = worldOf(undefined);
-  const now = worldOf("2026-12-03");
+  const now = worldOf(NOW);
   assert.equal(old.isLegacy(AMM_CONTRACT), true);
   assert.equal(now.isLegacy(AMM_CONTRACT), false);
   assert.equal(old.isLegacy("8338/SkillToken"), false, "an unchanged contract is never legacy");
@@ -104,10 +137,52 @@ test("the World reads each entry with its own generation: ERC-8490, ERC-8523, ER
   assert.equal(old.artifact("agent-meditation-mechanism:AgentMeditationRegistry"), bundle.contracts["agent-meditation-mechanism:AgentMeditationRegistry"]);
 });
 
+test("the 3.0.0 generation: ERC-8414's admission slot, ERC-8468 and ERC-8471 read with the artifact each entry was written with", () => {
+  const tokenWorld = (lock: string | undefined) => {
+    const contracts: Record<string, WorldContract> = {
+      "8414/TaskToken": { address: addr(0x2000), bundleKey: "task-token-standard:TaskToken", ...(lock ? { lock } : {}) },
+      "8414/HashlockVerifier": { address: addr(0x2001), bundleKey: "task-token-standard:HashlockVerifier", ...(lock ? { lock } : {}) },
+      "8471/ADRFDecisionModule": { address: addr(0x2002), bundleKey: "ai-dispute-resolution:ADRFDecisionModule", ...(lock ? { lock } : {}) },
+      "8468/ASFLifecycle": { address: addr(0x2003), bundleKey: "agent-safety-framework:ASFLifecycle", ...(lock ? { lock } : {}) },
+    };
+    const file: WorldFile = { schema: "foga.world/1", worldId: `tt-${lock ?? "unmarked"}`, name: "test", network: "anvil", chainId: 31337, mode: "deployed", bundleHash: null, batch: "", forkSourceBlock: null, deployer: null, identity8004: { mode: "stub", address: addr(1) }, params: {} as never, contracts, wiring: {}, steps: [], notes: [] };
+    return new World(file, bundle, {} as never);
+  };
+  const p = { to: addr(0xa), updateAuthority: addr(0xa), acceptanceAuthority: addr(0x2001), tdHash: "0x" + "01".repeat(32), taskHash: "0x" + "02".repeat(32), taskURI: "data:,", terms: nativeTerms(1n) };
+  const policy = addr(0x3000);
+  for (const lock of [undefined, LEGACY, PREVIOUS]) {
+    const t = new Tenders(tokenWorld(lock));
+    assert.equal(t.hasAdmissionSlot, false, `lock ${lock}: the TaskToken of 2.1.2 and 2.1.3 has no admission slot`);
+    assert.equal(t.mintArgs(p).length, 7);
+    assert.throws(() => t.mintArgs({ ...p, admissionAuthority: policy }), /predates ERC-8414's submission admission slot/, "a policy is refused, never dropped");
+    assert.equal(t.encodeMint(p).slice(0, 10), new Interface(tokenWorld(lock).abi("8414/TaskToken")).getFunction("mintTask")!.selector);
+  }
+  const now = new Tenders(tokenWorld(NOW));
+  assert.equal(now.hasAdmissionSlot, true);
+  assert.deepEqual(now.mintArgs(p).slice(7), ["0x0000000000000000000000000000000000000000"], "an ordinary task: open submission");
+  assert.deepEqual(now.mintArgs({ ...p, admissionAuthority: policy }).slice(7), [policy]);
+  assert.notEqual(now.encodeMint(p).slice(0, 10), new Tenders(tokenWorld(PREVIOUS)).encodeMint(p).slice(0, 10), "mintTask changed its selector");
+  // ITaskTender: 0xc319d532 before the slot, 0xeff5638b with it; the doctor asks each entry for its own
+  assert.equal(interfaceIdAt(bundle, "task-token-standard", "0xeff5638b", PREVIOUS), "0xc319d532");
+  assert.equal(interfaceIdAt(bundle, "task-token-standard", "0xeff5638b", undefined), "0xc319d532");
+  assert.equal(interfaceIdAt(bundle, "task-token-standard", "0xeff5638b", NOW), "0xeff5638b");
+  const probed = (lock: string | undefined) => buildProbePlan(tokenWorld(lock).file, bundle).requests.filter((r) => r.key.startsWith("iface:8414/TaskToken:") && r.note).map((r) => r.note);
+  assert.ok(probed(PREVIOUS).includes("0xc319d532") && !probed(PREVIOUS).includes("0xeff5638b"));
+  assert.ok(probed(NOW).includes("0xeff5638b"));
+  assert.ok(!bundle.contracts["task-token-standard:TaskToken"].baseContracts.includes("ITaskAdmission"), "ITaskAdmission is a policy's interface, not the token's: the doctor does not expect the token to declare it");
+  // ERC-8471 revision 9 and ERC-8468 revision 14: the same ABI, another runtime; each entry is judged against its own build
+  for (const id of ["8471/ADRFDecisionModule", "8468/ASFLifecycle"]) {
+    assert.equal(tokenWorld(PREVIOUS).isLegacy(id), true, id);
+    assert.equal(tokenWorld(NOW).isLegacy(id), false, id);
+    assert.deepEqual(tokenWorld(PREVIOUS).iface(id).fragments.map((f) => f.format("full")).sort(), tokenWorld(NOW).iface(id).fragments.map((f) => f.format("full")).sort(), `${id}: the same ABI`);
+    assert.notEqual(tokenWorld(PREVIOUS).artifactOf(id).runtimeIdentity, tokenWorld(NOW).artifactOf(id).runtimeIdentity, `${id}: another runtime`);
+  }
+});
+
 test("the self policy: a 0.1.2 registry takes the document a cell registered before, and refuses window limits instead of dropping them", () => {
   const account = addr(0xa1);
   const old = new Completeness(worldOf(undefined));
-  const now = new Completeness(worldOf("2026-12-03"));
+  const now = new Completeness(worldOf(NOW));
   const profileId = "0x" + "11".repeat(32);
   const withLimits = policyInputOf(selfPolicyDocument(account), profileId, "data:,");
   const without = policyInputOf(selfPolicyDocument(account, { windowLimits: false }), profileId, "data:,");
@@ -129,7 +204,7 @@ test("the operator scope resolves the selector of the revision each world has: E
     return { name: s.names[i], selector: s.selectors[i] };
   };
   const old = worldOf(undefined);
-  const now = worldOf("2026-12-03");
+  const now = worldOf(NOW);
   // (ERC-8447's declareAgent is in the identity group, which needs registries this test world lacks: the genesis resolves it)
   for (const [group, contract, fn] of [["maintenance", AMM_CONTRACT, "report"], ["completeness", ACCF.statements, "registerPolicy"]] as const) {
     const a = pick(old, group, `${contract}.${fn}(`);
@@ -145,23 +220,23 @@ test("the doctor probes a legacy entry for the interface ids its revision declar
   const ids = (lock: string | undefined, id: string) => buildProbePlan(file(lock), bundle).requests.filter((r) => r.key.startsWith(`iface:${id}:`) && r.note).map((r) => r.note);
   assert.ok(ids(undefined, AMM_CONTRACT).includes(AMM_INTERFACE_ID_REV1));
   assert.ok(!ids(undefined, AMM_CONTRACT).includes(AMM_INTERFACE_ID));
-  assert.ok(ids("2026-12-03", AMM_CONTRACT).includes(AMM_INTERFACE_ID));
+  assert.ok(ids(NOW, AMM_CONTRACT).includes(AMM_INTERFACE_ID));
   assert.ok(ids(undefined, ACCF.statements).includes(ACCF_INTERFACE_IDS_V012.IACCFStatements));
-  assert.ok(ids("2026-12-03", ACCF.statements).includes(ACCF_INTERFACE_IDS.IACCFStatements));
+  assert.ok(ids(NOW, ACCF.statements).includes(ACCF_INTERFACE_IDS.IACCFStatements));
   assert.ok(ids(undefined, AIFP.participation).includes(AIFP_INTERFACE_IDS_V011.IAIFPParticipationRegistry));
-  assert.ok(ids("2026-12-03", AIFP.participation).includes(AIFP_INTERFACE_IDS.IAIFPParticipationRegistry));
+  assert.ok(ids(NOW, AIFP.participation).includes(AIFP_INTERFACE_IDS.IAIFPParticipationRegistry));
   // the extension check of a packaged world asks for the same ids
   assert.equal(interfaceIdAt(bundle, "agent-meditation-mechanism", AMM_INTERFACE_ID, undefined), AMM_INTERFACE_ID_REV1);
   assert.equal(interfaceIdAt(bundle, "aif-paradigm", AIFP_INTERFACE_IDS.IAIFPCompositeVerifier, undefined), AIFP_INTERFACE_IDS_V011.IAIFPCompositeVerifier);
   assert.equal(interfaceIdAt(bundle, "aif-paradigm", AIFP_INTERFACE_IDS.IAIFPEventAnchor, undefined), AIFP_INTERFACE_IDS.IAIFPEventAnchor, "an unchanged interface keeps its id");
   // an interface added after the generation is not among the ones a legacy entry is expected to declare
   assert.ok(!interfacesAt(bundle, "agent-meditation-mechanism", undefined).some((c) => c.name === "IAgentMeditationStart"));
-  assert.ok(interfacesAt(bundle, "agent-meditation-mechanism", "2026-12-03").some((c) => c.name === "IAgentMeditationStart"));
+  assert.ok(interfacesAt(bundle, "agent-meditation-mechanism", NOW).some((c) => c.name === "IAgentMeditationStart"));
 });
 
 test("attach stamps the bundle's lock on what it attaches, unless the config declares an older one", () => {
   const c = { address: addr(0xbeef), bundleKey: "agent-meditation-mechanism:AgentMeditationRegistry" };
-  assert.equal(attachedEntry(c, AMM_CONTRACT, bundle).lock, "2026-12-03");
+  assert.equal(attachedEntry(c, AMM_CONTRACT, bundle).lock, NOW);
   assert.equal(attachedEntry({ ...c, lock: LEGACY }, AMM_CONTRACT, bundle).lock, LEGACY);
   assert.equal(attachedEntry({ address: addr(0xbeef) }, "identity8004", bundle).lock, undefined, "an entry the bundle does not build carries no lock");
 });

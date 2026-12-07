@@ -199,7 +199,7 @@ test("Loop D cases a-g through the CLI on anvil: birth, skills, two tenders take
       const task = { schema: "foga.task/1", skill: p.skill, packageHash: p.packageHash, input: p.input, acceptance: { mode: "verifier", profile: "x-hashlock-v1", verifier: k!.tenders.hashlockAddress, answerHash }, deliverable: `case ${label}` };
       const taskURI = dataUri(task);
       const terms = nativeTerms(p.rewardWei, { submitBy: BigInt(t0 + p.submitIn), settleBy: BigInt(t0 + p.settleIn) });
-      const m = await k!.call(`mint.${label}`, "W", k!.tenders.address, k!.tenders.contract().interface, "mintTask", [W.address, W.address, p.authority ?? k!.tenders.hashlockAddress, keccakJcs({ td: "foga.task/1", skill: p.skill }), sha256Hex(JSON.stringify(task)), taskURI, terms]);
+      const m = await k!.call(`mint.${label}`, "W", k!.tenders.address, k!.tenders.contract().interface, "mintTask", k!.tenders.mintArgs({ to: W.address, updateAuthority: W.address, acceptanceAuthority: p.authority ?? k!.tenders.hashlockAddress, tdHash: keccakJcs({ td: "foga.task/1", skill: p.skill }), taskHash: sha256Hex(JSON.stringify(task)), taskURI, terms }));
       const tokenId = k!.tenders.tokenIdFromReceipt(m.receipt);
       await k!.call(`fund.${label}`, "W", k!.tenders.address, k!.tenders.contract().interface, "fundTask", [tokenId, p.rewardWei], p.rewardWei);
       if (!p.authority) await k!.call(`commit.${label}`, "W", k!.tenders.hashlockAddress, k!.tenders.hashlockVerifier().interface, "commitAnswer", [k!.tenders.address, tokenId, answerHash]);

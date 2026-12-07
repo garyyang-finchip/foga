@@ -77,20 +77,23 @@ test("advise: what is already done is not advised; the brief form is at most fiv
   assert.equal(formatAdvice([], { brief: true }), "", "nothing recommended, nothing printed after a success");
 });
 
-test("advise: a born cell under an earlier specification is told the three steps to FOGA-Cell-v3, naming what it lacks; one under version 3 is not", () => {
+test("advise: a born cell under an earlier specification is told the three steps to FOGA-Cell-v4, naming what it lacks; one under version 4 is not", () => {
   const born = (version: number, inWorld: string[], facts: Record<string, unknown>) => {
     const node = fakeNode({ owner: A, operator: A, guardian: A, network: "sepolia", rpc: "https://my-own-endpoint.example/v2/key", mutate: (cfg) => { cfg.identity.account = B; cfg.identity.safety = { version }; } }) as unknown as Record<string, unknown>;
     node.world = { network: "sepolia", covenants: () => inWorld };
     node.store = { getFact: (k: string) => facts[k] };
     return adviseCell(node as unknown as Node);
   };
-  const v2 = born(2, ["ERC-8468", "ERC-8523", "ERC-8507"], { "accf.unit": { unitId: "0x01" } }).find((a) => a.id === "adopt-v3");
+  const v2 = born(2, ["ERC-8468", "ERC-8523", "ERC-8507"], { "accf.unit": { unitId: "0x01" } }).find((a) => a.id === "adopt-v4");
   assert.ok(v2, "a cell under version 2 is advised");
   assert.equal(v2!.level, "recommended");
-  assert.match(v2!.how, /foga cell extend --covenants 8507,8501,8506,8525 .*foga cell adopt .*foga cell docs publish/, "ERC-8523 is in place; the rest is named");
+  assert.match(v2!.how, /foga cell extend --covenants 8507,8501,8506,8525,8548,8536,8537 .*foga cell adopt .*foga cell docs publish/, "ERC-8523 is in place; the rest is named, the three of 3.0 among them");
   assert.match(v2!.why, /not a claim that the cell is complete/);
-  assert.equal(born(3, [], {}).find((a) => a.id === "adopt-v3"), undefined, "a cell under version 3 is not advised");
-  assert.equal(adviseCell(fakeNode({ owner: A, operator: A, guardian: A, network: "sepolia", rpc: "https://x.example" })).find((a) => a.id === "adopt-v3"), undefined, "an unborn cell is not advised");
+  const v3 = born(3, ["ERC-8468", "ERC-8523", "ERC-8507", "ERC-8501", "ERC-8506", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"], { "accf.unit": {}, "aaf.admission": {}, "geo.object": {}, "aito.series": [{}], "fheif.profile": {}, "ledger.stream": { streamId: "1" }, "extend.scope": { groups: ["recruitment-member"] } }).find((a) => a.id === "adopt-v4");
+  assert.ok(v3, "a cell under version 3 is advised");
+  assert.match(v3!.how, /foga cell extend --covenants 8537 /, "what it took already is not named again: only the coevolution pairs are missing");
+  assert.equal(born(4, [], {}).find((a) => a.id === "adopt-v4"), undefined, "a cell under version 4 is not advised");
+  assert.equal(adviseCell(fakeNode({ owner: A, operator: A, guardian: A, network: "sepolia", rpc: "https://x.example" })).find((a) => a.id === "adopt-v4"), undefined, "an unborn cell is not advised");
 });
 
 test("services: the maintainer's catalog by default, the operator's own when named, none when declined", () => {

@@ -1,7 +1,7 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-12-03",
-  "note": "Reference implementations of the seventeen covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-12-07",
+  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
   "sources": [
     {
       "erc": 8338,
@@ -22,11 +22,11 @@
       "title": "Token-Bound Task Tenders",
       "repo": "task-token-standard",
       "url": "https://github.com/garyyang-finchip/task-token-standard.git",
-      "commit": "8158a2565f5242bb99a97229c498d6a46b36c4b1",
+      "commit": "9e056ef7ec2bf93eca1be23de37c5a737477e10b",
       "contractsRoot": "contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, optimizer runs 1)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-25)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-25; the update adding the optional submission admission slot merged 2026-12-04)",
         "where": "https://eips.ethereum.org/EIPS/eip-8414 (ethereum/ERCs ERCS/erc-8414.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8414-token-bound-task-tenders/29597"
       }
@@ -120,11 +120,11 @@
       "title": "Agent Safety Framework (ASF)",
       "repo": "agent-safety-framework",
       "url": "https://github.com/garyyang-finchip/agent-safety-framework.git",
-      "commit": "0861a8aaabf7714400c39a6fb10fd42bfbd368bf",
+      "commit": "e48c53ee09f7530b11d7acaca3c27ece6f19c5cc",
       "contractsRoot": "assets/erc-asf/contracts",
       "upstreamToolchain": "foundry (solc 0.8.30, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, external libraries)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 10; revisions 11 and 12 through ethereum/ERCs#2249 and #2265)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 10; revisions 11, 12, 13 and 14 through ethereum/ERCs#2249, #2265, #2301 and #2321)",
         "where": "https://eips.ethereum.org/EIPS/eip-8468 (ethereum/ERCs ERCS/erc-8468.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8468-agent-safety-framework-asf/30073"
       }
@@ -134,11 +134,11 @@
       "title": "AI Dispute Resolution Framework (ADRF)",
       "repo": "ai-dispute-resolution",
       "url": "https://github.com/garyyang-finchip/ai-dispute-resolution.git",
-      "commit": "372a97104a8eba57318f56c4ec84bbccad49e352",
+      "commit": "2076182714eca0f25c7a54b655e512c01c784a32",
       "contractsRoot": "assets/erc-adrf/contracts",
       "upstreamToolchain": "foundry (solc 0.8.30, optimizer runs 200, via-IR, evm cancun, bytecode_hash none)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 5; revisions 6, 7 and 8 through ethereum/ERCs#2221, #2245 and #2264)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 5; revisions 6, 7, 8 and 9 through ethereum/ERCs#2221, #2245, #2264 and #2302)",
         "where": "https://eips.ethereum.org/EIPS/eip-8471 (ethereum/ERCs ERCS/erc-8471.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8471-ai-dispute-resolution-framework-adrf/30121"
       }
@@ -226,7 +226,7 @@
       "title": "AI Cell Completeness Framework (ACCF)",
       "repo": "ai-cell-completeness",
       "url": "https://github.com/garyyang-finchip/ai-cell-completeness.git",
-      "commit": "a4b5911b49240cc50d5c5a4fc4ffcbef0d3f2397",
+      "commit": "d602c066d6be796944bbb1d259c7ac3d474ffffc",
       "contractsRoot": "assets/erc-8523/contracts",
       "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off)",
       "spec": {
@@ -247,6 +247,48 @@
         "status": "Draft (merged into ethereum/ERCs 2026-12-01)",
         "where": "https://eips.ethereum.org/EIPS/eip-8525 (ethereum/ERCs ERCS/erc-8525.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8525-fhe-interaction-framework-fhe-if/30542"
+      }
+    },
+    {
+      "erc": 8536,
+      "title": "Swarm Task Recruitment (STR)",
+      "repo": "swarm-task-recruitment",
+      "url": "https://github.com/garyyang-finchip/swarm-task-recruitment.git",
+      "commit": "c58e6c6dc31ca9a72173c305def3e5ca18277908",
+      "contractsRoot": "assets/erc-8536/contracts",
+      "upstreamToolchain": "foundry (solc 0.8.24, via-IR, optimizer runs 1; lib/forge-std is vendored and used by the tests only)",
+      "spec": {
+        "status": "Draft (ethereum/ERCs#2305, open)",
+        "where": "ethereum/ERCs#2305 (ERCS/erc-8536.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8536-swarm-task-recruitment/30609"
+      }
+    },
+    {
+      "erc": 8537,
+      "title": "Agent Coevolution",
+      "repo": "agent-coevolution",
+      "url": "https://github.com/garyyang-finchip/agent-coevolution.git",
+      "commit": "7b35de0e0bcf10de0f575b1857c45ab37750e739",
+      "contractsRoot": "contracts",
+      "upstreamToolchain": "foundry and Hardhat 3 (solc 0.8.28, via-IR, optimizer runs 200, evm cancun)",
+      "spec": {
+        "status": "Draft (ethereum/ERCs#2307, open)",
+        "where": "ethereum/ERCs#2307 (ERCS/erc-8537.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8537-agent-coevolution/30619"
+      }
+    },
+    {
+      "erc": 8548,
+      "title": "Agent Trial Balance (ATB)",
+      "repo": "agent-trial-balance",
+      "url": "https://github.com/garyyang-finchip/agent-trial-balance.git",
+      "commit": "1c21fca6e3d3b405671e1a744da6852fc3b0369b",
+      "contractsRoot": "assets/erc-8548/contracts",
+      "upstreamToolchain": "Hardhat 3 with solc-js (solc 0.8.28, optimizer runs 200, evm cancun, no via-IR); forge builds the same tree",
+      "spec": {
+        "status": "Draft (ethereum/ERCs#2323, open)",
+        "where": "ethereum/ERCs#2323 (ERCS/erc-8548.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8548-agent-trial-balance-atb-trial-balances-ledgers-and-reproducible-financial-statements-for-ai-economic-units/30650"
       }
     }
   ]

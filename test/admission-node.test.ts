@@ -72,7 +72,7 @@ test("ERC-8507: admission at birth, the taking gate, the owner's deny list, the 
       const terms = nativeTerms(reward, { submitBy: BigInt(t0 + 86400), settleBy: BigInt(t0 + 7 * 86400) });
       const signer = as.connect(plain);
       const tasks = k.tenders.contract(signer);
-      const m = await (await tasks.mintTask(as.address, as.address, k.tenders.hashlockAddress, keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), sha256Hex(JSON.stringify(task)), dataUri(task), terms)).wait();
+      const m = await (await tasks.mintTask(...k.tenders.mintArgs({ to: as.address, updateAuthority: as.address, acceptanceAuthority: k.tenders.hashlockAddress, tdHash: keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), taskHash: sha256Hex(JSON.stringify(task)), taskURI: dataUri(task), terms }))).wait();
       const tokenId = k.tenders.tokenIdFromReceipt(m);
       await (await tasks.fundTask(tokenId, reward, { value: reward })).wait();
       await (await k.tenders.hashlockVerifier().connect(signer).getFunction("commitAnswer")(k.tenders.address, tokenId, answerHash)).wait();

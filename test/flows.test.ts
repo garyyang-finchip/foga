@@ -227,7 +227,7 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
         const answerHash = hashlock.answerHash("42");
         const task = { schema: "foga.task/1", skill: "finch-extract-verify", packageHash: cell.skills["finch-extract-verify"].packageHash, input: { file: "none" }, acceptance: { mode: "verifier", profile: "x-hashlock-v1", verifier: k.tenders.hashlockAddress, answerHash }, deliverable: label };
         const terms = nativeTerms(reward, { submitBy: BigInt(t0 + 86400), settleBy: BigInt(t0 + 7 * 86400) });
-        const m = await k.call(`mint.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "mintTask", [W.address, W.address, k.tenders.hashlockAddress, keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), sha256Hex(JSON.stringify(task)), dataUri(task), terms]);
+        const m = await k.call(`mint.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "mintTask", k.tenders.mintArgs({ to: W.address, updateAuthority: W.address, acceptanceAuthority: k.tenders.hashlockAddress, tdHash: keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), taskHash: sha256Hex(JSON.stringify(task)), taskURI: dataUri(task), terms }));
         const tokenId = k.tenders.tokenIdFromReceipt(m.receipt);
         await k.call(`fund.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "fundTask", [tokenId, reward], reward);
         await k.call(`commit.${label}`, "W", k.tenders.hashlockAddress, k.tenders.hashlockVerifier().interface, "commitAnswer", [k.tenders.address, tokenId, answerHash]);
@@ -307,9 +307,9 @@ test("ERC-8489: the world's flows, a cell's channel, anchors, the market's admis
         try {
           await waitForHttp(`${running.url}/healthz`);
           const manifest = (await (await fetch(`${running.url}/.well-known/foga-cell.json`)).json()) as any;
-          assert.deepEqual(manifest.world.extensions, [], "since 1.0.0 the ERC-8489 registries are part of the base set, and since 2.1.0 the five covenants of 2.0");
+          assert.deepEqual(manifest.world.extensions, [], "since 1.0.0 the ERC-8489 registries are part of the base set, since 2.1.0 the five covenants of 2.0, since 3.0.0 the three of 3.0");
           assert.deepEqual(manifest.world.missing, []);
-          assert.equal(manifest.specification.operatesUnder, 3);
+          assert.equal(manifest.specification.operatesUnder, 4);
           assert.equal(manifest.flows.channel, channelId);
           assert.equal(manifest.flows.market, marketId);
           assert.equal(manifest.flows.documents, `${running.url}/documents/flows/`);

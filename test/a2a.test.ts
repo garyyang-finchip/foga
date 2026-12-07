@@ -63,7 +63,7 @@ test("a2a over JSON-RPC on a born cell: card, quote, tender, tasks", { timeout: 
       const answerHash = hashlock.answerHash(p.answer);
       const task = { schema: "foga.task/1", skill: p.skill, packageHash: p.packageHash, input: p.input, acceptance: { mode: "verifier", profile: "x-hashlock-v1", verifier: k.tenders.hashlockAddress, answerHash }, deliverable: `case ${label}` };
       const terms = nativeTerms(p.rewardWei, { submitBy: BigInt(t0 + 86400), settleBy: BigInt(t0 + 7 * 86400) });
-      const m = await k.call(`mint.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "mintTask", [W.address, W.address, k.tenders.hashlockAddress, keccakJcs({ td: "foga.task/1", skill: p.skill }), sha256Hex(JSON.stringify(task)), dataUri(task), terms]);
+      const m = await k.call(`mint.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "mintTask", k.tenders.mintArgs({ to: W.address, updateAuthority: W.address, acceptanceAuthority: k.tenders.hashlockAddress, tdHash: keccakJcs({ td: "foga.task/1", skill: p.skill }), taskHash: sha256Hex(JSON.stringify(task)), taskURI: dataUri(task), terms }));
       const tokenId = k.tenders.tokenIdFromReceipt(m.receipt);
       await k.call(`fund.${label}`, "W", k.tenders.address, k.tenders.contract().interface, "fundTask", [tokenId, p.rewardWei], p.rewardWei);
       await k.call(`commit.${label}`, "W", k.tenders.hashlockAddress, k.tenders.hashlockVerifier().interface, "commitAnswer", [k.tenders.address, tokenId, answerHash]);

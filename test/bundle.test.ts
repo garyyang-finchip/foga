@@ -10,7 +10,10 @@ import { AAF, AAF_INTERFACE_IDS } from "../src/core/aaf.js";
 import { ACCF, ACCF_INTERFACE_IDS } from "../src/core/accf.js";
 import { AITO, AITO_INTERFACE_IDS } from "../src/core/aito.js";
 import { FHEIF, FHEIF_INTERFACE_IDS } from "../src/core/fheif.js";
+import { ATB, ATB_INTERFACE_IDS } from "../src/core/atb.js";
+import { COEV, COEV_INTERFACE_IDS } from "../src/core/coevolution.js";
 import { GEOF, GEOF_INTERFACE_IDS } from "../src/core/geof.js";
+import { STR, STR_INTERFACE_IDS } from "../src/core/str.js";
 
 const present = existsSync(defaultBundlePath());
 
@@ -43,10 +46,10 @@ test("the committed hash is the hash of the committed content", { skip: !present
   assert.equal(bundleHash(bundle.contracts, bundle.sources), bundle.hash);
 });
 
-test("the seventeen covenants and the local stub are all represented", { skip: !present && "no bundle built" }, () => {
+test("the twenty covenants and the local stub are all represented", { skip: !present && "no bundle built" }, () => {
   const bundle = loadBundle();
   const ercs = new Set(bundle.sources.map((s) => String(s.erc)));
-  for (const erc of ["8338", "8414", "8419", "8434", "8436", "8444", "8447", "8454", "8468", "8471", "8489", "8490", "8501", "8506", "8507", "8523", "8525", "foga"]) {
+  for (const erc of ["8338", "8414", "8419", "8434", "8436", "8444", "8447", "8454", "8468", "8471", "8489", "8490", "8501", "8506", "8507", "8523", "8525", "8536", "8537", "8548", "foga"]) {
     assert.ok(ercs.has(erc), `missing ${erc}`);
   }
   assert.ok(bundle.contracts["foga:Identity8004Stub"]?.deployable);
@@ -100,4 +103,40 @@ test("the five covenants are plan steps and in-place extensions over the same co
   // the seventeen deployables of 2.0.0 (docs/world.md) and FOGA's identity evaluator of 2.0.3
   assert.equal(DEPLOY_PLAN.filter((s) => /^(8501|8506|8507|8523|8525)\//.test(s.id)).length, 18);
   assert.ok(planIds.has(AAF.identityEvaluator), "FOGA's evaluator is a plan step");
+});
+
+test("the three covenants of 3.0.0: upstream's toolchain, the published interface ids, plan steps and in-place extensions", { skip: !present && "no bundle built" }, () => {
+  const bundle = loadBundle();
+  const solc = (repo: string) => bundle.sources.find((s) => s.repo === repo)?.solc;
+  assert.equal(solc("swarm-task-recruitment"), "0.8.24");
+  assert.equal(solc("agent-coevolution"), "0.8.28");
+  assert.equal(solc("agent-trial-balance"), "0.8.28");
+  const expect = (repo: string, ids: Record<string, string>) => {
+    for (const [name, id] of Object.entries(ids)) {
+      const rec = bundle.interfaceIds[repo]?.[name];
+      assert.ok(rec, `${repo}:${name} has no interface-id record`);
+      assert.equal(rec.computed, id, `${repo}:${name}`);
+      assert.equal(rec.upstream, id, `${repo}:${name} as published upstream`);
+    }
+  };
+  expect("swarm-task-recruitment", STR_INTERFACE_IDS);
+  expect("agent-coevolution", COEV_INTERFACE_IDS);
+  expect("agent-trial-balance", ATB_INTERFACE_IDS);
+  // the registry and the journal link their logic libraries; the recruitment registry its placement library
+  const links = (key: string) => Object.values(bundle.contracts[key].linkReferences).flatMap((f) => Object.keys(f)).sort();
+  assert.deepEqual(links("swarm-task-recruitment:RecruitmentRegistry"), ["PlacementLib"]);
+  assert.deepEqual(links("agent-trial-balance:ATBRegistry"), ["ATBRegistryLogic"]);
+  assert.deepEqual(links("agent-trial-balance:ATBJournal"), ["ATBJournalPosting", "ATBJournalSealing"]);
+  const planIds = new Set(DEPLOY_PLAN.map((s) => s.id));
+  for (const erc of ["8536", "8537", "8548"]) {
+    const ext = EXTENSIONS[erc];
+    assert.ok(ext, `extension ${erc}`);
+    for (const c of ext.contracts) {
+      assert.ok(planIds.has(c.id), `${erc}: ${c.id} is a plan step`);
+      assert.equal(DEPLOY_PLAN.find((s) => s.id === c.id)!.bundleKey, c.bundleKey, `${erc}: ${c.id} names the plan's bundle key`);
+      assert.ok(bundle.contracts[c.bundleKey]?.deployable, `${erc}: ${c.bundleKey} deployable`);
+    }
+  }
+  for (const id of [...Object.values(STR), ...Object.values(COEV), ...Object.values(ATB)]) assert.ok(planIds.has(id), `${id} is a plan step`);
+  assert.equal(DEPLOY_PLAN.filter((s) => /^(8536|8537|8548)\//.test(s.id)).length, 15, "fifteen world contracts: five per covenant");
 });

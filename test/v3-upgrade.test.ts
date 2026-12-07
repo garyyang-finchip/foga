@@ -14,20 +14,20 @@ import { defaultCatalog, OPERATOR_CALLER, PUBLIC_CALLER } from "../src/tools/ind
 import { anvilPath, bornCell, foga, ok, startAnvil } from "./helpers/anvil-cell.js";
 
 /**
- * FOGA-Cell-v3 for cells that run (2.1.0; the 5e acceptance "the two configurations of an old account, upgraded and
- * restarted"): a one-key cell and a cell with its roles separated, each born under version 2 on a world file of 1.0 (none of
- * the five covenants of 2.0), as every cell born from 1.0.0 to 2.0.5 on such a world was. A node of this build runs them as
- * before — version 2, no record, no admission — and its advice lists the three steps. Each takes the five covenants in
- * place (`foga cell extend --covenants 8523,8507,8501,8506,8525 --from <the world>`), adopts version 3 as a runtime-enforced
- * binding (`foga cell adopt`), and comes back up under version 3: the account's requirement and its verdict unchanged,
- * nothing presented to it, the advice gone, the card saying the three facts apart. A second adoption is refused.
- * Skipped without anvil.
+ * The current specification for cells that run (2.1.0's 5e acceptance "the two configurations of an old account, upgraded
+ * and restarted", carried to FOGA-Cell-v4 in 3.0.0): a one-key cell and a cell with its roles separated, each born under
+ * version 2 on a world file of 1.0 (none of the five covenants of 2.0, none of the three of 3.0), as every cell born from
+ * 1.0.0 to 2.0.5 on such a world was. A node of this build runs them as before — version 2, no record, no admission, no
+ * books — and its advice lists the three steps. Each takes the eight covenants in place (`foga cell extend --covenants
+ * 8523,8507,8501,8506,8525,8548,8536,8537 --from <the world>`), adopts version 4 as a runtime-enforced binding (`foga cell
+ * adopt`), and comes back up under version 4: the account's requirement and its verdict unchanged, nothing presented to
+ * it, the advice gone, the card saying the facts apart. A second adoption is refused. Skipped without anvil.
  */
 const PORT = 8662;
 const RPC = `http://127.0.0.1:${PORT}`;
-const TWO_ZERO = ["8501/", "8506/", "8507/", "8523/", "8525/"];
+const TWO_ZERO = ["8501/", "8506/", "8507/", "8523/", "8525/", "8536/", "8537/", "8548/"];
 
-test("FOGA-Cell-v3 in place: a one-key and a separated cell born under version 2 extend, adopt and restart", { timeout: 1_500_000 }, async (t) => {
+test("FOGA-Cell-v4 in place: a one-key and a separated cell born under version 2 extend, adopt and restart", { timeout: 1_500_000 }, async (t) => {
   const bin = anvilPath();
   if (!bin) {
     t.skip("anvil is not installed");
@@ -93,26 +93,28 @@ test("FOGA-Cell-v3 in place: a one-key and a separated cell born under version 2
         assert.deepEqual(Array.from(req.clauses[0].versions, (v: bigint) => Number(v)), [2], "the account's requirement names version 2");
         const card = cellCard(node, { version: "test" });
         assert.equal(card.specification.operatesUnder, 2);
-        assert.deepEqual(card.covenants.missing, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"], "the world file lacks the five of the program's base set");
-        const advice = adviseCell(node).find((a) => a.id === "adopt-v3");
+        assert.deepEqual(card.covenants.missing, ["ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"], "the world file lacks the eight of the program's base set");
+        const advice = adviseCell(node).find((a) => a.id === "adopt-v4");
         assert.ok(advice, "the advice lists the three steps");
-        assert.match(advice!.how, /foga cell extend --covenants 8523,8507,8501,8506,8525 .*foga cell adopt .*foga cell docs publish/);
+        assert.match(advice!.how, /foga cell extend --covenants 8523,8507,8501,8506,8525,8548,8536,8537 .*foga cell adopt .*foga cell docs publish/);
       } finally {
         node.close();
       }
 
-      // --- the five in place, then version 3 adopted; the node stopped meanwhile (nothing runs here)
-      const ext = ok(foga(RPC, ["cell", "extend", "--covenants", "8523,8507,8501,8506,8525", "--config", cell.configPath, "--from", base.worldPath], { FOGA_OWNER_KEY: cell.owner.privateKey }), `extend ${cfg.name}`);
+      // --- the eight in place, then version 4 adopted; the node stopped meanwhile (nothing runs here)
+      const ext = ok(foga(RPC, ["cell", "extend", "--covenants", "8523,8507,8501,8506,8525,8548,8536,8537", "--config", cell.configPath, "--from", base.worldPath], { FOGA_OWNER_KEY: cell.owner.privateKey }), `extend ${cfg.name}`);
       assert.ok(ext["8523"], "the unit registered");
       assert.ok(ext["8507"].setup?.bindingId, "the admission adopted");
       assert.ok(ext["8506"].issued?.seriesId, "the drill's series issued");
       assert.ok(ext["8525"].declared?.profileId ?? ext["8525"].declared?.complete, "the test-only profile declared");
+      assert.ok(ext["8548"].opened?.streamId, "the books opened by the account");
+      assert.ok(ext["8536"].scope && ext["8537"].scope, "the operator's part in recruitments and sessions opened");
       const adopted = ok(foga(RPC, ["cell", "adopt", "--config", cell.configPath], { FOGA_OWNER_KEY: cell.owner.privateKey }), `adopt ${cfg.name}`).output;
-      assert.equal(adopted.version, 3);
-      assert.equal(adopted.published, true, "the owner's specification lacked version 3: published first");
+      assert.equal(adopted.version, 4);
+      assert.equal(adopted.published, true, "the owner's specification lacked versions 3 and 4: published first");
       assert.deepEqual(adopted.enforcement, ["runtime"]);
 
-      // --- restarted: version 3, the account's requirement and verdict unchanged, nothing presented, the advice gone
+      // --- restarted: version 4, the account's requirement and verdict unchanged, nothing presented, the advice gone
       const after = await Node.open({ configPath: cell.configPath, rpc: RPC, keys: {}, log: () => {} });
       try {
         await k.blockNumber();
@@ -122,14 +124,15 @@ test("FOGA-Cell-v3 in place: a one-key and a separated cell born under version 2
         const presented: string[] = Array.from(await after.body.contract().presentedBindings(), (x: string) => String(x).toLowerCase());
         assert.deepEqual(presented, [String(JSON.parse(readFileSync(cell.configPath, "utf8")).identity.bindingId).toLowerCase()], "the account presents its version-2 binding alone");
         const card = cellCard(after, { version: "test" });
-        assert.equal(card.specification.operatesUnder, 3);
-        assert.match(card.facts.specification, /^FOGA-Cell-v3 adopted by the runtime .*the account enforces v2/);
+        assert.equal(card.specification.operatesUnder, 4);
+        assert.match(card.facts.specification, /^FOGA-Cell-v4 adopted by the runtime .*the account enforces v2/);
+        assert.match(card.facts.books, /^stream \d+ /, "the books in the card");
         assert.match(card.facts.integration, /judged by its genesis/);
         assert.ok(card.confidential?.profileId && card.inference?.series.length && card.admission?.bindingId, "the rows of the covenants of 2.0");
         assert.deepEqual(card.covenants.missing, [], "the world file carries the base set now");
-        assert.equal(adviseCell(after).find((a) => a.id === "adopt-v3"), undefined, "no advice to adopt");
+        assert.equal(adviseCell(after).find((a) => a.id === "adopt-v4"), undefined, "no advice to adopt");
         const st = await catalog.invoke(after, "spec_status", {}, PUBLIC_CALLER);
-        assert.equal((st as { output: any }).output.adopted.version, 3);
+        assert.equal((st as { output: any }).output.adopted.version, 4);
         assert.equal(getAddress((await k.asf.bindingOf(adopted.bindingId)).adopter), getAddress(after.body.address), "adopted through the account");
       } finally {
         after.close();

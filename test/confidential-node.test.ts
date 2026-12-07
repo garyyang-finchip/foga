@@ -62,7 +62,7 @@ test("ERC-8525: the profile at birth, the executor, the re-execution, the holder
         const card = cellCard(node, { version: "test" });
         assert.equal(card.confidential?.profileId, profileId);
         assert.match(formatCard(card), /confidential ERC-8525: the test-only profile 0x[0-9a-f]+… \(it protects nothing/);
-        assert.match(card.facts.specification, /^FOGA-Cell-v3/, "a cell born by 2.1.0 operates under version 3");
+        assert.match(card.facts.specification, /^FOGA-Cell-v4/, "a cell born by 3.0.0 operates under version 4");
       } finally {
         node.close();
       }
