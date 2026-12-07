@@ -75,14 +75,18 @@ jobs:
       - name: Rebuild the artifact bundle and verify its hash
         run: npm run bundle:verify
 
-      # artifacts/legacy.json carries the 2.1.2 artifacts of the contracts the 2.1.3 lock changed (docs/version-lock.md, "Two
-      # revisions in one program"): rebuilt here from the bundle of the published 2.1.2 package against this bundle, byte for byte
-      - name: The legacy artifacts rebuilt from the published 2.1.2 bundle
+      # artifacts/legacy.json carries, generation by generation, the artifacts of the contracts the next lock changed
+      # (docs/version-lock.md, "Two revisions in one program"): the 2.1.2 bundle measured against the 2.1.3 lock (published
+      # in 2.1.4), and that bundle measured against this one. Each is rebuilt here from the published packages, byte for byte.
+      - name: The legacy artifacts rebuilt from the published 2.1.2 and 2.1.4 bundles
         run: |
-          dir="$RUNNER_TEMP/foga-2.1.2"
-          mkdir -p "$dir"
-          (cd "$dir" && npm pack @finchip.ai/foga@2.1.2 --silent && tar -xzf finchip.ai-foga-2.1.2.tgz package/artifacts/bundle.json)
-          node scripts/legacy-artifacts.mjs --from "$dir/package/artifacts/bundle.json" --lock 2026-11-30 --foga 2.1.2 --check
+          for v in 2.1.2 2.1.4; do
+            dir="$RUNNER_TEMP/foga-$v"
+            mkdir -p "$dir"
+            (cd "$dir" && npm pack @finchip.ai/foga@$v --silent && tar -xzf finchip.ai-foga-$v.tgz package/artifacts/bundle.json)
+          done
+          node scripts/legacy-artifacts.mjs --from "$RUNNER_TEMP/foga-2.1.2/package/artifacts/bundle.json" --lock 2026-11-30 --foga 2.1.2 --to "$RUNNER_TEMP/foga-2.1.4/package/artifacts/bundle.json" --check
+          node scripts/legacy-artifacts.mjs --from "$RUNNER_TEMP/foga-2.1.4/package/artifacts/bundle.json" --lock 2026-12-03 --foga 2.1.4 --check
 
       - name: Start anvil
         run: |
@@ -105,25 +109,25 @@ jobs:
           node -e '
             const r = require(process.env.RUNNER_TEMP + "/sourcify/report.json");
             if (r.missing.length) throw new Error("contracts without a matching build-info: " + JSON.stringify(r.missing));
-            if (r.summary["dry-run"] !== 74) throw new Error("expected 74 dry-run requests, got " + JSON.stringify(r.summary));
+            if (r.summary["dry-run"] !== 89) throw new Error("expected 89 dry-run requests, got " + JSON.stringify(r.summary));
           '
 
-      - name: Genesis T0-T11 with both ZK paths required, crashed after the submit of T3 (exit 75 expected)
+      - name: Genesis T0-T12 with both ZK paths required, crashed after the submit of T3 (exit 75 expected)
         run: |
           set +e
-          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T11 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.json --crash-after T3.A.submit
+          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T12 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.json --crash-after T3.A.submit
           code=$?
           set -e
           test "$code" -eq 75 || { echo "expected the injected crash (75), got $code"; exit 1; }
 
-      - name: Genesis resumed (recovers the submit by hash, settles, carries on to T11; exit 0)
+      - name: Genesis resumed (recovers the submit by hash, settles, carries on to T12; exit 0)
         run: |
-          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T11 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.json
+          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T12 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.json
           node -e '
             const e = require("./deployments/ci-local.genesis.json");
             if (e.summary.failed !== 0) throw new Error("checks failed: " + JSON.stringify(e.checks.filter(c => !c.pass)));
             if (e.summary.recovered !== 1) throw new Error("expected exactly one recovered operation, got " + e.summary.recovered);
-            for (const name of ["submissions.one", "A.kya.S_cred.level4", "A.kya.S_pred.shown", "A.kya.S_pred.below.refused", "eligibility.declared", "eligibility.immature", "eligibility.members", "swarm.active", "council.final.yes", "nd.claimUnjudged", "swarm.achieved", "ruling.sustained", "refund.enacted", "bypass.reverted", "derisk.allowed", "escape.sibling.refused", "anchor.stale.gate", "anchor.window.restored", "resolver.A", "resolver.doubleCount", "A.retired", "skill.adopted", "inherit.kya.none", "accf.profile", "A.accf.claimed", "A.accf.scoped", "A.accf.capability.reopened", "accf.succession", "accf.inherit.none", "self.honest", "independent.complete", "upgrade.reopened", "rollback.revivesNothing", "snapshot.refused", "reassessed.restored", "A.aaf.set", "A.aaf.unaffected", "B.aaf.identified", "W.aaf.unidentified", "Aprime.aaf.set", "A.geo.declared", "A.geo.updated", "A.geo.stable", "Aprime.geo.declared", "A.aito.series", "A.aito.zero", "A.aito.once", "A.aito.unreported", "A.aito.recovered", "spec.v3.published", "fheif.profile", "fheif.scope", "fheif.inputs", "fheif.executed", "fheif.reexecuted", "fheif.refused", "fheif.clientView", "fheif.contribution", "fheif.recheck", "fheif.settled", "fheif.notConfidential"]) {
+            for (const name of ["submissions.one", "A.kya.S_cred.level4", "A.kya.S_pred.shown", "A.kya.S_pred.below.refused", "eligibility.declared", "eligibility.immature", "eligibility.members", "swarm.active", "council.final.yes", "nd.claimUnjudged", "swarm.achieved", "ruling.sustained", "refund.enacted", "expiry.filed", "expiry.timeout", "expiry.no.refund", "bypass.reverted", "derisk.allowed", "escape.sibling.refused", "anchor.stale.gate", "anchor.window.restored", "noNarrowing.kept", "noNarrowing.share.withdrawn", "noNarrowing.share.empty", "noNarrowing.resumed", "resolver.A", "resolver.doubleCount", "A.retired", "skill.adopted", "inherit.kya.none", "accf.profile", "A.accf.claimed", "A.accf.scoped", "A.accf.capability.reopened", "accf.succession", "accf.inherit.none", "self.honest", "independent.complete", "upgrade.reopened", "rollback.revivesNothing", "snapshot.refused", "reassessed.restored", "A.aaf.set", "A.aaf.unaffected", "B.aaf.identified", "W.aaf.unidentified", "Aprime.aaf.set", "A.geo.declared", "A.geo.updated", "A.geo.stable", "Aprime.geo.declared", "A.aito.series", "A.aito.zero", "A.aito.once", "A.aito.unreported", "A.aito.recovered", "spec.v3.published", "spec.v4.published", "fheif.profile", "fheif.scope", "fheif.inputs", "fheif.executed", "fheif.reexecuted", "fheif.refused", "fheif.clientView", "fheif.contribution", "fheif.recheck", "fheif.settled", "fheif.notConfidential", "atb.stream.opened", "swarm12.formed", "tender.policy.fixed", "str.mandate.stranger", "str.mandate.registered", "str.call.opened", "str.assent.wrongTerms", "str.assented", "str.pool.ranked", "str.placement.delivered", "str.members.active", "str.coverage.met", "str.authorizedFor", "str.authorizedFor.outside", "str.lapse.cured", "coev.session.bound", "coev.seed.early", "coev.seed.wrongSalt", "coev.seed.revealed", "coev.seed.forfeited", "coev.closure.open", "coev.crossover", "coev.mutation", "coev.closure.satisfied", "coev.selection.standing", "coev.gate.refused", "coev.gate.passed", "tender.policy.swarmOnly", "tender.accepted", "coev.outcome.reported", "swarm12.distributed", "tender.policy.stranger", "tender.policy.otherRole", "tender.policy.member", "atb.close.stranger", "atb.reconciled", "atb.close.hash", "atb.recompute.consistent", "atb.reference", "atb.rotation.oldRefused", "atb.rotation.newCloses", "atb.rotation.restored"]) {
               const c = e.checks.find(c => c.name === name);
               if (!c || !c.pass) throw new Error("check missing or failed: " + name);
               if (/^skipped:/.test(c.detail)) throw new Error("check was skipped: " + name + " (" + c.detail + ")");
@@ -137,7 +141,7 @@ jobs:
 
       - name: Genesis replayed (nothing sent, end state re-checked)
         run: |
-          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T11 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.replay.json
+          npm run foga -- genesis run --world deployments/ci-local.json --rpc http://127.0.0.1:8545 --until T12 --zk require --store deployments/ci-local.genesis.sqlite --out deployments/ci-local.genesis.replay.json
           node -e '
             const e = require("./deployments/ci-local.genesis.replay.json");
             if (e.summary.failed !== 0) throw new Error("checks failed on replay");
@@ -165,7 +169,7 @@ jobs:
             for (const re of [/a FOGA cell is live/, /Authorization: Bearer foga\.agent\./, /wallet +.*\(made now\)/, /documents .*committed on chain as URLs/, /A2A +POST http:\/\/127\.0\.0\.1:8797\/a2a/]) if (!re.test(out)) throw new Error("the summary lacks " + re + ":\n" + out.slice(0, 3000));
           '
 
-      - name: Rehearse the public-chain path (attach-mode world on a second anvil, backing AID registry, hybrid deploy, genesis T0-T11, doctor)
+      - name: Rehearse the public-chain path (attach-mode world on a second anvil, backing AID registry, hybrid deploy, genesis T0-T12, doctor)
         run: |
           anvil --silent --port 8546 &
           for i in $(seq 1 40); do
@@ -182,11 +186,11 @@ jobs:
             if (!w.steps.some(s => s.id === "8444/registerKinds" && s.status === "skipped")) throw new Error("kind registration should be skipped on an attached ARD registry");
           '
           npm run foga -- genesis preflight --world deployments/ci-local-attach.json --rpc http://127.0.0.1:8546
-          npm run foga -- genesis run --world deployments/ci-local-attach.json --rpc http://127.0.0.1:8546 --until T11 --zk require --store deployments/ci-local-attach.genesis.sqlite --out deployments/ci-local-attach.genesis.json
+          npm run foga -- genesis run --world deployments/ci-local-attach.json --rpc http://127.0.0.1:8546 --until T12 --zk require --store deployments/ci-local-attach.genesis.sqlite --out deployments/ci-local-attach.genesis.json
           node -e '
             const e = require("./deployments/ci-local-attach.genesis.json");
             if (e.summary.failed !== 0) throw new Error("checks failed: " + JSON.stringify(e.checks.filter(c => !c.pass)));
-            for (const name of ["A.aid.backing", "A.ard.backed", "service.policy", "ruling.sustained", "anchor.backing.active", "anchor.window.restored", "Aprime.backing.active", "Aprime.record"]) {
+            for (const name of ["A.aid.backing", "A.ard.backed", "service.policy", "ruling.sustained", "anchor.backing.active", "anchor.window.restored", "Aprime.backing.active", "Aprime.record", "atb.close.hash", "coev.gate.passed", "str.placement.delivered"]) {
               const c = e.checks.find(c => c.name === name);
               if (!c || !c.pass || /^skipped:/.test(c.detail)) throw new Error("check missing, failed or skipped: " + name);
             }
