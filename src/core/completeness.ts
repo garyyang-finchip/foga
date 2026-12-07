@@ -154,6 +154,8 @@ export interface CellPicture {
   inference?: { ledger: string; consumer: string; series: { model: string; seriesId: string; supply: string; acceptance: string }[] } | null;
   /** The economics the owner declares (2.0.5): the report's window and the replenishment path, when one is declared. */
   economics?: { windowDays: number; replenishment: { gas: { floorWei: string; targetWei: string; maxPerDayWei: string } | null; inference: boolean; hosting: boolean } | null };
+  /** ERC-8548 (3.0.0): the cell's books — the Self stream its account issues — when it keeps them; absent or null otherwise. */
+  books?: { registry: string; streamId: string; policyId: string; periodSeconds: number; journal: string | null } | null;
   /** Not committed (the descriptor's and the manifest's metadata). */
   endpoints?: { mcp: string | null; a2a: string | null; web: string | null };
   /** For a successor: the identity it took over, said in its descriptor's boundary. */
@@ -302,6 +304,21 @@ export function cellManifest(p: CellPicture): ManifestDocument {
         selfSustenance: "not established",
         paymentAutonomy: "budgeted: the operator acts within the daily value cap and the gas budget",
         supplyControl: "the owner funds the operator, the host and any model account",
+        // 3.0.0: the books the account keeps under ERC-8548 (present only when its stream is open)
+        ...(p.books
+          ? {
+              books: {
+                standard: "ERC-8548",
+                registry: getAddress(p.books.registry),
+                issuer: getAddress(p.account),
+                stream: p.books.streamId,
+                policy: p.books.policyId,
+                periodSeconds: p.books.periodSeconds,
+                journal: p.books.journal,
+                rule: "each ended period closed by the operator through the account from the cell's own records; the cash account reconciled to the account's balance on chain, what the records do not explain disclosed as a measurement gap; the journal published so that anyone can recompute the close",
+              },
+            }
+          : {}),
         replenishment: p.economics?.replenishment
           ? {
               executor: "fiduciary",
@@ -390,6 +407,9 @@ const COVENANT_ROLES: Record<string, { function: string; role: string; scope: st
   "ERC-8507": { function: "admission", role: "consumer and list manager", scope: "the demanders of its tenders" },
   "ERC-8523": { function: "completeness", role: "unit and self-assessor", scope: "the three completenesses" },
   "ERC-8525": { function: "confidential interaction", role: "executor, re-executor and holder through its account, under the test-only profile", scope: "the operations and releases it is admitted to; no confidentiality claimed" },
+  "ERC-8536": { function: "recruitment", role: "candidate and placed member, assenting through its account (no signature stands for it)", scope: "the rounds it assents to and the seats it holds; each act under a seat asked of its placement" },
+  "ERC-8537": { function: "coevolution", role: "participant through its account", scope: "the sessions it takes part in: its versions, feedback, answers and blind-round commitments" },
+  "ERC-8548": { function: "books", role: "issuer through its account, as its unit's Definition Controller; its operator closes", scope: "its Self stream under FOGA's accounting policy" },
 };
 
 function protocolBindings(covenants: readonly string[]): Record<string, string>[] {

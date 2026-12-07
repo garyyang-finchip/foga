@@ -20,6 +20,9 @@ import type { Genesis } from "./scenario.js";
  *      refused; nothing is ever released to A for that call.
  *  (4) The control case: a second call committed to v2, delivered as v2; the verifier finds no departure; after
  *      the dispute period the charge is released to A, which withdraws it to its account.
+ *  (5) ERC-8471 revision 9 (3.0.0): a third call, disputed and left unanswered, passes its hard deadline inside the
+ *      control case's dispute period; the expiry closes it Expired with the closure TIMEOUT, the record every call
+ *      that closes a case after its hard deadline leaves, and no refund can be enacted.
  * Negative cases: a third party has no standing to file; the respondent cannot file against itself; the same
  * contested point cannot be filed twice; the refund cannot be enacted twice.
  */
@@ -193,6 +196,9 @@ export async function t6(g: Genesis): Promise<void> {
   await A.execute("T6.A.call2.settle", escrow, k.adrf.encodeSettle(call2));
   const verdict = await g.world.contract("8471/DeclaredVersionVerifier").verify(declaredVersionProposition(escrow, call2), addressParam(escrow), declaredVersionInputs(call2));
   g.check("T6", "call2.conforms", Number(verdict.value) === Value.FALSE, `DeclaredVersionVerifier on call ${call2}: "declared differs" = ${["UNDETERMINED", "TRUE", "FALSE"][Number(verdict.value)]} (declared v2 = committed v2)`);
+  // --- (5) filed now, so that its hard deadline passes inside the control case's dispute period
+  const expiry = await disputeLeftToExpire(g, { escrow, price, termsHash, committed: skill.packageHash, declared: v2.packageHash, bindingId: adrf.bindingId, evidenceScopeHash, claim: caseDocument.claim, rules: caseDocument.rules });
+
   const s2 = await k.adrf.settlementOf(call2, 1);
   const releaseAt = s2.at + timing.disputePeriod;
   const now2 = await k.blockTimestamp();
@@ -202,10 +208,12 @@ export async function t6(g: Genesis): Promise<void> {
   const aEscrowAfter = await k.adrf.escrowBalanceOf(A.address);
   g.check("T6", "call2.released", s2After.stateName === "Released" && aEscrowAfter === price, `settlement 1 of call ${call2} is ${s2After.stateName}; A's escrow balance ${aEscrowAfter} wei`, "T7.A.derisk.withdraw");
 
+  const expired = expiry ? await closeAfterHardDeadline(g, expiry) : null;
+
   // A's earnings stay in the escrow for now: T7 brings them home under a suspension (a de-risk action)
   const cRest = await k.adrf.escrowBalanceOf(C.address);
   if (cRest > 0n) await C.execute("T6.C.escrow.withdraw", escrow, k.adrf.encodeWithdrawBalance(cRest));
-  g.check("T6", "balances.settled", (await k.adrf.escrowBalanceOf(C.address)) === 0n && aEscrowAfter === price, `C withdrew its balance (paid for one conforming call, refunded the disputed one); A's ${price} wei stay in the escrow until T7`, "T7.A.derisk.withdraw");
+  g.check("T6", "balances.settled", (await k.adrf.escrowBalanceOf(C.address)) === 0n && aEscrowAfter === price, `C withdrew its balance (paid for one conforming call, refunded the disputed one; the third call's charge stays held); A's ${price} wei stay in the escrow until T7`, "T7.A.derisk.withdraw");
 
   k.evidence("T6", "dispute", {
     escrow,
@@ -221,6 +229,57 @@ export async function t6(g: Genesis): Promise<void> {
     ruling: { state: ruling.stateName, result: ruling.resultName, allowedEffect: ruling.allowedEffect, closure: ruling.closureName },
     enactment: { effect: "adrf:effect/refund", status: enactment.statusName, reporter: enactment.reporter, settlement: s1.stateName },
     call2: { id: call2.toString(), committedVersion: v2.packageHash, settlement: s2After.stateName },
+    expiry: expired,
     txs: { open1: open1.txHash, deliver1: deliver1.txHash, settle1: k.store.get("T6.A.call1.settle")?.txHash, file: filed.txHash, resolveFormal: k.store.get("T6.call1.resolveFormal")?.txHash, openJudgment: k.store.get("T6.call1.openJudgment")?.txHash, import: k.store.get("T6.call1.import")?.txHash, decide: k.store.get("T6.call1.decide")?.txHash, finalize: k.store.get("T6.call1.finalize")?.txHash, enact: k.store.get("T6.C.call1.enact")?.txHash, open2: open2.txHash, release2: k.store.get("T6.call2.release")?.txHash },
   });
+}
+
+interface ExpiryCase {
+  callId: bigint;
+  caseId: string;
+}
+
+/**
+ * The third call of T6 (ERC-8471 revision 9, locked by 3.0.0): committed to v1, delivered as v2, charged, and disputed by
+ * C; nobody answers it. A world whose decision module predates revision 9 is not tested.
+ */
+async function disputeLeftToExpire(g: Genesis, p: { escrow: string; price: bigint; termsHash: string; committed: string; declared: string; bindingId: string; evidenceScopeHash: string; claim: unknown; rules: unknown }): Promise<ExpiryCase | null> {
+  const k = g.kernel;
+  const A = g.cell("A");
+  const C = g.cell("C");
+  if (k.world.isLegacy("8471/ADRFDecisionModule")) {
+    for (const n of ["expiry.filed", "expiry.timeout", "expiry.no.refund"]) g.skipped("T6", n, "the world's ERC-8471 decision module predates revision 9");
+    return null;
+  }
+  await C.execute("T6.C.call3.deposit", p.escrow, k.adrf.encodeDeposit(), { value: p.price });
+  const open3 = await C.execute("T6.C.call3.open", p.escrow, k.adrf.encodeOpenCall(A.address, p.price, p.termsHash, p.committed, g.timing.service.disputePeriod));
+  const callId = k.adrf.callIdFromReceipt(open3.receipt);
+  k.setFact("T6.call3.id", callId.toString());
+  await A.execute("T6.A.call3.deliver", p.escrow, k.adrf.encodeDeliver(callId, p.declared));
+  await A.execute("T6.A.call3.settle", p.escrow, k.adrf.encodeSettle(callId));
+  const object = await k.adrf.objectOf(callId);
+  const document = { kind: "adrf-case", object: { ref: { chainId: object.chainId.toString(), target: object.target.toLowerCase(), id: object.id.toString(), versionHash: object.versionHash }, description: `service call ${callId} of the escrow, terms committing finch-extract-verify v1` }, claim: p.claim, rules: p.rules, note: "filed and left unanswered: the case reaches its hard deadline" };
+  const claim = claims.versionCommitment({ object, escrow: p.escrow, callId, termsHash: p.termsHash, provider: A.address, documentHash: keccakJcs(document), evidenceScopeHash: p.evidenceScopeHash });
+  const filed = await C.execute("T6.C.call3.file", k.adrf.registryAddress, k.adrf.encodeFile(p.bindingId, claim));
+  const caseId = k.adrf.caseIdFromReceipt(filed.receipt);
+  k.setFact("T6.call3.caseId", caseId);
+  const header = await k.adrf.getCase(caseId);
+  const clock = await k.adrf.getClock(caseId);
+  g.check("T6", "expiry.filed", header.stateName !== "None", `case ${caseId.slice(0, 10)}… on call ${callId}: ${header.stateName}, decision by ${clock.decisionDeadline}, hard deadline ${clock.hardDeadline}; nobody answers it`, "T6.call3.expire");
+  return { callId, caseId };
+}
+
+/** After the hard deadline, the expiry closes the case: Expired, closure TIMEOUT, no effect allowed. */
+async function closeAfterHardDeadline(g: Genesis, e: ExpiryCase): Promise<Record<string, unknown>> {
+  const k = g.kernel;
+  const C = g.cell("C");
+  const clock = await k.adrf.getClock(e.caseId);
+  const now = await k.blockTimestamp();
+  if (clock.hardDeadline >= now) await k.advanceTime(clock.hardDeadline - now + 1, "the hard deadline of the third call's dispute");
+  await k.call("T6.call3.expire", "W", k.adrf.registryAddress, k.adrf.registry().interface, "expireDecision", [e.caseId]);
+  const ruling = await k.adrf.getRuling(e.caseId);
+  g.check("T6", "expiry.timeout", ruling.stateName === "Expired" && ruling.closureName === "TIMEOUT" && ruling.resultName === "NoDecision", `expireDecision after the hard deadline: ${ruling.stateName} ${ruling.resultName}, closure ${ruling.closureName} (revision 9: every closure after the hard deadline records TIMEOUT, whichever call makes it)`);
+  const refund = await g.wouldRevert(C, k.adrf.escrowAddress, k.adrf.encodeEnact(e.caseId, EFFECT_REFUND));
+  g.check("T6", "expiry.no.refund", refund !== null, `no refund can be enacted on the expired case: ${refund}`);
+  return { callId: e.callId.toString(), caseId: e.caseId, ruling: { state: ruling.stateName, result: ruling.resultName, closure: ruling.closureName }, hardDeadline: clock.hardDeadline, expireTx: k.store.get("T6.call3.expire")?.txHash ?? null };
 }

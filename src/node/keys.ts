@@ -3,7 +3,7 @@ import { Wallet, isHexString } from "ethers";
 
 /**
  * The one key a running node holds: its cell's operator key, and nothing else (design memo, Phase 3, key
- * isolation). The genesis derives twelve roles from one phrase because it plays every part; a node plays one, and
+ * isolation). The genesis derives thirteen roles from one phrase because it plays every part; a node plays one, and
  * the process that signs for the public must not be able to derive the owner, the guardian or the treasury. So
  * the node reads its key from FOGA_OPERATOR_KEY (the hex key) or FOGA_OPERATOR_KEY_FILE (a file holding it, readable
  * by its user alone) and refuses to start when its environment also carries a phrase, a deployer key or any

@@ -2,6 +2,7 @@ import { getAddress } from "ethers";
 import { computeEconomics, ethOf, type DeclaredCost, type EconomicsInput, type EconomicsReport, type InferenceModelInput, type ReplenishmentExecution, type ReplenishmentRules } from "../core/economics.js";
 import type { ActStep } from "../tools/types.js";
 import { COMPLETENESS_FACTS, keepDocument, type UnitFact } from "./completeness.js";
+import { latestCloseReference, streamFact } from "./ledger.js";
 import { meteredRequests, priceOf, seriesFacts, type MeteredRequest } from "./inference.js";
 import { modelIdentity, publicModelName } from "./model/identity.js";
 import type { Node } from "./node.js";
@@ -111,7 +112,17 @@ export async function economicsInput(node: Node, o: { asOf?: number } = {}): Pro
 }
 
 export async function economicsReport(node: Node, o: { asOf?: number } = {}): Promise<EconomicsReport> {
-  return computeEconomics(await economicsInput(node, o));
+  const report = computeEconomics(await economicsInput(node, o));
+  // the close of the cell's books it rests on (ERC-8548, D5), when the cell keeps them
+  if (!node.kernel.books.available) return report;
+  const stream = streamFact(node);
+  const reference = latestCloseReference(node);
+  const note = !stream
+    ? "the cell keeps no books yet (foga cell extend --covenants 8548 opens them)"
+    : reference
+      ? "the latest close of the cell's books: its journal recomputes it, and the figures above are the window's, not the period's"
+      : `the books are open (stream ${stream.streamId}); no period has been closed yet`;
+  return { ...report, books: { reference, note } };
 }
 
 /** Compute the report and keep it where the node serves it (/documents/completeness/economics.json); its locator. */

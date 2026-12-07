@@ -14,6 +14,7 @@ import { declareAtBirth, geoAvailable, nodeScopeGroups } from "./geo.js";
 import { keepProfile, profilePlan, recordProfile } from "./confidential.js";
 import { freezePlan, recordRegistration, registrationPlan, registrationSteps, runSteps, thawPlan, type RegistrationPlan } from "./completeness.js";
 import { enrollmentPlan, recordEnrollment } from "./meditation.js";
+import { openInput, openPlan, recordStream, streamFact, type OpenPlan } from "./ledger.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 import { version as programVersion } from "../util/version.js";
@@ -73,6 +74,8 @@ export interface InitResult {
   /** ERC-8525 (2.1.0): the test-only profile the cell declares, and whether the account registered it or found it. */
   confidential: { profileId: string; registeredBy: "account" | "earlier" } | null;
   completeness: { unitId: string; profileId: string; profileSource: string; policyId: string | null } | null;
+  /** ERC-8548 (3.0.0): the cell's books — the Self stream its account opened on its unit; null on a world without the registry. */
+  ledger: { streamId: string; openedFrom: number; periodSeconds: number } | null;
 }
 
 /**
@@ -340,7 +343,34 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     log(`  confidential: the test-only profile ${f.profileId.slice(0, 10)}… ${txHash ? "registered by the account" : `found on the registry (registered by ${f.registrant})`} — it protects nothing; no scope opened`);
   }
 
-  // 14. completeness (ERC-8523, 2.0.1; docs/completeness.md): on a world that has the registries, the owner registers the cell's
+  // 14. the books (ERC-8548, 3.0.0; docs/ledger.md): on a world that has the registry, the owner opens the cell's Self stream
+  // through the account — the account issues it as the Definition Controller of the ERC-8454 unit registered above (step 9),
+  // under FOGA's accounting policy; the operator's `ledger` pairs were opened with the account, and the node closes each
+  // period once it ended. Before the completeness registration, so the manifest committed there lists the books. The
+  // opening is fixed the first time, so a resumed init sends the same calldata.
+  let ledger: InitResult["ledger"] = null;
+  if (k.books.available && cfg.ledger.auto) {
+    const fixed = k.fact<{ openedFrom: number; periodSeconds: number; unit: { unitRegistry: string; unitId: string; unitVersion: number; boundaryHash: string }; descriptor: Record<string, unknown>; authorization: Record<string, unknown> }>("init.atb.plan");
+    let plan: OpenPlan;
+    if (fixed) plan = { refusal: null, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null };
+    else {
+      plan = await openPlan(node, address);
+      if (plan.refusal && !streamFact(node)) throw new Error(`the cell's books cannot be opened: ${plan.refusal}`);
+      if (!plan.refusal) k.setFact("init.atb.plan", { openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, unit: { unitRegistry: plan.unit!.unitRegistry, unitId: plan.unit!.unitId.toString(), unitVersion: plan.unit!.unitVersion, boundaryHash: plan.unit!.boundaryHash }, descriptor: plan.descriptor, authorization: plan.authorization });
+    }
+    const have = streamFact(node);
+    if (have) ledger = { streamId: have.streamId, openedFrom: have.openedFrom, periodSeconds: have.periodSeconds };
+    else {
+      const uris = openInput(node, plan, address);
+      const opened = await cell.execute("init.atb.open", k.books.registryAddress, k.books.encodeOpenStream(uris.input), { by: "owner" });
+      done("init.atb.open");
+      const f = await recordStream(node, plan, uris, opened, address);
+      ledger = { streamId: f.streamId, openedFrom: f.openedFrom, periodSeconds: f.periodSeconds };
+    }
+    log(`  books: stream ${ledger.streamId} opened by the account on unit ${cfg.identity.unitId} (FOGA's policy, periods of ${ledger.periodSeconds} s); the operator closes each period once it ended`);
+  }
+
+  // 15. completeness (ERC-8523, 2.0.1; docs/completeness.md): on a world that has the registries, the owner registers the cell's
   // unit — the owner is its controller, the subject is the account, its descriptor and manifest are committed — grants the
   // account the manifest scope, approves it, has it claim itself into the unit's boundary (through execute) and registers the
   // cell's own evaluation policy; the profile is the world's when its maintainer published one, the owner's otherwise
@@ -358,20 +388,20 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
     log(`  completeness: unit ${r.unitId.slice(0, 10)}… registered by the owner (manifest root ${plan.manifest.root.slice(0, 10)}…), the account inside its boundary and granted the manifest scope, profile ${r.profileId.slice(0, 10)}… (${plan.profile.source === "world" ? "the world's" : "the owner's"}), self policy ${r.policyId?.slice(0, 10) ?? "?"}…; the first self-assessment is the node's`);
   }
 
-  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, admission, geo, confidential, completeness });
+  k.evidence("init", cfg.name, { account: address, owner, operator, guardian, specId, bindingId, agentId: agentId.toString(), recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, scope: scope.names, capital: capital.toString(), maintenance, flows, admission, geo, confidential, completeness, ledger });
   const state = await k.aid.stateName(address);
   const status = await cell.status();
   log(`  born: agent ${agentId}, anchor ${state}, binding ${status.verdictName}, record ${recordId.slice(0, 10)}…, unit ${unitId}`);
   if (state !== "ACTIVE" || status.verdictName !== "Satisfied") throw new Error(`the cell was born but is not ready: anchor ${state}, binding ${status.verdictName} [${status.reasonNames.join(",")}]`);
   // the end of the birth, on record: a join that finds the account later asks for this before it calls the cell born
   k.setFact(INIT_COMPLETE_FACT, { account: address, agentId: agentId.toString(), program: programVersion, at: new Date().toISOString() });
-  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, admission, geo, confidential, completeness };
+  return { account: address, agentId: agentId.toString(), bindingId, recordId, unitId: unitId.toString(), documentDigest: commitment2.digest, specId, operations, maintenance, flows, admission, geo, confidential, completeness, ledger };
 }
 
 /**
  * The owner's FOGA cell specification on this chain, with every version this build knows present: version 1 registered when
  * the owner never published (an owner who did adopts it by its content hash), versions 2 and 3 published under it in order
- * when missing. Returns the specification id and the content hash of this build's version (FOGA-Cell-v3 since 2.1.0).
+ * when missing. Returns the specification id and the content hash of this build's version (FOGA-Cell-v4 since 3.0.0).
  * Shared by the birth, the migration and `spec_adopt`.
  */
 export async function ensureCellSpecification(node: Node, owner: string, ownerSigner: string, log: (line: string) => void, done: (key: string) => void = () => {}): Promise<{ specId: string; contentHash: string; v1ContentHash: string; registered: boolean; published: boolean }> {

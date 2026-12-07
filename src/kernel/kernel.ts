@@ -15,6 +15,9 @@ import { Geo } from "../core/geof.js";
 import { KYA } from "../core/kya.js";
 import { Skills } from "../core/skills.js";
 import { Swarms } from "../core/swarm.js";
+import { Recruitment } from "../core/str.js";
+import { Coevolution, COEV_INTERFACE_KEY } from "../core/coevolution.js";
+import { Books } from "../core/ledger.js";
 import { Tenders } from "../core/tenders.js";
 import { Units } from "../core/units.js";
 import { World } from "../core/world.js";
@@ -71,6 +74,12 @@ export class Kernel {
   readonly aito: Aito;
   /** ERC-8525 confidential interactions (the registry, the ledger, the grant authorizer); `fheif.available` says whether this world has all three. */
   readonly fheif: Fheif;
+  /** ERC-8536 recruitment (the registry, the swarm placement adapter, the task source); `str.available` says whether this world has them (3.0.0). */
+  readonly str: Recruitment;
+  /** ERC-8537 coevolution (the router and its modules); `coev.available` says whether this world has it (3.0.0). */
+  readonly coev: Coevolution;
+  /** ERC-8548 books (the registry and the journal); `books.available` says whether this world has the registry (3.0.0). */
+  readonly books: Books;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -106,6 +115,9 @@ export class Kernel {
     this.geo = new Geo(world);
     this.aito = new Aito(world);
     this.fheif = new Fheif(world);
+    this.str = new Recruitment(world);
+    this.coev = new Coevolution(world);
+    this.books = new Books(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;
       try {
@@ -115,7 +127,7 @@ export class Kernel {
       }
     }
     this.tx.decoder.add(world.ifaceOf("foga:FogaCellAccount"), "foga:FogaCellAccount");
-    for (const key of ["swarm-ai-framework:SwarmAccount", "swarm-ai-framework:SwarmDecisionAdapter", "swarm-ai-framework:CompositeEligibility", "swarm-ai-framework:AssertionLevelEligibility", "acd-framework:ACDFTaskTenderAdapter", "kya-standard:Groth16KYAVerifierAdapter", "foga:Groth16PredicateKYAVerifierAdapter", "ai-dispute-resolution:ADRFErrors", "ai-dispute-resolution:IADRFDisputeRegistry", "ai-dispute-resolution:ADRFACDFBridge"]) {
+    for (const key of ["swarm-ai-framework:SwarmAccount", "swarm-ai-framework:SwarmDecisionAdapter", "swarm-ai-framework:CompositeEligibility", "swarm-ai-framework:AssertionLevelEligibility", "acd-framework:ACDFTaskTenderAdapter", "kya-standard:Groth16KYAVerifierAdapter", "foga:Groth16PredicateKYAVerifierAdapter", "ai-dispute-resolution:ADRFErrors", "ai-dispute-resolution:IADRFDisputeRegistry", "ai-dispute-resolution:ADRFACDFBridge", COEV_INTERFACE_KEY, "agent-coevolution:ICoevolutionErrors", "swarm-task-recruitment:STRErrors", "agent-trial-balance:ATBErrors", "foga:FogaSwarmAdmission"]) {
       try {
         this.tx.decoder.add(world.ifaceOf(key), key);
       } catch {

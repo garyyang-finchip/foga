@@ -8,6 +8,9 @@ import { AMM_CONTRACT, AMM_INTERFACE_ID } from "../core/amm.js";
 import { loadBundle } from "../bundle/load.js";
 import { interfaceIdAt, legacyGenerationOf } from "../bundle/legacy.js";
 import { FHEIF, FHEIF_INTERFACE_IDS } from "../core/fheif.js";
+import { ATB, ATB_INTERFACE_IDS } from "../core/atb.js";
+import { COEV, COEV_INTERFACE_IDS } from "../core/coevolution.js";
+import { STR, STR_INTERFACE_IDS } from "../core/str.js";
 import { GEOF, GEOF_INTERFACE_IDS } from "../core/geof.js";
 import { chainById, packagedWorld } from "../core/chains.js";
 import { PinnedProvider } from "../kernel/provider.js";
@@ -108,6 +111,46 @@ export const EXTENSIONS: Record<string, Extension> = {
       { id: FHEIF.registry, bundleKey: "fhe-interaction-framework:FHEIFRegistry", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFRegistry },
       { id: FHEIF.ledger, bundleKey: "fhe-interaction-framework:FHEIFLedger", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFLedger },
       { id: FHEIF.authorizer, bundleKey: "fhe-interaction-framework:FHEIFGrantAuthorizer", interfaceId: FHEIF_INTERFACE_IDS.IFHEIFAuthorizer },
+    ],
+  },
+  // 3.0.0: the three covenants of FOGA-Cell-v4; every contract is a world contract (the per-round modules are not)
+  "8536": {
+    title: "ERC-8536 Swarm Task Recruitment",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: STR.registry, bundleKey: "swarm-task-recruitment:RecruitmentRegistry", interfaceId: STR_INTERFACE_IDS.IRecruitmentRegistry },
+      { id: STR.adapter, bundleKey: "swarm-task-recruitment:SwarmPlacementAdapter", interfaceId: STR_INTERFACE_IDS.IPlacementSink },
+      { id: STR.taskSource, bundleKey: "swarm-task-recruitment:TaskTenderSource", interfaceId: STR_INTERFACE_IDS.IObligationSource },
+      { id: STR.bidSelection, bundleKey: "swarm-task-recruitment:AscendingBidSelection", interfaceId: STR_INTERFACE_IDS.ISelectionModule },
+      // linked into the registry
+      { id: STR.placementLib, bundleKey: "swarm-task-recruitment:PlacementLib", interfaceId: null, optional: true },
+    ],
+  },
+  "8537": {
+    title: "ERC-8537 Agent Coevolution",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: COEV.registry, bundleKey: "agent-coevolution:AgentCoevolutionRegistry", interfaceId: COEV_INTERFACE_IDS.IAgentCoevolution },
+      // the router's modules answer no ERC-165 of their own
+      { id: COEV.session, bundleKey: "agent-coevolution:SessionModule", interfaceId: null },
+      { id: COEV.candidate, bundleKey: "agent-coevolution:CandidateModule", interfaceId: null },
+      { id: COEV.statement, bundleKey: "agent-coevolution:StatementModule", interfaceId: null },
+      { id: COEV.view, bundleKey: "agent-coevolution:ViewModule", interfaceId: null },
+    ],
+  },
+  "8548": {
+    title: "ERC-8548 Agent Trial Balance",
+    single: null,
+    flows: false,
+    contracts: [
+      { id: ATB.registry, bundleKey: "agent-trial-balance:ATBRegistry", interfaceId: ATB_INTERFACE_IDS.IATBRegistry },
+      { id: ATB.journal, bundleKey: "agent-trial-balance:ATBJournal", interfaceId: ATB_INTERFACE_IDS.IATBJournal },
+      // linked into the registry and the journal
+      { id: ATB.registryLogic, bundleKey: "agent-trial-balance:ATBRegistryLogic", interfaceId: null, optional: true },
+      { id: ATB.posting, bundleKey: "agent-trial-balance:ATBJournalPosting", interfaceId: null, optional: true },
+      { id: ATB.sealing, bundleKey: "agent-trial-balance:ATBJournalSealing", interfaceId: null, optional: true },
     ],
   },
 };

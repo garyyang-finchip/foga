@@ -13,12 +13,12 @@ import { attachWorld, deployWorld, loadWorldConfig, missingPlanSteps } from "./w
 import { isWorldUrl, resolveWorldSource } from "./world/source.js";
 import { loadBundle } from "./bundle/load.js";
 
-const USAGE = `foga — Finch OG Agent toolchain (Phase 1 world layer; Phase 2 cells and the genesis T0-T11, local and public chains; Phase 3 a cell as a node)
+const USAGE = `foga — Finch OG Agent toolchain (Phase 1 world layer; Phase 2 cells and the genesis T0-T12, local and public chains; Phase 3 a cell as a node)
 
 usage:
   foga vendor sync [--only <repo,repo>]          fetch the locked upstream sources into vendor/
   foga vendor verify                             check vendor/ against vendor/LOCK.json
-  foga build [--verify] [--solc-dir <dir>]       compile the twelve reference implementations into artifacts/bundle.json
+  foga build [--verify] [--solc-dir <dir>]       compile the reference implementations into artifacts/bundle.json
   foga world deploy --world <config.json> [--rpc <url>] [--out <file>] [--resume] [--gas-multiplier <x>] [--allow-chain-mismatch] [--no-flows]
                                                  deploy-mode config: the whole stack; attach-mode config: attach what it
                                                  lists and deploy the reference contracts it does not (deployer = W);
@@ -48,7 +48,7 @@ usage:
                                                  the Loop D verdicts from a run's evidence (beside layer 5 when --world is given; alone otherwise)
   foga probe relay-script                        print a dependency-free node script that runs a probe plan
   foga genesis preflight --world <world.json | https://…> [--rpc <url>]   check RPC, keys, balances against the floors, escrow admin, proving material; sends nothing
-  foga genesis run --world <world.json | https://…> [--rpc <url>] [--until T0..T11] [--store <file.sqlite>] [--out <evidence.json>]
+  foga genesis run --world <world.json | https://…> [--rpc <url>] [--until T0..T12] [--store <file.sqlite>] [--out <evidence.json>]
                    [--zk auto|require|skip] [--crash-after <opKey>] [--crash-before <opKey>]
                                                  run the genesis scenario (idempotent; re-run to resume)
   foga genesis status --world <world.json> [--store <file.sqlite>]    list the operations the store holds
@@ -63,7 +63,7 @@ usage:
                                                  documents on chain, the node served (or run with a model); resumable, in ~/.foga/cells/<network>/<name>, never cleared.
                                                  --world takes a path or an https:// URL of a published address book (fetched once, kept in ~/.foga/worlds/): a
                                                  world on a chain FOGA's table does not know is joined with --world <url> --rpc <that chain's rpc>
-  foga demo [--port <n>] [--keep] [--genesis <T0..T11>]   start anvil, deploy the local world, run the doctor (and the genesis)
+  foga demo [--port <n>] [--keep] [--genesis <T0..T12>]   start anvil, deploy the local world, run the doctor (and the genesis)
   foga demo --loop-d [--model stub|endpoint|external] [--protocol chat-completions|messages --endpoint <url> --model-name <name>] [--seed <n>] [--no-recovery] [--port <n>] [--keep]
                                                  the above, then Loop D: a new cell born, a demander minting cases a-g, the node with a model (or served for an
                                                  outside agent), the recovery drill, the guardian's suspension; evidence to deployments/loop-d.local.json, judged by the doctor
@@ -112,7 +112,7 @@ environment:
   FOGA_SOLC_DIR   directory with solc-<version> static binaries (offline builds; otherwise forge downloads solc)
   FOGA_FOUNDRY_DIR  directory holding anvil (scripts/install-foundry.sh: the static Foundry build for older Linux)
   FOGA_RPC_URL    default RPC for doctor and genesis (world configs may name their own variable, e.g. SEPOLIA_RPC_URL)
-  FOGA_MNEMONIC   the 12-word phrase the twelve genesis roles are derived from on non-anvil chains (role i at m/44'/60'/0'/0/i;
+  FOGA_MNEMONIC   the 12-word phrase the thirteen genesis roles are derived from on non-anvil chains (role i at m/44'/60'/0'/0/i;
                   W = account 0 is also the world deployer); FOGA_MNEMONIC_FILE names a file holding it instead
   FOGA_KEY_<ROLE>   overrides one role's key (W, G, OWNER_A, OPERATOR_A, ..., E, J1, J2, J3); anvil derives all of them
   FOGA_DEPLOYER_PK  deployer key for world deploy when it is not W of the phrase (worlds/local.json falls back to anvil account #0)
@@ -233,6 +233,21 @@ async function main(): Promise<void> {
   if (group === "confidential") {
     const { confidentialCommand } = await import("./cli-cell.js");
     await confidentialCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "ledger") {
+    const { ledgerCommand } = await import("./cli-cell.js");
+    await ledgerCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "recruitment") {
+    const { recruitmentCommand } = await import("./cli-cell.js");
+    await recruitmentCommand(cmd, positional.slice(2), flags);
+    return;
+  }
+  if (group === "coev") {
+    const { coevCommand } = await import("./cli-cell.js");
+    await coevCommand(cmd, positional.slice(2), flags);
     return;
   }
 

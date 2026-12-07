@@ -13,7 +13,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential" | "recruitment-member" | "recruitment-coordinator" | "coevolution" | "coevolution-host" | "ledger";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -138,10 +138,66 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8525/FHEIFLedger", fn: "recordEvidence(bytes32,bytes32,bytes32,bytes32,string)" },
     { contract: "8525/FHEIFLedger", fn: "attestRelease(bytes32)" },
   ],
+  // ERC-8536 (3.0.0): a candidate's part in a recruitment — its assent to a round's terms, withdrawn while it may be — and
+  // the swarm-side application it makes itself before (D8: the account applies and assents; no operator signature stands
+  // for it). The recruiter's part: the call, its rounds, the module's selection, the deliveries and the response duty, and
+  // the authorization of a call in the placement adapter of a swarm it initiated.
+  "recruitment-member": [
+    { contract: "8536/RecruitmentRegistry", fn: "assent" },
+    { contract: "8536/RecruitmentRegistry", fn: "withdraw(bytes32)" },
+    { contract: "8447/SwarmRegistry", fn: "applyToJoin" },
+    // the bonded declaration a role's eligibility may ask of a candidate before its delivery (ERC-8447 revision 2.5)
+    { contract: "8447/ERC8004Eligibility", fn: "declareAgent" },
+  ],
+  "recruitment-coordinator": [
+    { contract: "8536/RecruitmentRegistry", fn: "openCall" },
+    { contract: "8536/RecruitmentRegistry", fn: "retireCall(bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "openRound" },
+    { contract: "8536/RecruitmentRegistry", fn: "closeIntake(bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "selectByModule(bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "deliver(bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "closeRound(bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "reportLapse(bytes32,bytes32,bytes32)" },
+    { contract: "8536/RecruitmentRegistry", fn: "cureLapse(bytes32,bytes32)" },
+    { contract: "8536/SwarmPlacementAdapter", fn: "setCallAuthorization" },
+  ],
+  // ERC-8537 (3.0.0): what a participant records in a coevolution session, through its account — its blind-round
+  // commitment and reveal, its versions with their lineage and provenance, feedback and the answers to feedback on its
+  // own versions (the registry checks the session's roles; the allow-list only opens the calls). A node's cell holds this
+  // part alone.
+  coevolution: [
+    { contract: "8537/AgentCoevolutionRegistry", fn: "commitSeed", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "revealSeed", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "submitCandidate", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "fileFeedback", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "respond", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "declareProvenance", iface: "agent-coevolution:IAgentCoevolution" },
+  ],
+  // The host's, the reviewer's and the selector's part: the session opened, its roles and objective, its rounds, the
+  // intake closed, the reviews, the selections and their withdrawal, the outcome, the close (the genesis's in 3.0.0).
+  "coevolution-host": [
+    { contract: "8537/AgentCoevolutionRegistry", fn: "openSession", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "grantRoles", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "revokeRoles", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "setObjective", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "advanceRound", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "closeIntake", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "review", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "select", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "withdrawSelection", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "reportOutcome", iface: "agent-coevolution:IAgentCoevolution" },
+    { contract: "8537/AgentCoevolutionRegistry", fn: "closeSession", iface: "agent-coevolution:IAgentCoevolution" },
+  ],
+  // ERC-8548 (3.0.0): the close of each period of the cell's own stream, which its operator sends through the account (D1:
+  // the account is the issuer; opening the stream is the owner's act), and the reviews the cell records of others' closes.
+  ledger: [
+    { contract: "8548/ATBRegistry", fn: "closePeriod" },
+    { contract: "8548/ATBRegistry", fn: "review" },
+  ],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger", "recruitment-member": "8536/RecruitmentRegistry", "recruitment-coordinator": "8536/RecruitmentRegistry", coevolution: "8537/AgentCoevolutionRegistry", "coevolution-host": "8537/AgentCoevolutionRegistry", ledger: "8548/ATBRegistry" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
@@ -149,7 +205,7 @@ export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenan
  * `discovery` (ERC-8501, 2.0.3) joins a node's groups when the cell declares its object record (node/geo.ts,
  * `nodeScopeGroups`), so a cell that does not declare neither holds nor names the pair.
  */
-export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-provider", "labour", "demander", "service-provider", "maintenance", "flows", "completeness"];
+export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-provider", "labour", "demander", "service-provider", "maintenance", "flows", "completeness", "recruitment-member", "coevolution", "ledger"];
 
 /**
  * The groups each genesis cell plays. A-prime (T9) takes the successor's groups: identity and what it inherits by

@@ -57,7 +57,7 @@ export interface JoinOptions {
   run?: "stub" | "model" | null;
   /** Wait for the identity to be funded (default true); false fails at once with the funding message. */
   wait?: boolean;
-  /** The balance the identity needs before the birth is attempted (default 0.03 ETH on a public chain, 0 on anvil). */
+  /** The balance the identity needs before the birth is attempted (default 0.04 ETH on a public chain since 3.0.0, 0 on anvil). */
   minWei?: bigint;
   /** Working capital the owner gives the account at birth (the kernel's default when absent). */
   capitalWei?: bigint;
@@ -90,8 +90,8 @@ export const JOIN_MARKER = "join.json";
 export const DEFAULT_SKILLS = ["foga-probe", "finch-extract-verify"];
 /** The stub's daily call cap: free, so effectively none (one tick a block for a month). */
 export const STUB_DAILY_CALLS = 1_000_000;
-const PUBLIC_MIN = parseEther("0.03");
-const PUBLIC_COMFORTABLE = parseEther("0.05");
+const PUBLIC_MIN = parseEther("0.04");
+const PUBLIC_COMFORTABLE = parseEther("0.06");
 
 export function fogaHome(): string {
   return process.env.FOGA_HOME ?? join(homedir(), ".foga");

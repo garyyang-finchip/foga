@@ -29,7 +29,8 @@ export interface CheckResult {
 export interface DoctorReport {
   schema: "foga.doctor-report/1";
   at: string;
-  world: { worldId: string; name: string; network: string; chainId: number; mode: string; bundleHash: string | null };
+  /** `generations` (3.0.0): the world's contract entries per lock generation they were written under ("before 2.1.3" without one). */
+  world: { worldId: string; name: string; network: string; chainId: number; mode: string; bundleHash: string | null; generations?: Record<string, number> };
   /** `rpc`: the endpoint by its scheme and host (2.1.4, util/rpc.ts): a report is pasted and committed, a key must not travel with it. */
   source: { rpc: string; collectedAt: string; mode: "live" | "replay" };
   chain: { chainId: number | null; blockNumber: number | null };
@@ -38,6 +39,8 @@ export interface DoctorReport {
   results: CheckResult[];
   readouts: { subject: string; fn: string; value: string }[];
   summary: Record<Verdict, number>;
+  /** 3.0.0: the Fail lines that are known — an entry deployed from another revision than the locked source (`deployedRevision`). */
+  knownFails?: string[];
   perContract: Record<string, { address: string; layer1: Verdict; layer2: Verdict; layer3: Verdict; layer4: Verdict }>;
 }
 
@@ -211,7 +214,35 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
         detail: (l3 === "Fail" ? (entry.deployedRevision ? `known: deployed from ${entry.deployedRevision}; bundle is built from the locked commit` : "runtime code differs from the locked build") : `${art.runtimeCodeSize} bytes, ${art.compiler}`) + legacyNote,
       });
     }
-    perContract[id] = { address, layer1: l1, layer2: l2, layer3: l3, layer4: "NotApplicable" };
+    // layer 4, linking: the runtime identity masks the link slots, so what each slot holds is checked here — the address
+    // of the library of that name in this world (a registry calling another library than the world lists is miswired)
+    let l4: Verdict = "NotApplicable";
+    if (art && code !== "0x") {
+      for (const libs of Object.values(art.deployedLinkReferences ?? {})) {
+        for (const [lib, refs] of Object.entries(libs)) {
+          const linked = [...new Set(refs.map((ref) => "0x" + code.slice(2 + ref.start * 2, 2 + (ref.start + ref.length) * 2).toLowerCase()))];
+          const libEntry = Object.entries(world.contracts).find(([, c]) => c.bundleKey === `${art.repo}:${lib}`);
+          const recorded = entry.libraries?.[lib]?.toLowerCase();
+          const listed = libEntry?.[1].address.toLowerCase();
+          if (!listed) {
+            results.push({ layer: 4, subject: id, check: `linked(${lib})`, verdict: "NotApplicable", actual: linked.join(", "), detail: `this world lists no ${lib}; the ${refs.length} link slot(s) hold ${linked.join(", ")}` });
+            continue;
+          }
+          const v: Verdict = linked.length === 1 && linked[0] === listed && (!recorded || recorded === listed) ? "Pass" : "Fail";
+          results.push({
+            layer: 4,
+            subject: id,
+            check: `linked(${lib})`,
+            verdict: v,
+            expected: listed,
+            actual: linked.join(", "),
+            detail: v === "Pass" ? `all ${refs.length} link slot(s) hold ${libEntry![0]}` : recorded && recorded !== listed ? `the world file records ${recorded} as linked at deployment but lists ${listed} as ${libEntry![0]}` : `the link slot(s) hold ${linked.join(", ")}, not ${libEntry![0]} (${listed})`,
+          });
+          l4 = worst(l4 === "NotApplicable" ? v : l4, v);
+        }
+      }
+    }
+    perContract[id] = { address, layer1: l1, layer2: l2, layer3: l3, layer4: l4 };
   }
 
   for (const check of WIRING_CHECKS) {
@@ -308,7 +339,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     const sameWorld = genesis.worldId === world.worldId && genesis.chainId === world.chainId;
     results.push({ layer: 5, subject: "genesis", check: "evidence", verdict: sameWorld ? "Pass" : "Fail", expected: `${world.worldId} (chain ${world.chainId})`, actual: `${genesis.worldId} (chain ${genesis.chainId}), until ${genesis.until}, ${genesis.summary.checks} checks, ${genesis.summary.failed} failed, ran ${genesis.ranAt}`, detail: sameWorld ? undefined : "the evidence was produced on another world; layer-5 verdicts below are not about this world" });
     for (const v of semanticVerdicts(genesis, [...ercs].sort())) {
-      results.push({ layer: 5, subject: `ERC-${v.erc}`, check: "semantic validation", verdict: sameWorld ? v.verdict : "Unknown", expected: "every genesis check that exercises the standard passes", actual: `${v.passed} pass, ${v.failed} fail, ${v.skipped} skipped`, detail: v.detail });
+      results.push({ layer: 5, subject: `ERC-${v.erc}`, check: "semantic validation", verdict: sameWorld ? v.verdict : "Unknown", expected: "every genesis check that exercises the standard passes", actual: `${v.passed} pass, ${v.failed} fail, ${v.skipped} skipped${v.knownIncompatible ? `, ${v.knownIncompatible} known incompatibility` : ""}`, detail: v.detail });
     }
   }
 
@@ -320,11 +351,14 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
 
   const summary: Record<Verdict, number> = { Pass: 0, Fail: 0, Unknown: 0, NotTested: 0, NotApplicable: 0 };
   for (const x of results) summary[x.verdict]++;
+  const knownFails = results.filter((x) => x.verdict === "Fail" && /^known:/.test(x.detail ?? "")).map((x) => `L${x.layer} ${x.subject} ${x.check}`);
+  const generations: Record<string, number> = {};
+  for (const c of Object.values(world.contracts)) generations[c.lock ?? "before 2.1.3"] = (generations[c.lock ?? "before 2.1.3"] ?? 0) + 1;
 
   return {
     schema: "foga.doctor-report/1",
     at: new Date().toISOString(),
-    world: { worldId: world.worldId, name: world.name, network: world.network, chainId: world.chainId, mode: world.mode, bundleHash: world.bundleHash },
+    world: { worldId: world.worldId, name: world.name, network: world.network, chainId: world.chainId, mode: world.mode, bundleHash: world.bundleHash, generations },
     source: { rpc: rpcLabel(probe.rpc), collectedAt: probe.at, mode },
     chain: { chainId, blockNumber },
     bundleHash: bundle.hash,
@@ -332,6 +366,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     results,
     readouts,
     summary,
+    knownFails,
     perContract,
   };
 }
@@ -376,7 +411,9 @@ export async function runDoctor(opts: DoctorOptions): Promise<{ report: DoctorRe
 function printReport(r: DoctorReport, quiet = false): void {
   const pad = (s: string, n: number) => (s.length >= n ? s + " " : s + " ".repeat(n - s.length));
   console.log(`\nfoga doctor — world ${r.world.worldId} (${r.world.network}, chain ${r.chain.chainId ?? "?"}, block ${r.chain.blockNumber ?? "?"}, ${r.source.mode} via ${r.source.rpc})`);
-  console.log(`bundle ${r.bundleHash}${r.world.bundleHash && r.world.bundleHash !== r.bundleHash ? " (world built from " + r.world.bundleHash + ")" : ""}\n`);
+  console.log(`bundle ${r.bundleHash}${r.world.bundleHash && r.world.bundleHash !== r.bundleHash ? " (world built from " + r.world.bundleHash + ")" : ""}`);
+  if (r.world.generations) console.log(`entries by lock generation: ${Object.entries(r.world.generations).sort(([a], [b]) => a.localeCompare(b)).map(([g, n]) => `${g} ${n}`).join(", ")}`);
+  console.log("");
   if (!quiet) {
     console.log(pad("contract", 34) + pad("address", 44) + pad("L1 code", 10) + pad("L2 iface", 15) + pad("L3 version", 12) + "L4 wiring");
     for (const [id, pc] of Object.entries(r.perContract)) {
@@ -404,7 +441,8 @@ function printReport(r: DoctorReport, quiet = false): void {
   }
   const loopD = r.results.filter((x) => x.layer === "D" && x.check !== "evidence");
   if (loopD.length) printLoopDRows(loopD.map((x) => ({ check: x.check, verdict: x.verdict, expected: x.expected ?? "", actual: x.actual ?? "", detail: x.detail })));
-  console.log(`\nsummary: ${Object.entries(r.summary).map(([k, v]) => `${k} ${v}`).join(", ")}${l5.every((x) => x.verdict === "NotTested") ? "; layer 5 (semantic) needs the genesis evidence: foga genesis run, then foga doctor --genesis <evidence.json>" : ""}\n`);
+  const known = r.knownFails?.length ? ` (${r.knownFails.length} of the Fail lines known: deployed from another revision than the locked source)` : "";
+  console.log(`\nsummary: ${Object.entries(r.summary).map(([k, v]) => `${k} ${v}`).join(", ")}${known}${l5.every((x) => x.verdict === "NotTested") ? "; layer 5 (semantic) needs the genesis evidence: foga genesis run, then foga doctor --genesis <evidence.json>" : ""}\n`);
 }
 
 export interface LoopDReport {

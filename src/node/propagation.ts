@@ -28,12 +28,13 @@ import { PACKAGE_NAME } from "../util/version.js";
 export const TWELVE_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419", "ERC-8434", "ERC-8436", "ERC-8444", "ERC-8447", "ERC-8454", "ERC-8468", "ERC-8471", "ERC-8489", "ERC-8490"] as const;
 
 /**
- * The covenants this program is complete over (2.1.0, FOGA-Cell-v3): the seventeen plus ERC-8004 — the twelve of 1.0.0
- * and the five of 2.0, which entered as extensions (2.0.0-2.0.5) and are part of the base set since version 3 of the cell
- * specification. The base set, not a ceiling — see `world`: a world may carry a covenant beyond it (an extension), and a
- * world that lacks one of them is incomplete, which the card and the preflight say.
+ * The covenants this program is complete over (3.0.0, FOGA-Cell-v4): the twenty plus ERC-8004 — the twelve of 1.0.0, the
+ * five of 2.0 (extensions in 2.0.0-2.0.5, part of the base set since version 3 of the cell specification) and the three of
+ * 3.0 (ERC-8536, ERC-8537, ERC-8548; part of the base set with version 4). The base set, not a ceiling — see `world`: a
+ * world may carry a covenant beyond it (an extension), and a world that lacks one of them is incomplete, which the card
+ * and the preflight say.
  */
-export const FOGA_COVENANTS = [...TWELVE_COVENANTS, "ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525"] as const;
+export const FOGA_COVENANTS = [...TWELVE_COVENANTS, "ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"] as const;
 
 export const PROPAGATION_SCHEMA = "foga.propagation/1";
 
@@ -76,7 +77,7 @@ export interface PropagationManifest {
   world: { covenants: string[]; extensions: string[]; missing: string[] };
   /**
    * The FOGA cell specification (ERC-8468) this cell operates under (1.0.0): the version its account enforces, a later
-   * version its runtime adopted when it was born before it, and the program's own — so an agent can tell a FOGA-Cell-v3
+   * version its runtime adopted when it was born before it, and the program's own — so an agent can tell a FOGA-Cell-v4
    * cell from one under an earlier version without a chain call (spec_status reads the bindings live).
    */
   specification: { operatesUnder: number; account: number; adopted: number | null; program: number };

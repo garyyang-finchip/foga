@@ -42,6 +42,8 @@ export const ROLE_GAS_BUDGET: Record<Role, bigint> = {
   J1: 1_250_000n,
   J2: 1_250_000n,
   J3: 1_250_000n,
+  // T12 (3.0.0): two period closes of A-prime's books, through the account, after the rotation
+  "operator2.A": 8_000_000n,
 };
 
 /** Working capital of the cells: what they fund, deposit and keep (B funds 0.003 ETH of rewards over T3 and T7, C deposits 0.002). */
@@ -56,7 +58,7 @@ export function feeFloor(): bigint {
 }
 
 /** anvil pre-funds its first ten accounts with 10 000 ETH; the judges are beyond them. */
-const LOCAL_FLOORS: Partial<Record<Role, bigint>> = { J1: parseEther("1"), J2: parseEther("1"), J3: parseEther("1") };
+const LOCAL_FLOORS: Partial<Record<Role, bigint>> = { J1: parseEther("1"), J2: parseEther("1"), J3: parseEther("1"), "operator2.A": parseEther("1") };
 
 export interface FundingLine {
   role: Role;

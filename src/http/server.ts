@@ -9,6 +9,9 @@ import { DOCUMENT_FILES, documentsDir, readManifest } from "../node/documents.js
 import { publicAdmissionFile } from "../node/admission.js";
 import { publicCompletenessFile } from "../node/completeness.js";
 import { publicGeoFile } from "../node/geo.js";
+import { closesOf, publicLedgerFile, streamFact } from "../node/ledger.js";
+import { publicCoevolutionFile } from "../node/coevolution.js";
+import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { namesWithheld, publicInferenceFile } from "../node/inference.js";
 import { publicConfidentialFile } from "../node/confidential.js";
 import { publicFlowFile } from "../node/flows.js";
@@ -199,7 +202,22 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       } catch {
         block = null;
       }
-      return json(res, block === null ? 503 : 200, { ok: block !== null, cell: cfg.name, account: node.cell?.address ?? null, worldId: node.world.file.worldId, chainId: node.chainId, block, version: o.version });
+      // the program's version and the cell's specification are two facts (3.0.0): a node of this build may run a cell that
+      // operates under an earlier FOGA-Cell version until its owner extends it and adopts the current one
+      const id = cfg.identity;
+      const operatesUnder = Math.max(id.safety.version, id.adopted?.version ?? 0);
+      const books = streamFact(node);
+      return json(res, block === null ? 503 : 200, {
+        ok: block !== null,
+        cell: cfg.name,
+        account: node.cell?.address ?? null,
+        worldId: node.world.file.worldId,
+        chainId: node.chainId,
+        block,
+        version: o.version,
+        specification: { operatesUnder, account: id.safety.version, adopted: id.adopted?.version ?? null, program: FOGA_CELL_SPEC_VERSION, current: operatesUnder >= FOGA_CELL_SPEC_VERSION },
+        books: books ? { streamId: books.streamId, periodsClosed: closesOf(node).length } : null,
+      });
     }
     if (method === "GET" && url.pathname === "/") {
       const r = await catalog.invoke(node, "cell_status", {}, caller);
@@ -279,6 +297,22 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/admission/".length));
       const file = publicAdmissionFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such admission document" });
+      return sendDocument(res, file);
+    }
+    // the books (ERC-8548, docs/ledger.md): the stream's descriptor and authorization, the journal published with every close,
+    // the close documents by period and the reviews the cell made; public, so that anyone can recompute a close
+    if (method === "GET" && url.pathname.startsWith("/documents/ledger/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/ledger/".length));
+      const file = publicLedgerFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such ledger document" });
+      return sendDocument(res, file);
+    }
+    // the session material (ERC-8537, docs/coevolution.md) the cell recorded — its versions, feedback and responses, the notes —
+    // and the round terms it assented to (ERC-8536); a blind draft is not here until its reveal
+    if (method === "GET" && url.pathname.startsWith("/documents/coevolution/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/coevolution/".length));
+      const file = publicCoevolutionFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such coevolution document" });
       return sendDocument(res, file);
     }
     // the object record (ERC-8501, docs/geo.md): the current version and every version by its content hash, as declared

@@ -6,6 +6,7 @@ import { mergeScope, operatorScope, ownerExecuteScope } from "../genesis/operato
 import { ok, refused, type Gate } from "../node/policy.js";
 import { derivedJobId, zJobId } from "./common.js";
 import { missingOf, oneKey } from "./meditation.js";
+import { streamFact } from "../node/ledger.js";
 import type { ActCapability, ActStep, ReadCapability } from "./types.js";
 
 /**
@@ -14,13 +15,14 @@ import type { ActCapability, ActStep, ReadCapability } from "./types.js";
  * the state kept and maintained (ERC-8490), the self-description anchored in the cell's own channel (ERC-8489), a part
  * in a shared context taken under its rules through the account.
  *
- * A cell born by this build binds to version 3 at birth (2.1.0), and its account's requirement names version 3. A cell
- * born before was bound to an earlier version (1 from 0.6.0, 2 from 1.0.0 to 2.0.5), and its account's requirement —
- * fixed at deployment — names that version alone, so a binding to version 3 cannot be presented to that account without
- * stopping it (VersionMismatch). Such a cell adopts version 3 as a **second binding, enforced by the runtime** (the node
- * honours its clauses; the account keeps enforcing its own version's through the binding it presents) — `spec_adopt`,
- * `foga cell adopt`; a cell that adopted version 2 that way adopts version 3 the same way, and the configuration then
- * names version 3 as the adopted one. The bindings are what they are: the card, the manifest and the preflight say which
+ * A cell born by this build binds to version 4 at birth (3.0.0; version 3 from 2.1.0), and its account's requirement names
+ * version 4. A cell born before was bound to an earlier version (1 from 0.6.0, 2 from 1.0.0 to 2.0.5, 3 from 2.1.0 to
+ * 2.1.4), and its account's requirement — fixed at deployment — names that version alone, so a binding to version 4
+ * cannot be presented to that account without stopping it (VersionMismatch). Such a cell adopts version 4 as a **second
+ * binding, enforced by the runtime** (the node honours its clauses; the account keeps enforcing its own version's through
+ * the binding it presents) — `spec_adopt`, `foga cell adopt`, after `foga cell extend` opened its books and its part in
+ * recruitments and sessions; a cell that adopted an earlier version that way adopts version 4 the same way, and the
+ * configuration then names version 4 as the adopted one. The bindings are what they are: the card, the manifest and the preflight say which
  * version the account enforces and which the runtime adopted. A successor body (`foga cell migrate`) fixes the current
  * version in its own requirement.
  */
@@ -29,7 +31,7 @@ const enforcementNames = (mask: number) => (Object.keys(Enforcement) as (keyof t
 export const spec_status: ReadCapability = {
   name: "spec_status",
   title: "The specification the cell operates under (ERC-8468)",
-  description: "Which version of the FOGA cell specification the cell's account enforces (the binding it presents), which later version the runtime adopted (a second binding, when the cell was born before that version), the registry's verdict on the presented bindings, and this build's current version with its content hash — so a counterparty can tell a FOGA-Cell-v3 cell from one under an earlier version.",
+  description: "Which version of the FOGA cell specification the cell's account enforces (the binding it presents), which later version the runtime adopted (a second binding, when the cell was born before that version), the registry's verdict on the presented bindings, and this build's current version with its content hash — so a counterparty can tell a FOGA-Cell-v4 cell from one under an earlier version.",
   action: "read",
   visibility: "public",
   principal: "none",
@@ -74,7 +76,7 @@ export const spec_status: ReadCapability = {
 
 export const spec_adopt: ActCapability = {
   name: "spec_adopt",
-  title: "Adopt the current cell specification (FOGA-Cell-v3) as a runtime-enforced binding",
+  title: "Adopt the current cell specification (FOGA-Cell-v4) as a runtime-enforced binding",
   description: "For a cell born before this build's specification version: the owner publishes the versions the owner's specification lacks, in order (the owner is its publisher), then adopts a second binding to it through the account — adopter the account, enforcement `runtime` (the node honours the clauses; the account keeps enforcing its own version's through the binding it presents, since its requirement was fixed at deployment). Nothing is presented to the account, so nothing stops. Refused for a cell bound to the current version at birth, or that adopted it already; a cell that adopted an earlier version adopts this one the same way; a one-key cell's owner pairs are opened first when missing.",
   action: "admin",
   visibility: "operator",
@@ -114,6 +116,9 @@ export const spec_adopt: ActCapability = {
     }
     const accountVersion = await node.accountVersion();
     if (accountVersion < 2) gates.push(refused("policy", `the account is a revision-${accountVersion} FogaCellAccount (no operator allow-list); migrate first`));
+    // version 4 keeps the cell's books in an ERC-8548 stream (books-by-close, not conditional): they are open before it is adopted
+    if (version >= 4 && !k.books.available) gates.push(refused("policy", "this world has no ERC-8548 registry, and FOGA-Cell-v4 keeps the cell's books in an ERC-8548 stream: foga cell extend --covenants 8548 --from <a world file that has it> first"));
+    else if (version >= 4 && !streamFact(node)) gates.push(refused("policy", "the cell keeps no books yet, and FOGA-Cell-v4 keeps them in an ERC-8548 stream: foga cell extend --covenants 8548 opens them; then adopt"));
     const scope = oneKey(node) ? mergeScope(operatorScope(k, []), ownerExecuteScope(k)) : operatorScope(k, []);
     const missing: number[] = accountVersion >= 2 && scope.targets.length ? await missingOf(node, scope) : [];
     if (!gates.some((g) => !g.ok)) gates.push(ok("policy", `${toPublish.length ? `publish version${toPublish.length > 1 ? "s" : ""} ${toPublish.map((t) => t.version).join(", ")} of ${specId} (the owner is its publisher), then ` : ""}adopt version ${version} (${commitment.contentHash.slice(0, 10)}…) through the account as a runtime-enforced binding; ${missing.length ? `${missing.length} allow-list pair(s) to open first` : "allow-list open"}`));

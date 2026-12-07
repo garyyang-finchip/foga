@@ -2,12 +2,15 @@ import type { Bundle } from "../bundle/types.js";
 import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
 import { AITO } from "../core/aito.js";
+import { ATB } from "../core/atb.js";
+import { COEV } from "../core/coevolution.js";
 import { FHEIF } from "../core/fheif.js";
 import { GEOF } from "../core/geof.js";
+import { STR } from "../core/str.js";
 import type { WorldConfig, WorldFile } from "./types.js";
 
 /**
- * The deployment plan of a FOGA world: every reference registry of the seventeen covenants plus the pieces a
+ * The deployment plan of a FOGA world: every reference registry of the twenty covenants plus the pieces a
  * world needs before any cell exists. Scenario-dependent components (policies, schemes, specifications,
  * eligibility modules that need a scheme id, adapters bound to a policy, per-cell accounts) are NOT part
  * of the world; the genesis runner creates them in T0/T1.
@@ -186,6 +189,27 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: FHEIF.registry, bundleKey: "fhe-interaction-framework:FHEIFRegistry", args: () => [], note: "FHE-IF registry: evaluation profiles and keys (no constructor arguments)" },
   { id: FHEIF.ledger, bundleKey: "fhe-interaction-framework:FHEIFLedger", args: (c) => [c.addr(FHEIF.registry)], note: "FHE-IF ledger of interactions, bound to the world's registry" },
   { id: FHEIF.authorizer, bundleKey: "fhe-interaction-framework:FHEIFGrantAuthorizer", args: (c) => [c.addr(FHEIF.registry)], note: "FHE-IF grant authorizer, bound to the world's registry" },
+
+  // ERC-8536 (3.0.0): the recruitment registry with its external placement library, the ERC-8447 placement sink over the world's swarm registry, the ERC-8414 task source and the ascending-bid selection module; per-round modules (screen, bond) are not world contracts
+  { id: STR.placementLib, bundleKey: "swarm-task-recruitment:PlacementLib", args: () => [], skip: (c) => librariesLinkedUpstream(c, STR.registry), note: "external library (selection and delivery)" },
+  { id: STR.registry, bundleKey: "swarm-task-recruitment:RecruitmentRegistry", args: () => [], note: "STR registry: mandates, calls, rounds, assents, selections, placements; links PlacementLib; holds no value and opens no seat" },
+  { id: STR.adapter, bundleKey: "swarm-task-recruitment:SwarmPlacementAdapter", args: (c) => [c.addr(STR.registry), c.addr("8447/SwarmRegistry")], note: "placement sink: opens a seat in an ERC-8447 swarm (admit, then join by the member's charter signature) when the registry delivers" },
+  { id: STR.taskSource, bundleKey: "swarm-task-recruitment:TaskTenderSource", args: () => [], note: "obligation source over ERC-8414 task tenders: status, version, hash, publisher (no constructor arguments)" },
+  { id: STR.bidSelection, bundleKey: "swarm-task-recruitment:AscendingBidSelection", args: (c) => [c.addr(STR.registry)], note: "selection module: a frozen pool ranked by ascending bid" },
+
+  // ERC-8537 (3.0.0): the router over its four modules, which share one storage layout
+  { id: COEV.session, bundleKey: "agent-coevolution:SessionModule", args: () => [], note: "Agent Coevolution session module (no constructor arguments)" },
+  { id: COEV.candidate, bundleKey: "agent-coevolution:CandidateModule", args: () => [], note: "Agent Coevolution candidate module (no constructor arguments)" },
+  { id: COEV.statement, bundleKey: "agent-coevolution:StatementModule", args: () => [], note: "Agent Coevolution statement module (no constructor arguments)" },
+  { id: COEV.view, bundleKey: "agent-coevolution:ViewModule", args: () => [], note: "Agent Coevolution view module (no constructor arguments)" },
+  { id: COEV.registry, bundleKey: "agent-coevolution:AgentCoevolutionRegistry", args: (c) => [c.addr(COEV.session), c.addr(COEV.candidate), c.addr(COEV.statement), c.addr(COEV.view)], note: "Agent Coevolution registry: a router over the four modules; records only, no selection logic, no funds" },
+
+  // ERC-8548 (3.0.0): the registry (Tier A) and the journal (Tier B) with their three linked logic libraries; a stream names its ERC-8454 unit registry itself
+  { id: ATB.registryLogic, bundleKey: "agent-trial-balance:ATBRegistryLogic", args: () => [], skip: (c) => librariesLinkedUpstream(c, ATB.registry), note: "external library (registry logic)" },
+  { id: ATB.posting, bundleKey: "agent-trial-balance:ATBJournalPosting", args: () => [], skip: (c) => librariesLinkedUpstream(c, ATB.journal), note: "external library (journal postings)" },
+  { id: ATB.sealing, bundleKey: "agent-trial-balance:ATBJournalSealing", args: () => [], skip: (c) => librariesLinkedUpstream(c, ATB.journal), note: "external library (journal seals)" },
+  { id: ATB.registry, bundleKey: "agent-trial-balance:ATBRegistry", args: () => [], note: "ATB registry: streams, closes, reviews (Tier A); links ATBRegistryLogic" },
+  { id: ATB.journal, bundleKey: "agent-trial-balance:ATBJournal", args: (c) => [c.addr(ATB.registry)], note: "ATB journal: charts, postings, seals (Tier B), bound to the world's registry; links ATBJournalPosting and ATBJournalSealing" },
 ];
 
 export const WIRE_PLAN: WireStep[] = [

@@ -72,6 +72,18 @@ export function maskImmutables(hex: string, refs: ImmutableReferences | undefine
   return "0x" + body;
 }
 
+/**
+ * Zero out a library's own address where the legacy code generator puts it (3.0.0): the runtime code of a library
+ * compiled without via-IR opens with its call guard, `PUSH20 <address> ADDRESS EQ`, whose 20 bytes the deployment
+ * writes and the compiler reports in no immutable reference (via-IR reports them as `library_deploy_address`).
+ * Code that does not open with that guard is returned unchanged; a build's own zeros mask to themselves.
+ */
+export function maskLibraryGuard(hex: string): string {
+  const body = hexBody(hex);
+  if (body.length >= 46 && body.startsWith("73") && body.slice(42, 46) === "3014") return "0x73" + "0".repeat(40) + body.slice(42);
+  return "0x" + body;
+}
+
 /** Zero out every linked-library address slot so linked and unlinked code compare equal. */
 export function maskLinks(hex: string, refs: LinkReferences | undefined): string {
   if (!refs) return hex.startsWith("0x") ? hex : "0x" + hex;
@@ -120,7 +132,7 @@ export function linkBytecode(
  * the same compiler and settings share it whatever their source names or build paths were.
  */
 export function runtimeIdentity(deployedBytecode: string, links?: LinkReferences, immutables?: ImmutableReferences): string {
-  return keccak256(stripMetadata(maskEmbeddedMetadataHashes(maskImmutables(maskLinks(deployedBytecode, links), immutables))));
+  return keccak256(stripMetadata(maskEmbeddedMetadataHashes(maskLibraryGuard(maskImmutables(maskLinks(deployedBytecode, links), immutables)))));
 }
 
 export function codeSize(hex: string): number {

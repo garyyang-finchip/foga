@@ -12,6 +12,7 @@ import type { WorldFile } from "../world/types.js";
  *   operator.<X> hot signer of cell X (acts through the account's execute)
  *   E            evaluator (ERC-8454 measurement receipts, Phase 2b)
  *   J1..J3       judges of the FOGA-Council policy (Phase 2a-2)
+ *   operator2.A  the operator key A-prime's owner rotates to in T12 (3.0.0): the old key's close is refused, the new one's taken
  *
  * Every key is derived from one BIP-39 phrase at the standard Ethereum path, role i at m/44'/60'/0'/0/i in the
  * order below. On anvil the phrase is anvil's well-known one, so every local run uses the same addresses. On any
@@ -22,13 +23,13 @@ import type { WorldFile } from "../world/types.js";
 export const CELLS = ["A", "B", "C"] as const;
 export type CellName = (typeof CELLS)[number];
 
-export const ROLE_ORDER = ["W", "G", "owner.A", "owner.B", "owner.C", "operator.A", "operator.B", "operator.C", "E", "J1", "J2", "J3"] as const;
+export const ROLE_ORDER = ["W", "G", "owner.A", "owner.B", "owner.C", "operator.A", "operator.B", "operator.C", "E", "J1", "J2", "J3", "operator2.A"] as const;
 export type Role = (typeof ROLE_ORDER)[number];
 
 export const ANVIL_MNEMONIC = "test test test test test test test test test test test junk";
 
 /** Roles that must be funded by W on a local chain because anvil only pre-funds its first ten accounts. */
-export const DERIVED_BEYOND_ANVIL_DEFAULTS: Role[] = ["J1", "J2", "J3"];
+export const DERIVED_BEYOND_ANVIL_DEFAULTS: Role[] = ["J1", "J2", "J3", "operator2.A"];
 
 export function rolePath(index: number): string {
   return `m/44'/60'/0'/0/${index}`;

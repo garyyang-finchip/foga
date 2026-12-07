@@ -17,7 +17,7 @@ export interface PreflightOptions {
 
 /**
  * `foga genesis preflight`: everything a run on a public chain needs, checked before the first transaction — the
- * RPC and its chain, the twelve keys, every role's balance against its floor and what W must hold, the escrow's
+ * RPC and its chain, the thirteen keys, every role's balance against its floor and what W must hold, the escrow's
  * admin, the proving material, and how long the waits will take. Nothing is sent. Returns the problems found.
  */
 export async function preflight(opts: PreflightOptions): Promise<string[]> {

@@ -4,12 +4,20 @@ import { newCellConfig } from "./config.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 
 /** Whether the node keeps what an extension with a covenant of 2.0 left (offline: the store's facts and the configuration). */
-function extended(node: Node, covenant: "8523" | "8507" | "8501" | "8506" | "8525"): boolean {
+type Extension = "8523" | "8507" | "8501" | "8506" | "8525" | "8536" | "8537" | "8548";
+/** The covenants beyond the twelve a cell takes in place (foga cell extend), in the order an extension takes them. */
+const EXTENSION_ORDER: Extension[] = ["8523", "8507", "8501", "8506", "8525", "8548", "8536", "8537"];
+
+function extended(node: Node, covenant: Extension): boolean {
   const fact = (k: string) => node.store.getFact(k) !== undefined && node.store.getFact(k) !== null;
+  const groups = node.store.getFact<{ groups?: string[] }>("extend.scope")?.groups ?? [];
   if (covenant === "8523") return fact("accf.unit");
   if (covenant === "8507") return fact("aaf.admission");
   if (covenant === "8501") return fact("geo.object");
   if (covenant === "8506") return (node.store.getFact<unknown[]>("aito.series") ?? []).length > 0;
+  if (covenant === "8548") return fact("ledger.stream");
+  if (covenant === "8536") return groups.includes("recruitment-member");
+  if (covenant === "8537") return groups.includes("coevolution");
   return fact("fheif.profile");
 }
 
@@ -138,18 +146,19 @@ export function adviseCell(node: Node): Advice[] {
     });
   }
 
-  // 2.1.0: a born cell that operates under an earlier version of its specification takes FOGA-Cell-v3 in three steps (the
-  // world file's covenants and the store's facts are local reads, like the rest of this module)
+  // 3.0.0: a born cell that operates under an earlier version of its specification takes FOGA-Cell-v4 in three steps (the
+  // world file's covenants and the store's facts are local reads, like the rest of this module); a cell under version 2
+  // takes the covenants of 2.0 in the same extension
   const operatesUnder = Math.max(id.safety.version, id.adopted?.version ?? 0);
   if (id.account && operatesUnder < FOGA_CELL_SPEC_VERSION) {
     const inWorld: string[] = typeof node.world.covenants === "function" ? node.world.covenants() : [];
-    const lacks = (["8523", "8507", "8501", "8506", "8525"] as const).filter((c) => !inWorld.includes(`ERC-${c}`) || !(node.store && extended(node, c)));
+    const lacks = EXTENSION_ORDER.filter((c) => !inWorld.includes(`ERC-${c}`) || !(node.store && extended(node, c)));
     out.push({
-      id: "adopt-v3",
+      id: `adopt-v${FOGA_CELL_SPEC_VERSION}`,
       level: "recommended",
-      title: `This cell operates under FOGA-Cell-v${operatesUnder}; this program is FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}, the seventeen-covenant cell — three steps, no migration.`,
-      why: "Version 3 keeps every clause of version 2 and adds the runtime's duties over the covenants of 2.0: the completeness record kept and its three axes reported as computed (ERC-8523), admission by an adopted binding (ERC-8507), metered inference (ERC-8506), a declared object record (ERC-8501) and, when the cell takes part in one, a confidential interaction under a declared profile (ERC-8525). The account and its gates do not change, so a running cell adopts it as a runtime-enforced binding; a cell that does not keeps running under its version as before. Adopting it is not a claim that the cell is complete.",
-      how: `With the node stopped: \`foga cell extend --covenants ${lacks.length ? lacks.join(",") : "8523,8507,8501,8506,8525"} --config <cfg> --wallet <dir>\` (each act keyed and resumable; --from <world.json> where the cell's address book lacks the contracts), then \`foga cell adopt --config <cfg> --wallet <dir>\` (the owner publishes the versions its specification lacks and adopts v${FOGA_CELL_SPEC_VERSION}), then \`foga cell docs publish --config <cfg> --wallet <dir>\`; start the node again.`,
+      title: `This cell operates under FOGA-Cell-v${operatesUnder}; this program is FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}, the twenty-covenant cell — three steps, no migration.`,
+      why: "Version 4 keeps every clause of version 3 — the account's gates, the cell's own maintenance and self-description, its part in shared contexts by their rules, and the duties over the covenants of 2.0 (the completeness record, admission by binding, metered inference, a declared object record, a confidential interaction under a declared profile) — and adds the runtime's duties over the covenants of 3.0: a seat in a swarm's work taken only by the cell's own assent and used only as it authorizes (ERC-8536), a coevolution session's contributions recorded with their material (ERC-8537), and books the account keeps in an ERC-8548 stream, closed every period and recomputable from the published journal. The account and its gates do not change, so a running cell adopts it as a runtime-enforced binding; a cell that does not keeps running under its version as before. Adopting it is not a claim that the cell is complete.",
+      how: `With the node stopped: \`foga cell extend --covenants ${lacks.length ? lacks.join(",") : EXTENSION_ORDER.join(",")} --config <cfg> --wallet <dir>\` (each act keyed and resumable; --from <world.json> where the cell's address book lacks the contracts), then \`foga cell adopt --config <cfg> --wallet <dir>\` (the owner publishes the versions its specification lacks and adopts v${FOGA_CELL_SPEC_VERSION}), then \`foga cell docs publish --config <cfg> --wallet <dir>\`; start the node again.`,
     });
   }
 

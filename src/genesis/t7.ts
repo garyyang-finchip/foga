@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { getAddress, parseEther } from "ethers";
-import { Restriction, cellProfile } from "../core/asf.js";
+import { BindingStateName, Restriction, cellProfile } from "../core/asf.js";
 import { accountRef, dataUri, keccakJcs, sha256Hex } from "../core/canonical.js";
 import { hashlock, nativeTerms } from "../core/tenders.js";
 import { runExtractIsolated } from "./skill-runner.js";
@@ -25,6 +25,9 @@ import { LIVENESS_DEMO_WINDOW, type Genesis } from "./scenario.js";
  *      heartbeat; A is STALE and a commitment-class call is refused by the gate's AID clause; after a heartbeat it
  *      passes the gate again and A restores the registry's default window. B and C heartbeat too. The same path runs
  *      on every chain: the clock is moved on anvil and waited for elsewhere.
+ *  (7) ERC-8468 revisions 13 and 14 (3.0.0), on a record of the world operator's own with G as intervener: no later
+ *      suspension narrows a record (the adopter's full stop stays when G suspends with less), and the adopter's
+ *      resumption of a record G holds withdraws only its own share, the record staying Suspended at G's set.
  */
 export async function t7(g: Genesis): Promise<void> {
   const k = g.kernel;
@@ -205,6 +208,9 @@ export async function t7(g: Genesis): Promise<void> {
     g.check("T7", "anchor.backing.active", backingStates.every((s) => s === "ACTIVE"), `states ${backingStates.join("/")} in the backing registry ${k.aid.backing.address} after heartbeats`, untilA);
   }
 
+  // --- (7) ERC-8468 revisions 13 and 14: no suspension narrows a record; the adopter withdraws only its own share
+  const regression = await asfNoNarrowing(g, G, spec);
+
   k.evidence("T7", "safety", {
     binding: bindingId,
     binding2,
@@ -216,6 +222,51 @@ export async function t7(g: Genesis): Promise<void> {
     unattributed: k.fact("T7.unattributed"),
     attributed: { submissionId: subId.toString(), fulfiller: A.address },
     liveness: { demonstrationWindow: LIVENESS_DEMO_WINDOW, defaultWindow, backingRegistry: k.aid.backing?.address ?? null },
+    noNarrowing: regression,
     txs: { suspend: k.store.get("T7.G.suspend")?.txHash, resume: k.store.get("T7.G.resume")?.txHash, operatorSubmit: rogue.txHash, submit: sub.txHash, window: k.store.get("T7.A.aid.window")?.txHash, heartbeats: [A, B, C].map((X) => k.store.get(`T7.${X.name}.aid.heartbeat`)?.txHash), windowReset: k.store.get("T7.A.aid.window.reset")?.txHash },
   });
+}
+
+/**
+ * ERC-8468 revisions 13 and 14 (locked by 3.0.0; the 2.1.3 lock was revision 12). W adopts a record of its own with G as
+ * intervener, suspends it with a full stop, and G suspends it with less: the record keeps the adopter's share with G's
+ * set. W's resumption then withdraws its share alone, the record staying Suspended at G's set; a second one has no
+ * share to withdraw; G's resumption makes it Active. A world whose binding registry predates revision 13 is not tested.
+ */
+async function asfNoNarrowing(g: Genesis, G: string, spec: { specId: string; version: number; contentHash: string }): Promise<Record<string, unknown> | null> {
+  const k = g.kernel;
+  const W = "W";
+  const names = ["noNarrowing.kept", "noNarrowing.share.withdrawn", "noNarrowing.share.empty", "noNarrowing.resumed"];
+  if (k.world.isLegacy("8468/ASFLifecycle") || k.world.isLegacy("8468/ASFEvaluation")) {
+    for (const n of names) g.skipped("T7", n, "the world's ERC-8468 libraries predate revision 13");
+    return null;
+  }
+  const w = k.address(W);
+  const input = k.asf.cellBindingInput({ chainId: g.chainId, cell: w, specId: spec.specId, version: spec.version, contentHash: spec.contentHash, guardian: G, params: { profile: cellProfile(spec.version), note: "a record of the world operator's own, for the ERC-8468 revision 13 and 14 checks" }, authority: { kind: "owner", owner: accountRef(g.chainId, w), guardian: accountRef(g.chainId, G) }, salt: "0x" + "00".repeat(31) + "07" });
+  const bindingId = await k.asf.computeBindingId(w, input);
+  const replayed = k.store.get("T7.R.G.resume")?.status === "confirmed";
+  const registry = k.asf.bindingRegistryAddress;
+  const iface = k.asf.bindings().interface;
+  const doc = (by: string, what: string) => keccakJcs({ kind: "response", by, what, step: "T7.R" });
+  await k.call("T7.R.W.adopt", W, registry, iface, "adopt", [input]);
+  await k.call("T7.R.W.suspend", W, registry, iface, "suspend", [bindingId, Restriction.fullStop, doc("W", "full stop"), doc("W", "the adopter's own stop")]);
+  await k.call("T7.R.G.suspend", "G", registry, iface, "suspend", [bindingId, Restriction.noNewRisk, doc("G", "no new risk"), doc("G", "a narrower suspension by the intervener")]);
+  const held = await k.asf.bindingOf(bindingId);
+  if (!replayed && k.store.get("T7.R.W.resume")?.status !== "confirmed") {
+    g.check("T7", "noNarrowing.kept", BindingStateName[held.state] === "Suspended" && held.restrictions === (Restriction.fullStop | Restriction.noNewRisk), `W's full stop, then G's NO_NEW_RISK: the record is ${BindingStateName[held.state]} at ${held.restrictions} (FULL_STOP | NO_NEW_RISK = ${Restriction.fullStop | Restriction.noNewRisk}); the later, narrower suspension did not narrow it`);
+  } else g.skipped("T7", "noNarrowing.kept", "replayed run: W already withdrew its share");
+  await k.call("T7.R.W.resume", W, registry, iface, "resume", [bindingId, doc("W", "the adopter withdraws its own stop")]);
+  const afterShare = await k.asf.bindingOf(bindingId);
+  if (!replayed) {
+    g.check("T7", "noNarrowing.share.withdrawn", BindingStateName[afterShare.state] === "Suspended" && afterShare.restrictions === Restriction.noNewRisk, `W's resumption of the record G holds withdrew W's share only: ${BindingStateName[afterShare.state]} at ${afterShare.restrictions} (G's NO_NEW_RISK)`);
+    const again = await g.wouldRevertCall(w, registry, iface.encodeFunctionData("resume", [bindingId, doc("W", "nothing left to withdraw")]));
+    g.check("T7", "noNarrowing.share.empty", again !== null, `a second resumption by W, with no share left, reverts: ${again}`);
+  } else {
+    g.skipped("T7", "noNarrowing.share.withdrawn", "replayed run: G already resumed the record");
+    g.skipped("T7", "noNarrowing.share.empty", "replayed run: G already resumed the record");
+  }
+  await k.call("T7.R.G.resume", "G", registry, iface, "resume", [bindingId, doc("G", "the intervener resumes")]);
+  const active = await k.asf.bindingOf(bindingId);
+  g.check("T7", "noNarrowing.resumed", BindingStateName[active.state] === "Active", `G's resumption: the record is ${BindingStateName[active.state]}`);
+  return { bindingId, adopter: w, intervener: G, sets: { adopter: Restriction.fullStop, intervener: Restriction.noNewRisk, held: held.restrictions, afterShare: afterShare.restrictions }, txs: ["T7.R.W.adopt", "T7.R.W.suspend", "T7.R.G.suspend", "T7.R.W.resume", "T7.R.G.resume"].map((key) => k.store.get(key)?.txHash ?? null) };
 }

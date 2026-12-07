@@ -167,6 +167,13 @@ export interface EconomicsReport {
   inference: { metered: boolean; calls: { total: number; metered: number }; models: ModelReport[]; note: string };
   replenishment: { path: string; executor: string; covers: string[]; gaps: string[]; executions: ReplenishmentExecution[]; incomeUsedWei: string; incomeLeftWei: string };
   figures: EconomicFigures;
+  /**
+   * 3.0.0 (ERC-8548, D5): the close of the cell's books the report rests on, cited with what makes it unambiguous — the chain,
+   * the registry, the unit, the stream, the period and its version, the policy and the ERC's revision; null when the cell
+   * keeps no books or has closed no period yet. The report's window and the close's period need not coincide: the close is
+   * the last one the cell's operator made.
+   */
+  books?: { reference: Record<string, unknown> | null; note: string } | null;
 }
 
 const PERIOD_DAYS = { day: 1, month: 30, year: 365 } as const;

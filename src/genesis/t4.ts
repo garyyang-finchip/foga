@@ -47,7 +47,7 @@ export async function t4(g: Genesis): Promise<void> {
   };
   const taskHash = sha256Hex(JSON.stringify(task));
   const taskURI = dataUri(task);
-  const mint = await k.call("T4.D.mint", W, k.tenders.address, k.tenders.contract().interface, "mintTask", [k.address(W), k.address(W), tenderAdapter, keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), taskHash, taskURI, nativeTerms(reward, { settleBy: BigInt(settleBy), judgmentWindow: BigInt(timing.judgmentWindow) })]);
+  const mint = await k.call("T4.D.mint", W, k.tenders.address, k.tenders.contract().interface, "mintTask", k.tenders.mintArgs({ to: k.address(W), updateAuthority: k.address(W), acceptanceAuthority: tenderAdapter, tdHash: keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify" }), taskHash, taskURI, terms: nativeTerms(reward, { settleBy: BigInt(settleBy), judgmentWindow: BigInt(timing.judgmentWindow) }) }));
   const tokenId = k.tenders.tokenIdFromReceipt(mint.receipt);
   k.setFact("T4.tokenId", tokenId.toString());
   await k.call("T4.D.fund", W, k.tenders.address, k.tenders.contract().interface, "fundTask", [tokenId, reward], reward);
@@ -64,8 +64,13 @@ export async function t4(g: Genesis): Promise<void> {
     settleBy,
     judgmentWindow: `PT${timing.judgmentWindow}S`,
   });
-  const taskRec = await k.call("T4.D.ard", W, k.ard.address, k.ard.contract().interface, "register", [kindId("task"), k.tenders.address, tokenId, k.ard.publication(taskDesc).descriptorHash, k.ard.publication(taskDesc).descriptorURI, k.ard.publication(taskDesc).urn]);
-  k.setFact("T4.recordId", k.ard.recordIdFromReceipt(taskRec.receipt));
+  // the task record when the world's task adapter recognizes the tender (3.0.0: not on a world whose adapter predates
+  // ERC-8414's moved tender interface id; the swarm finds its task through the token either way)
+  const recognized = k.store.get("T4.D.ard")?.status === "confirmed" ? { ok: true, detail: "registered" } : await k.ard.taskAnchorRecognized(k.tenders.address, tokenId);
+  if (recognized.ok) {
+    const taskRec = await k.call("T4.D.ard", W, k.ard.address, k.ard.contract().interface, "register", [kindId("task"), k.tenders.address, tokenId, k.ard.publication(taskDesc).descriptorHash, k.ard.publication(taskDesc).descriptorURI, k.ard.publication(taskDesc).urn]);
+    k.setFact("T4.recordId", k.ard.recordIdFromReceipt(taskRec.receipt));
+  } else k.setFact("T4.ard.unrecognized", recognized.detail);
   // On a resumed run the later steps have already moved the chain on; checks on states they change are made
   // only while those operations are still ahead (the end-state checks of T5 cover them afterwards).
   const t5Executed = k.store.get("T5.execute")?.status === "confirmed";

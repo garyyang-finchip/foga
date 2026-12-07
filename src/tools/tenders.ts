@@ -352,7 +352,7 @@ export const tender_mint: ActCapability = {
   principal: "cell",
   ercs: [8414, 8444],
   input: MintInput,
-  output: z.object({ tokenId: zUint, taskHash: zBytes32, answerHash: zBytes32, rewardWei: zUint, submitBy: z.number(), settleBy: z.number(), operations: z.array(z.string()), jobId: z.string(), recordId: zBytes32.nullable() }),
+  output: z.object({ tokenId: zUint, taskHash: zBytes32, answerHash: zBytes32, rewardWei: zUint, submitBy: z.number(), settleBy: z.number(), operations: z.array(z.string()), jobId: z.string(), recordId: zBytes32.nullable(), recordSkipped: z.string().nullable().optional() }),
   async plan(ctx, input) {
     const { node } = ctx;
     const k = node.kernel;
@@ -376,6 +376,17 @@ export const tender_mint: ActCapability = {
       const balance = await node.body.balance();
       if (input.fundAndCommit && balance < reward) gates.push(refused("budget", `the account holds ${balance} wei; the reward is ${reward} wei`));
     }
+    // 3.0.0: an ERC-8444 record only where the world's task adapter recognizes this token's tenders (asked of the latest
+    // tender: an adapter built against ERC-8414's earlier tender interface id recognizes none of them) — otherwise the
+    // registration is skipped and the output says so, a known incompatibility; the tender is found through the token
+    let recordSkipped: string | null = null;
+    if (input.record && ctx.mode !== "build") {
+      const last = (await k.tenders.nextId()) - 1n;
+      if (last >= 1n) {
+        const r = await k.ard.taskAnchorRecognized(k.tenders.address, last);
+        if (!r.ok) recordSkipped = `known incompatibility: ${r.detail}`;
+      }
+    }
     const mintIntent = (): Intent => ({ target: k.tenders.address, value: 0n, data: k.tenders.encodeMint({ to: owner, updateAuthority: owner, acceptanceAuthority: k.tenders.hashlockAddress, tdHash, taskHash, taskURI, terms }), label: `mintTask(${input.skill}, reward ${reward})` });
     const tokenOf = (prior: { receipt: unknown }[]) => k.tenders.tokenIdFromReceipt(prior[0].receipt);
     const steps = [
@@ -386,7 +397,7 @@ export const tender_mint: ActCapability = {
             { name: "commit", kind: "plain" as const, build: (prior: { receipt: unknown }[]) => ({ target: k.tenders.hashlockAddress, value: 0n, data: k.tenders.encodeCommitAnswer(tokenOf(prior), input.answerHash), label: `commitAnswer(${input.answerHash.slice(0, 10)}…)` }) },
           ]
         : []),
-      ...(input.record && ctx.mode !== "build"
+      ...(input.record && ctx.mode !== "build" && !recordSkipped
         ? [
             {
               name: "record",
@@ -417,7 +428,7 @@ export const tender_mint: ActCapability = {
         const tokenId = confirmed.length ? k.tenders.tokenIdFromReceipt(confirmed[0].receipt) : 0n;
         const recordStep = steps.findIndex((s) => s.name === "record");
         const recordId = recordStep >= 0 && confirmed[recordStep] ? k.ard.recordIdFromReceipt(confirmed[recordStep].receipt) : null;
-        return { tokenId: tokenId.toString(), taskHash, answerHash: input.answerHash, rewardWei: input.rewardWei, submitBy, settleBy, operations: steps.slice(0, confirmed.length).map((s) => `job:${jobId}:${s.name}`), jobId, recordId };
+        return { tokenId: tokenId.toString(), taskHash, answerHash: input.answerHash, rewardWei: input.rewardWei, submitBy, settleBy, operations: steps.slice(0, confirmed.length).map((s) => `job:${jobId}:${s.name}`), jobId, recordId, recordSkipped };
       },
     };
   },

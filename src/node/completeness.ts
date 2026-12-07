@@ -71,6 +71,8 @@ import { ECONOMICS_FILE, economicsReport, replenishmentRules } from "./economics
 import { geoFact, nodeScopeGroups } from "./geo.js";
 import { inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./inference.js";
 import { profileFact } from "./confidential.js";
+import { placementsOf, sessionsOf } from "./coevolution.js";
+import { FOGA_POLICY_ID, LEDGER_FILES, ledgerUrl, streamFact } from "./ledger.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
 import { readModelKey } from "./model/adapters.js";
@@ -227,9 +229,13 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   const inWorld = node.world.covenants();
   // the covenants the cell uses: the base set its world carries, ERC-8501 once it declared its object record and ERC-8507 once
   // its admission binding is adopted (2.0.3), ERC-8506 once it holds a series to meter its inference under (2.0.5), ERC-8525
-  // once it declares the profile its backend runs (2.1.0), ERC-8523
+  // once it declares the profile its backend runs (2.1.0), ERC-8523; ERC-8536 once it assented to a round, ERC-8537 once it
+  // took part in a session, ERC-8548 once its books are open (3.0.0)
   const series = inferenceAvailable(node) ? seriesFacts(node) : [];
-  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : [])];
+  const books = node.kernel.books.available ? streamFact(node) : null;
+  const recruited = node.kernel.str.available && Object.keys(placementsOf(node)).length > 0;
+  const coevolves = node.kernel.coev.available && Object.keys(sessionsOf(node)).length > 0;
+  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : []), ...(recruited ? ["ERC-8536"] : []), ...(coevolves ? ["ERC-8537"] : []), ...(books ? ["ERC-8548"] : [])];
   const rules = replenishmentRules(node);
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);
@@ -258,6 +264,7 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     identity: { agentId: id.agentId ?? null, identityRegistry: node.world.has("identity8004") ? k.identity.address : null, anchorRegistry: k.aid.address, recordId: id.recordId ?? null, economicUnit: id.unitId ?? null },
     inference: series.length ? { ledger: k.aito.ledgerAddress, consumer: getAddress(id.operator), series: series.map((x) => ({ model: seriesName(x), seriesId: x.seriesId, supply: x.supply, acceptance: x.acceptance })) } : null,
     economics: { windowDays: cfg.economics.windowDays, replenishment: rules ? { gas: rules.gas ?? null, inference: rules.inference, hosting: rules.hosting } : null },
+    books: books ? { registry: books.registry, streamId: books.streamId, policyId: FOGA_POLICY_ID, periodSeconds: books.periodSeconds, journal: ledgerUrl(node, LEDGER_FILES.journal) } : null,
     endpoints: endpointsOf(node),
   };
 }

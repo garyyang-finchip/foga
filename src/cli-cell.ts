@@ -28,13 +28,15 @@ export const CELL_USAGE = `
                                                  the cell's birth (the owner's key: the wallet's, or FOGA_OWNER_KEY[_FILE]); writes the account, agent id, binding, record and unit into the config
   foga cell migrate --config <cell.config.json> --to <new.config.json> [--store <new ops.sqlite>] [--operator <addr>] [--capital-wei <n>] [--no-sweep]
                                                  move the cell to a new revision-2 account (the owner's key); the new config and store are written beside
-  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
+  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
                                                  extend a running cell in place with a covenant the program gained: the contracts enter the cell's world
                                                  file (from the packaged world of its chain, a world file given, or --registry for a one-registry covenant), the owner opens the
                                                  operator's scope and — 8490 — enrolls the cell, or — 8489 — opens its channel and grants it SUBMIT (a
                                                  one-key cell also anchors its publication and joins the market), or — 8523 — registers its unit (the owner its
                                                  controller, the account claimed into it and granted the manifest scope) and its self policy
-                                                 (a one-key cell also assesses itself); read back; idempotent, no migration
+                                                 (a one-key cell also assesses itself), or — 8548 — opens the cell's books (the account issues a Self stream on
+                                                 its unit), or — 8536, 8537 — opens the operator's part in recruitments and coevolution sessions; read back;
+                                                 idempotent, no migration
   foga cell status --config <cell.config.json>   cell_status as the operator
   foga cell skill update --skill <name> --config <cell.config.json> [--wallet <dir>]   commit the skill's new package to the token the cell holds (a joined cell's own copy refreshed from the program's package)
                                                  (ERC-8338 updateSkill, version + 1; the ERC-8444 record re-committed) when the program upgraded the skill — the
@@ -158,6 +160,25 @@ export const CELL_USAGE = `
                                                  the operator, through the account: carry out an admitted operation named to the account (the test-only
                                                  backend; one it cannot carry out is reported failed), run one again and record the evidence when the bytes
                                                  agree, attest a release as a holder after the ledger says it still stands (a refusal sends nothing)
+  foga ledger status --config … [--rpc <url>]   ERC-8548: the cell's stream, its closes, the period the next close waits for, the journal it
+                                                 publishes and the latest close as a report cites it
+  foga ledger open --config … [--wallet <dir>]   the owner opens the books through the account (a Self stream on the cell's unit, FOGA's policy)
+  foga ledger close [--period <n>] --config … [--wallet <dir>] [--dry-run]   the operator closes the first ended period through the account: the
+                                                 postings from the cell's records, reconciled to the account's balance, checked against the registry's close hash
+  foga ledger review --journal <url|file> --period <n> --config … [--wallet <dir>]   recompute another cell's close from its published journal
+                                                 and record the conclusion through the account (a Recomputation review)
+  foga recruitment status --config … [--rpc <url>]   ERC-8536: the cell's placements, what each authorizes for FOGA's four actions, the duty
+  foga recruitment assent --round <id> --role <name|id> --bid <n> --terms <json|url|file> [--claim <text>] --config … [--wallet <dir>]
+                                                 the operator, through the account: the swarm declaration the role asks for, the application under
+                                                 the current charter, the assent to the round's terms (checked against the round's commitment)
+  foga recruitment withdraw --placement <id> --config … [--wallet <dir>]   withdraw an assent that is not delivered
+  foga coev status [--session <id>] --config … [--rpc <url>]   ERC-8537: the sessions the cell takes part in, its roles, its records
+  foga coev commit --session <id> --material <file|text> [--placement <id>] | reveal --session <id>   a blind draft: committed under a salt
+                                                 (kept private), revealed after the commit deadline and published
+  foga coev propose --session <id> --material <file|text> [--derivation revision|recombination|import|seed] [--parents 1,2] [--influences 7]
+                                                 [--note <json|file>] [--placement <id>]   a version with its lineage, published as a document of the cell
+  foga coev feedback --session <id> --candidate <id> --severity material|minor|suggestion --claim <text> | respond --session <id> --feedback <id>
+                                                 --disposition adopted|partial|rejected|deferred --answer <text>   every act asked of the session's placement (D9)
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -355,7 +376,7 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
   }
 
   if (cmd === "extend") {
-    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489|8501|8506|8507|8523|8525 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
+    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
     const { extendWorld, EXTENSIONS } = await import("./node/extend.js");
     const { loadCellConfig, configPath: cfgPath } = await import("./node/config.js");
     for (const c of covenants) if (!EXTENSIONS[c]) fail(`unknown covenant ${c}; this build extends with ${Object.keys(EXTENSIONS).join(", ")}`);
@@ -545,7 +566,43 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           const st = await catalog.invoke(node, "confidential_status", {}, OPERATOR_CALLER);
           results[c] = { world: ext, declared, status: st.ok ? st.output : st.reason };
         }
-        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525"].includes(c)) {
+        if (c === "8548") {
+          // 3.0.0: the owner opens the books through the account (the operator's `ledger` pairs first when missing); the
+          // operator's node closes each period once it ended
+          let opened: unknown;
+          const { streamFact } = await import("./node/ledger.js");
+          const have = streamFact(node);
+          const r = have ? { ok: false as const, gate: "policy", reason: `the cell's stream ${have.streamId} is open already` } : await catalog.invoke(node, "ledger_open", {}, OPERATOR_CALLER, { mode: "act" });
+          if (r.ok) {
+            opened = r.output;
+            const o = r.output as { streamId: string; unitId: string; unitVersion: number; periodSeconds: number; scopeOpened: string[] };
+            log(`extend ${c}: stream ${o.streamId} opened by the account on unit ${o.unitId} v${o.unitVersion}, periods of ${o.periodSeconds} s${o.scopeOpened.length ? `; scope opened: ${o.scopeOpened.join(", ")}` : ""} (job ${r.jobId})`);
+          } else if (/is open already/.test(r.reason)) {
+            opened = { complete: r.reason };
+            log(`extend ${c}: ${r.reason}; nothing sent`);
+          } else {
+            print({ ...results, [c]: { world: ext, opened: r } });
+            process.exitCode = r.gate === "pending" ? 3 : 2;
+            return;
+          }
+          const st = await catalog.invoke(node, "ledger_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, opened, status: st.ok ? st.output : st.reason };
+        }
+        if (c === "8536" || c === "8537") {
+          // 3.0.0: the operator's part, opened by the owner — the assent and its withdrawal and the swarm-side application
+          // (8536), the contributions to a session (8537); nothing else is sent: a cell takes part when it is invited
+          const group = c === "8536" ? "recruitment-member" : "coevolution";
+          const sc = await catalog.invoke(node, "scope_complete", { groups: [group] }, OPERATOR_CALLER, { mode: "act" });
+          if (sc.ok) log(`extend ${c}: allow-list completed: ${(sc.output as { added: string[] }).added.join(", ")}`);
+          else if (/allowed already/.test(sc.reason)) log(`extend ${c}: the ${group} pairs are allowed already; nothing sent`);
+          else {
+            print({ ...results, [c]: { world: ext, scope: sc } });
+            process.exitCode = sc.gate === "pending" ? 3 : 2;
+            return;
+          }
+          results[c] = { world: ext, scope: sc.ok ? sc.output : { complete: sc.reason } };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525", "8536", "8537", "8548"].includes(c)) {
           // 2.0.0: the covenants enter the cell's address book; the acts under each (the backend of ERC-8525) come with that
           // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
@@ -640,6 +697,10 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
     if (cap.action === "admin") {
       const role = cap.signer ?? explicitRole ?? "owner";
       keys[role] = keysFor(role, false, wallet);
+      // a one-key cell's owner is its operator (3.0.0): the follow-ups of an owner's act that are the operator's — the
+      // manifest committed again after an adoption, as `foga cell extend` already did — run in the same command
+      const id = (await import("./node/config.js")).loadCellConfig(configPath).config.identity;
+      if (role === "owner" && id.owner.toLowerCase() === id.operator.toLowerCase()) keys.operator = keys.owner;
     } else keys.operator = keysFor("operator", false, wallet);
   }
   const node = await Node.open({ configPath, rpc, keys, log });
@@ -1327,4 +1388,102 @@ export async function nodeCommand(cmd: string | undefined, rest: string[], flags
   } finally {
     node.close();
   }
+}
+
+/** `foga ledger <verb> …`: the ERC-8548 capabilities (docs/ledger.md): the status is a read; opening is the owner's act; closing and reviewing the operator's. */
+export async function ledgerCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const catalog = defaultCatalog();
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    status: { capability: "ledger_status", role: "none" },
+    open: { capability: "ledger_open", role: "owner" },
+    close: { capability: "ledger_close", role: "operator" },
+    review: { capability: "ledger_review", role: "operator" },
+  };
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => /foga ledger status/.test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 8).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of [["period", "period"], ["journal", "journal"], ["job-id", "jobId"]] as const) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  if (verb === "review" && (!input.journal || !input.period)) fail("--journal <url|file> and --period <n> are required for ledger review");
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** One command group over capabilities: the verbs, the role whose key each needs, and the flags each takes (flag → input field). */
+async function capabilityGroup(group: string, verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }>, fields: [string, string][], verb: string | undefined, flags: Flags, required: Record<string, string[]> = {}): Promise<void> {
+  const catalog = defaultCatalog();
+  if (!verb || verb === "help" || !verbs[verb]) {
+    if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
+    const lines = CELL_USAGE.split("\n");
+    const from = lines.findIndex((l) => new RegExp(`foga ${group} status`).test(l));
+    console.log(from >= 0 ? lines.slice(from, from + 12).join("\n") : CELL_USAGE);
+    return;
+  }
+  const { capability, role } = verbs[verb];
+  const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+  const log = (line: string) => console.error(line);
+  const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+  const wallet = walletFromFlags(flags);
+  const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+  const input: Record<string, unknown> = {};
+  for (const [flag, field] of fields) {
+    const v = str(flags, flag);
+    if (v !== undefined) input[field] = v;
+  }
+  for (const f of required[verb] ?? []) if (input[f] === undefined) fail(`--${fields.find(([, x]) => x === f)?.[0] ?? f} is required for ${group} ${verb}`);
+  const keys: NodeKeys = {};
+  if (mode === "act" && role !== "none") keys[role] = keysFor(role, false, wallet);
+  const node = await Node.open({ configPath, rpc, keys, log });
+  try {
+    const result = await catalog.invoke(node, capability, input, OPERATOR_CALLER, { mode });
+    print(result);
+    if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+  } finally {
+    node.close();
+  }
+}
+
+/** `foga recruitment <verb> …`: ERC-8536, the member's side (docs/recruitment.md). */
+export async function recruitmentCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  await capabilityGroup(
+    "recruitment",
+    { status: { capability: "str_status", role: "none" }, assent: { capability: "str_assent", role: "operator" }, withdraw: { capability: "str_withdraw", role: "operator" } },
+    [["round", "round"], ["role", "role"], ["bid", "bid"], ["terms", "terms"], ["claim", "claim"], ["revocable", "revocable"], ["placement", "placement"], ["job-id", "jobId"]],
+    verb,
+    flags,
+    { assent: ["round", "role", "bid", "terms"], withdraw: ["placement"] },
+  );
+}
+
+/** `foga coev <verb> …`: ERC-8537, a participant's side (docs/coevolution.md). */
+export async function coevCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  await capabilityGroup(
+    "coev",
+    { status: { capability: "coev_status", role: "none" }, commit: { capability: "coev_commit", role: "operator" }, reveal: { capability: "coev_reveal", role: "operator" }, propose: { capability: "coev_propose", role: "operator" }, feedback: { capability: "coev_feedback", role: "operator" }, respond: { capability: "coev_respond", role: "operator" } },
+    [["session", "session"], ["material", "material"], ["title", "title"], ["media-type", "mediaType"], ["derivation", "derivation"], ["parents", "parents"], ["influences", "influences"], ["note", "note"], ["candidate", "candidate"], ["severity", "severity"], ["claim", "claim"], ["locus", "locus"], ["resolution", "resolution"], ["feedback", "feedback"], ["disposition", "disposition"], ["answer", "answer"], ["placement", "placement"], ["job-id", "jobId"]],
+    verb,
+    flags,
+    { commit: ["session", "material"], reveal: ["session"], propose: ["session", "material"], feedback: ["session", "candidate", "severity", "claim"], respond: ["session", "feedback", "disposition", "answer"] },
+  );
 }

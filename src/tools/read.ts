@@ -445,12 +445,12 @@ export const safety_status: ReadCapability = {
 };
 
 /** The texts a caller (or a model) may read rules from; each ships in the package, so no vendor checkout is needed. */
-export const SPEC_TEXTS = ["foga-cell-v3", "foga-cell-v2", "foga-cell-v1", "policy", "compatibility-matrix", "cell-config-schema"] as const;
+export const SPEC_TEXTS = ["foga-cell-v4", "foga-cell-v3", "foga-cell-v2", "foga-cell-v1", "policy", "compatibility-matrix", "cell-config-schema"] as const;
 
 export const spec_read: ReadCapability = {
   name: "spec_read",
   title: "Read a rule text",
-  description: "The texts the cell acts under: the FOGA cell safety specification it adopted (v1 at birth before 1.0.0, v2 since), its own policy block, the compatibility matrix of the twelve standards, and the schema of the cell configuration.",
+  description: "The texts the cell acts under: the FOGA cell safety specification it adopted (v1 at birth before 1.0.0, v2 from 1.0.0, v3 from 2.1.0, v4 since 3.0.0), its own policy block, the compatibility matrix of the twenty covenants, and the schema of the cell configuration.",
   action: "read",
   visibility: "public",
   principal: "none",
@@ -464,6 +464,7 @@ export const spec_read: ReadCapability = {
     if (name === "foga-cell-v1") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(1), null, 2) };
     if (name === "foga-cell-v2") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(2), null, 2) };
     if (name === "foga-cell-v3") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(3), null, 2) };
+    if (name === "foga-cell-v4") return { name, mediaType: "application/json", text: JSON.stringify(fogaCellSpecification(4), null, 2) };
     if (name === "policy") return { name, mediaType: "application/json", text: JSON.stringify(node.config.policy, null, 2) };
     if (name === "cell-config-schema") return { name, mediaType: "application/schema+json", text: JSON.stringify(z.toJSONSchema(CellConfigSchema, { target: "draft-2020-12", io: "input" }), null, 2) };
     const path = join(repoRoot(), "docs", "compatibility-matrix.md");

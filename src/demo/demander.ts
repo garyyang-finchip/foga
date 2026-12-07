@@ -123,7 +123,7 @@ export async function mintCases(opts: DemanderOptions): Promise<{ demander: stri
       const task = { schema: "foga.task/1", skill: p.skill, packageHash: p.packageHash, input: p.input, acceptance: { mode: "verifier", profile: "x-hashlock-v1", verifier: k.tenders.hashlockAddress, answerHash }, deliverable: `loop D case ${id}: ${p.note}` };
       const terms = nativeTerms(p.rewardWei, { submitBy: BigInt(t0 + p.submitIn), settleBy: BigInt(t0 + p.settleIn) });
       const key = `demand.${opts.seed}.${id}`;
-      const m = await k.call(`${key}.mint`, "demander", k.tenders.address, k.tenders.contract().interface, "mintTask", [me, me, p.authority ?? k.tenders.hashlockAddress, keccakJcs({ td: "foga.task/1", skill: p.skill }), sha256Hex(JSON.stringify(task)), dataUri(task), terms]);
+      const m = await k.call(`${key}.mint`, "demander", k.tenders.address, k.tenders.contract().interface, "mintTask", k.tenders.mintArgs({ to: me, updateAuthority: me, acceptanceAuthority: p.authority ?? k.tenders.hashlockAddress, tdHash: keccakJcs({ td: "foga.task/1", skill: p.skill }), taskHash: sha256Hex(JSON.stringify(task)), taskURI: dataUri(task), terms }));
       const tokenId = k.tenders.tokenIdFromReceipt(m.receipt);
       await k.call(`${key}.fund`, "demander", k.tenders.address, k.tenders.contract().interface, "fundTask", [tokenId, p.rewardWei], p.rewardWei);
       if (!p.authority) await k.call(`${key}.commit`, "demander", k.tenders.hashlockAddress, k.tenders.hashlockVerifier().interface, "commitAnswer", [k.tenders.address, tokenId, answerHash]);

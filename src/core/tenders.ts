@@ -1,4 +1,4 @@
-import { concat, getAddress, sha256, toUtf8Bytes, type Contract, type ContractRunner } from "ethers";
+import { concat, getAddress, sha256, toUtf8Bytes, ZeroAddress, type Contract, type ContractRunner } from "ethers";
 import { eventArgs, type World } from "./world.js";
 
 /** ERC-8414 Token-Bound Task Tenders: the work a cell takes or offers. */
@@ -57,6 +57,12 @@ export interface MintParams {
   taskHash: string;
   taskURI: string;
   terms: TenderTerms;
+  /**
+   * The task's admission authority (ERC-8414's submission admission slot, in the revision locked by 3.0.0): an
+   * ITaskAdmission policy that submitFulfillment asks before it reserves anything, fixed at mint for the token's life.
+   * Absent or the zero address: open submission, as before the slot.
+   */
+  admissionAuthority?: string;
 }
 
 export class Tenders {
@@ -77,10 +83,28 @@ export class Tenders {
     return this.world.address("8414/HashlockVerifier");
   }
 
+  /**
+   * Whether this world's TaskToken has the submission admission slot: an instance of the revision locked by 3.0.0 does
+   * (mintTask takes the admission authority as an eighth argument); one deployed or attached under an earlier lock is
+   * read with its own artifact (bundle/legacy.ts) and does not.
+   */
+  get hasAdmissionSlot(): boolean {
+    return this.contract().interface.getFunction("mintTask")!.inputs.length === 8;
+  }
+
+  /** The arguments of mintTask for this world's TaskToken. A policy on an instance without the slot is refused, never dropped. */
+  mintArgs(p: MintParams): unknown[] {
+    const args: unknown[] = [p.to, p.updateAuthority, p.acceptanceAuthority, p.tdHash, p.taskHash, p.taskURI, p.terms];
+    const admission = p.admissionAuthority ?? ZeroAddress;
+    if (this.hasAdmissionSlot) return [...args, admission];
+    if (admission !== ZeroAddress) throw new Error(`the TaskToken at ${this.address} predates ERC-8414's submission admission slot: a task with an admission authority needs an instance of the revision locked by FOGA 3.0.0`);
+    return args;
+  }
+
   // ---- calldata builders (for calls routed through a cell account)
 
   encodeMint(p: MintParams): string {
-    return this.contract().interface.encodeFunctionData("mintTask", [p.to, p.updateAuthority, p.acceptanceAuthority, p.tdHash, p.taskHash, p.taskURI, p.terms]);
+    return this.contract().interface.encodeFunctionData("mintTask", this.mintArgs(p));
   }
 
   /** fundTask for a native-asset tender: the call must carry `amount` as value. */
@@ -121,7 +145,7 @@ export class Tenders {
   // ---- demander side (EOA signer)
 
   async mint(signer: ContractRunner, p: MintParams): Promise<{ tokenId: bigint; receipt: any }> {
-    const tx = await this.contract(signer).mintTask(p.to, p.updateAuthority, p.acceptanceAuthority, p.tdHash, p.taskHash, p.taskURI, p.terms);
+    const tx = await this.contract(signer).mintTask(...this.mintArgs(p));
     const receipt = await tx.wait();
     const tokenId = BigInt(eventArgs(this.contract().interface, receipt, "TaskUpdated", this.address).tokenId);
     return { tokenId, receipt };
@@ -174,6 +198,12 @@ export class Tenders {
 
   async acceptanceAuthorityOf(tokenId: bigint): Promise<string> {
     return this.contract().acceptanceAuthorityOf(tokenId);
+  }
+
+  /** The admission authority fixed at mint; the zero address for open submission and on an instance without the slot. */
+  async admissionAuthorityOf(tokenId: bigint): Promise<string> {
+    if (!this.hasAdmissionSlot) return ZeroAddress;
+    return this.contract().admissionAuthorityOf(tokenId);
   }
 
   async escrowBalanceOf(tokenId: bigint): Promise<bigint> {

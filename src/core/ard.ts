@@ -1,4 +1,4 @@
-import { keccak256, toUtf8Bytes, type Contract, type ContractRunner } from "ethers";
+import { Contract, keccak256, toUtf8Bytes, type ContractRunner } from "ethers";
 import { abi, accountRef, dataUri, jcs, sha256Hex } from "./canonical.js";
 import { eventArgs, type World } from "./world.js";
 
@@ -169,6 +169,24 @@ export class ARD {
 
   async backed(recordId: string): Promise<boolean> {
     return this.contract().backed(recordId);
+  }
+
+  /**
+   * Whether the adapter the registry names for the `task` kind recognizes a tender as an anchor — the adapter's own
+   * `exists(target, id)`, the check `register` makes (3.0.0). An adapter built against ERC-8414's earlier tender
+   * interface id does not recognize a tender of a TaskToken whose id moved with the submission admission slot
+   * (`0xeff5638b`): a registration would revert, so the caller skips it and says so — a known incompatibility, not an
+   * untested case. On such a world a task is found through the token itself; an adapter that recognizes both ids makes
+   * the record possible again (the fix is the adapter's: ERC-8444).
+   */
+  async taskAnchorRecognized(target: string, id: bigint): Promise<{ ok: boolean; adapter: string; detail: string }> {
+    const adapter = String(await this.contract().kindAdapter(kindId("task")));
+    if (/^0x0{40}$/i.test(adapter)) return { ok: false, adapter, detail: "the registry names no adapter for the task kind" };
+    const a = new Contract(adapter, ["function exists(address,uint256) view returns (bool)", "function TENDER_INTERFACE_ID() view returns (bytes4)"], this.contract().runner);
+    const ok = Boolean(await a.exists(target, id).catch(() => false));
+    if (ok) return { ok, adapter, detail: `the task adapter ${adapter} recognizes tender ${id}` };
+    const wants = await a.TENDER_INTERFACE_ID().then((x: string) => String(x)).catch(() => null);
+    return { ok: false, adapter, detail: `the world's ERC-8444 task adapter ${adapter} does not recognize tender ${id} of ${target}${wants ? ` (it asks for the tender interface ${wants}, which this ERC-8414 token does not declare: the token's id moved with the submission admission slot)` : ""}; ARD registration skipped` };
   }
 
   async isAdopted(recordId: string): Promise<boolean> {

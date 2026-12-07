@@ -116,7 +116,7 @@ export async function t5(g: Genesis): Promise<void> {
   // --- (4) no decision: one approval only, the window passes, the kernel's own default path pays
   const ndReward = parseEther("0.001");
   const ndTask = { schema: "foga.task/1", skill: "finch-extract-verify", packageHash: extractSkill.packageHash, input: { document: "scenarios/fixtures/sample-filing.txt", fields: "fields.json" }, acceptance: { mode: "judge", policy: "FOGA-Council", authority: adapter.address, judgmentWindow: timing.noDecisionJudgmentWindow }, note: "second judged tender: the council stays silent" };
-  const ndMint = await k.call("T5.nd.mint", W, k.tenders.address, k.tenders.contract().interface, "mintTask", [k.address(W), k.address(W), adapter.address, keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify", variant: "no-decision" }), sha256Hex(JSON.stringify(ndTask)), dataUri(ndTask), nativeTerms(ndReward, { judgmentWindow: BigInt(timing.noDecisionJudgmentWindow) })]);
+  const ndMint = await k.call("T5.nd.mint", W, k.tenders.address, k.tenders.contract().interface, "mintTask", k.tenders.mintArgs({ to: k.address(W), updateAuthority: k.address(W), acceptanceAuthority: adapter.address, tdHash: keccakJcs({ td: "foga.task/1", skill: "finch-extract-verify", variant: "no-decision" }), taskHash: sha256Hex(JSON.stringify(ndTask)), taskURI: dataUri(ndTask), terms: nativeTerms(ndReward, { judgmentWindow: BigInt(timing.noDecisionJudgmentWindow) }) }));
   const ndToken = k.tenders.tokenIdFromReceipt(ndMint.receipt);
   k.setFact("T5.nd.tokenId", ndToken.toString());
   await k.call("T5.nd.fund", W, k.tenders.address, k.tenders.contract().interface, "fundTask", [ndToken, ndReward], ndReward);

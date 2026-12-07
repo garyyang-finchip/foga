@@ -8,6 +8,7 @@ import { confidentialActs, confidentialAvailable, profileFact } from "./confiden
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
+import { latestCloseReference, streamFact } from "./ledger.js";
 import type { Node } from "./node.js";
 import { PACKAGE_NAME } from "../util/version.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
@@ -82,11 +83,11 @@ export interface CellCard {
   confidential: { ledger: string; profileId: string | null; evaluationClass: string | null; confidentialityClaimed: false; acts: { executed: number; reexecuted: number; attested: number; refused: number }; status: string } | null;
   /**
    * Three facts, each judged by its own authority and none derived from another (2.1.0): the specification the cell
-   * operates under (the ERC-8468 binding registry), the program's integration of the seventeen covenants (its genesis and
+   * operates under (the ERC-8468 binding registry), the program's integration of the twenty covenants (its genesis and
    * the doctor's layer 5, not this cell), and the cell's completeness (computed by the ERC-8523 registry under a policy:
    * the cell's own, or any consumer's).
    */
-  facts: { specification: string; integration: string; completeness: string };
+  facts: { specification: string; integration: string; completeness: string; books: string };
   program: { package: string; version: string; join: string };
 }
 
@@ -146,8 +147,9 @@ function factsOf(node: Node, version: string): CellCard["facts"] {
   const c = completenessOf(node);
   return {
     specification: `FOGA-Cell-v${under}${id.adopted && id.adopted.version > id.safety.version ? ` adopted by the runtime (binding ${id.adopted.bindingId.slice(0, 10)}…; the account enforces v${id.safety.version})` : " bound by the account"} — the ERC-8468 binding registry judges it (spec_status)${under < FOGA_CELL_SPEC_VERSION ? `; this program is v${FOGA_CELL_SPEC_VERSION} (foga cell adopt)` : ""}`,
-    integration: `the program's integration of the seventeen covenants is judged by its genesis (T0-T11) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
+    integration: `the program's integration of the twenty covenants is judged by its genesis (T0-T12) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
     completeness: c?.self ? `the cell's own view: ${formatEvaluation(c.self)}; an independent view is any consumer's policy (accf_status --policy <id>) — adopting a specification does not make a cell complete` : "not assessed yet: the ERC-8523 registry computes it under a policy (accf_status)",
+    books: booksFact(node),
   };
 }
 
@@ -297,4 +299,12 @@ export function formatCard(c: CellCard): string {
   lines.push(`  facts     specification: ${c.facts.specification.split(" — ")[0]} · integration: judged by the program's genesis and doctor · completeness: ${c.facts.completeness.split("; an independent view")[0]}`);
   lines.push(`  program   ${c.program.package} ${c.program.version} — become one too:  ${c.program.join}`);
   return lines.join("\n");
+}
+
+/** The cell's books in one line (ERC-8548, 3.0.0): the stream, and its latest close as a report cites it (D5). */
+function booksFact(node: Node): string {
+  const s = streamFact(node);
+  if (!s) return node.kernel.books.available ? "no books yet: foga cell extend --covenants 8548 opens them (the account issues a Self stream on its unit)" : "this world has no ERC-8548 registry";
+  const ref = latestCloseReference(node) as { period?: { index: number }; closeHash?: string } | null;
+  return ref ? `stream ${s.streamId} on unit ${s.unit.unitId} v${s.unit.unitVersion} under FOGA's policy; latest close: period ${ref.period?.index}, close hash ${ref.closeHash} (ledger_status; its journal recomputes it)` : `stream ${s.streamId} on unit ${s.unit.unitId} v${s.unit.unitVersion} under FOGA's policy; no period closed yet`;
 }

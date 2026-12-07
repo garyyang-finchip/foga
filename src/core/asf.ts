@@ -204,14 +204,14 @@ export class ASF {
   }
 }
 
-/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v3, 2.1.0; v2 since 1.0.0). */
-export const FOGA_CELL_SPEC_VERSION = 3;
+/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v4, 3.0.0; v3 since 2.1.0, v2 since 1.0.0). */
+export const FOGA_CELL_SPEC_VERSION = 4;
 
 /** The versions of the specification this build knows, in order: each is published under the owner's one specification. */
-export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3] as const;
+export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3, 4] as const;
 export type CellSpecVersion = (typeof FOGA_CELL_SPEC_VERSIONS)[number];
 
-/** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2, v3). */
+/** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2 onwards). */
 export function cellEnforcement(version: number): number {
   return version >= 2 ? Enforcement.account | Enforcement.contract | Enforcement.runtime : Enforcement.account | Enforcement.contract;
 }
@@ -241,6 +241,7 @@ const V1_CLAUSES = [
  * published it before adopts it by its content hash.
  */
 export function fogaCellSpecification(version: CellSpecVersion = FOGA_CELL_SPEC_VERSION as CellSpecVersion): Record<string, unknown> {
+  if (version === 4) return fogaCellSpecificationV4();
   if (version === 3) return fogaCellSpecificationV3();
   if (version === 1) {
     return {
@@ -300,5 +301,34 @@ function fogaCellSpecificationV3(): Record<string, unknown> {
     enforcement: ["account", "contract", "runtime"],
     profiles: [],
     supersedes: 2,
+  };
+}
+
+/**
+ * Version 4 (3.0.0, FOGA-Cell-v4): the twenty-covenant cell. Version 3's twelve clauses unchanged, and three more the
+ * runtime enforces over the covenants of 3.0 — a seat in a swarm's work taken only by the cell's own assent and used only
+ * as it authorizes (ERC-8536), a coevolution session's contributions recorded with their material and only a selected,
+ * closed version submitted for a task (ERC-8537), and books kept in a stream the account issues, closed every period and
+ * recomputable from the journal the cell publishes (ERC-8548). The account and its gates are as in version 3; a cell born
+ * before adopts version 4 as a runtime-enforced binding (foga cell adopt), after `foga cell extend --covenants
+ * 8536,8537,8548` opened its books. Adopting it says how the cell behaves, never that it is complete.
+ */
+function fogaCellSpecificationV4(): Record<string, unknown> {
+  const v3 = fogaCellSpecificationV3() as { clauses: unknown[] };
+  return {
+    asf: "1.0",
+    kind: "safety-specification",
+    name: "FOGA Cell Safety Specification",
+    version: 4,
+    summary: "The baseline every FOGA cell adopts over the twenty covenants: version 3's clauses unchanged, and the runtime's duties over the covenants of 3.0 — a seat in a swarm's work taken only by the cell's own assent and used only as the seat authorizes (ERC-8536), a coevolution session's contributions recorded with their material and only a selected, closed version submitted for a task (ERC-8537), and books kept in a stream the cell account issues, closed every period and recomputable from the published journal (ERC-8548). Adopting this version is not a claim that the cell is complete.",
+    clauses: [
+      ...v3.clauses,
+      { id: "recruitment-by-assent", text: "A cell takes a seat in a swarm's work only by its own assent through its account: it applies to the swarm under the charter that stands, then assents to the round's terms with the root of the actions it authorizes; no key signs an assent for it. Before each act under a seat it asks the ERC-8536 registry whether the placement authorizes that action at the task version and role, proving the action against its root, and acts only when it does, using the terms version and whether the charter is current as its action policy says; it answers the response duties the terms name within their cure window. Not reaffirming is never treated as leaving. Conditional: it binds only a cell that takes part in a recruitment. Enforced by the runtime and, for attribution, by the account; attested by the registry's records." },
+      { id: "coevolution-by-record", text: "When a cell takes part in an ERC-8537 coevolution session it records what it contributes — versions, feedback, responses, and the reviews and selections its roles allow — through its account, each with the hash of its material under the session's encoding (keccak256 of the RFC 8785 form) and the material published as a document of the cell; a draft of a blind round stays private, committed under a salt, until it is revealed. It submits for a task only a version that a standing selection for that purpose names and whose review closure is satisfied, and the result it submits is the hash of that version. Conditional: it binds only a cell that takes part in a session. Enforced by the runtime; attested by the registry's records." },
+      { id: "books-by-close", text: "A cell keeps its books in an ERC-8548 Self stream its account issues as the Definition Controller of its ERC-8454 unit, under FOGA's content-addressed accounting policy (the native currency of the chain, in its smallest unit). Its operator closes every period through the account once the period has ended, from what the cell's own records say happened; the cash account is reconciled to the account's balance on chain, and what the records do not explain is disclosed as a measurement gap, never hidden. The journal is published with every close so that anyone can recompute the close hash, and a report that states the cell's economics cites the close it rests on — chain, registry, unit, stream, period, policy and revision. Enforced by the runtime; attested by the registry's records." },
+    ],
+    enforcement: ["account", "contract", "runtime"],
+    profiles: [],
+    supersedes: 3,
   };
 }

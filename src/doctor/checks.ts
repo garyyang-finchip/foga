@@ -1,7 +1,10 @@
 import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
+import { ATB } from "../core/atb.js";
+import { COEV } from "../core/coevolution.js";
 import { FHEIF } from "../core/fheif.js";
 import { GEOF } from "../core/geof.js";
+import { STR } from "../core/str.js";
 import { DEFAULT_SWARM_ELIGIBILITY } from "../world/plan.js";
 import type { WorldFile } from "../world/types.js";
 
@@ -95,6 +98,15 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: ACCF.statements, fn: "profiles", expectRef: ACCF.profiles },
   { subject: FHEIF.ledger, fn: "registry", expectRef: FHEIF.registry },
   { subject: FHEIF.authorizer, fn: "registry", expectRef: FHEIF.registry },
+  // 3.0.0: the placement sink seats members for the world's recruitment registry in the world's swarm registry; the selection module ranks that registry's pools
+  { subject: STR.adapter, fn: "kernel", expectRef: STR.registry },
+  { subject: STR.adapter, fn: "swarms", expectRef: "8447/SwarmRegistry" },
+  { subject: STR.bidSelection, fn: "registry", expectRef: STR.registry },
+  { subject: COEV.registry, fn: "sessionModule", expectRef: COEV.session },
+  { subject: COEV.registry, fn: "candidateModule", expectRef: COEV.candidate },
+  { subject: COEV.registry, fn: "statementModule", expectRef: COEV.statement },
+  { subject: COEV.registry, fn: "viewModule", expectRef: COEV.view },
+  { subject: ATB.journal, fn: "registry", expectRef: ATB.registry },
 ];
 
 /** Layer-4 readouts: authority slots worth seeing even when nothing is expected of them. */
@@ -116,4 +128,6 @@ export const READOUTS: { subject: string; fn: string }[] = [
   { subject: GEOF.registry, fn: "CLOCK_MODE" },
   { subject: ACCF.units, fn: "CLOCK_MODE" },
   { subject: ACCF.statements, fn: "CLOCK_MODE" },
+  { subject: STR.registry, fn: "CLOCK_MODE" },
+  { subject: ATB.registry, fn: "streamCount" },
 ];

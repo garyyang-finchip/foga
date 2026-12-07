@@ -22,11 +22,11 @@ import { CELL_SOURCE } from "../core/paradigms.js";
 import { ROLES, outcomeName } from "../core/aifp.js";
 import { admitGenesisCell, anchorGenesisObject, cycleGenesisCell, enrollGenesisCell, genesisLayerDocuments, marketOf, openGenesisChannel } from "./twelve.js";
 
-export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11"] as const;
+export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12"] as const;
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "10";
+export const SCENARIO_VERSION = "11";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -59,6 +59,8 @@ export interface Timing {
   noDecisionJudgmentWindow: number;
   /** The service-call dispute policy (T6): its decision window must hold the council's whole procedure. */
   service: ServiceTiming;
+  /** T12 (3.0.0): the recruitment round's windows, the blind round's deadlines, the ledger's period, the task's judgment window. */
+  t12: { assentWindow: number; deliverWindow: number; cureWindow: number; commitWindow: number; revealWindow: number; ledgerPeriod: number; judgmentWindow: number };
 }
 
 export const LOCAL_TIMING: Timing = {
@@ -69,6 +71,7 @@ export const LOCAL_TIMING: Timing = {
   judgmentWindow: 7 * 86_400,
   noDecisionJudgmentWindow: 3 * 86_400,
   service: { filingWindow: 7 * 86_400, evidenceWindow: 86_400, decisionWindow: 3 * 86_400, reviewWindow: 86_400, enactmentMargin: 86_400, disputePeriod: 10 * 86_400 },
+  t12: { assentWindow: 86_400, deliverWindow: 2 * 86_400, cureWindow: 86_400, commitWindow: 3_600, revealWindow: 3_600, ledgerPeriod: 86_400, judgmentWindow: 7 * 86_400 },
 };
 export const PUBLIC_TIMING: Timing = {
   councilWindow: 180,
@@ -78,6 +81,7 @@ export const PUBLIC_TIMING: Timing = {
   judgmentWindow: 900,
   noDecisionJudgmentWindow: 600,
   service: { filingWindow: 1_800, evidenceWindow: 180, decisionWindow: 600, reviewWindow: 120, enactmentMargin: 120, disputePeriod: 1_800 },
+  t12: { assentWindow: 600, deliverWindow: 1_200, cureWindow: 300, commitWindow: 180, revealWindow: 180, ledgerPeriod: 1_800, judgmentWindow: 900 },
 };
 
 /** The liveness window the cells shorten to in T7 so that STALE is reached by waiting, on every chain (seconds). */
@@ -182,6 +186,15 @@ export class Genesis {
     this.checks.push({ step, name, pass: true, detail: `skipped: ${reason}` });
     this.log(`  skip ${step} ${name}: ${reason}`);
   }
+  /**
+   * A check the world cannot carry because two of its locked contracts do not recognize each other (3.0.0: the ERC-8444
+   * task adapter and the ERC-8414 tender interface id): a known incompatibility, said as such — neither passed nor
+   * "not tested" — with what was skipped because of it. The doctor counts it apart from the effective and the skipped checks.
+   */
+  knownIncompatible(step: StepName, name: string, reason: string): void {
+    this.checks.push({ step, name, pass: true, detail: `known incompatibility: ${reason}` });
+  }
+
 
   selector(iface: Interface, fn: string): string {
     const f = iface.getFunction(fn);
@@ -208,6 +221,7 @@ export class Genesis {
       if (step === "T9") await (await import("./t9.js")).t9(this);
       if (step === "T10") await (await import("./t10.js")).t10(this);
       if (step === "T11") await (await import("./t11.js")).t11(this);
+      if (step === "T12") await (await import("./t12.js")).t12(this);
       this.kernel.setFact(`step.${step}.done`, true);
       this.log(`${step}: done`);
     }
@@ -287,20 +301,23 @@ export class Genesis {
     k.setFact("T0.kya.S_pred", { schemeId: sPred, schemeHash: predInput.schemeHash, verifier: predAdapter.address, groth16: groth16Pred.address, sourceSetRoot: sourceSet.root, pinned: sourceSet.pinned, zk: predMode });
 
     // The ASF specification of a FOGA cell: version 1 (the account's gates) registered, version 2 (FOGA-Cell-v2, the
-    // runtime's duties over the twelve covenants) and version 3 (FOGA-Cell-v3, 2.1.0: the seventeen covenants) published
-    // under it in order; the cells of this genesis bind to version 3.
+    // runtime's duties over the twelve covenants), version 3 (FOGA-Cell-v3, 2.1.0: the seventeen covenants) and version 4
+    // (FOGA-Cell-v4, 3.0.0: the twenty) published under it in order; the cells of this genesis bind to version 4.
     const specV1 = fogaCellSpecification(1);
     const specV2 = fogaCellSpecification(2);
-    const spec = fogaCellSpecification(3);
+    const specV3 = fogaCellSpecification(3);
+    const spec = fogaCellSpecification(4);
     const salt = keccakJcs({ spec: FOGA_CELL_SPEC_SALT_NAME });
     const commitmentV1 = k.asf.specificationCommitment(specV1);
     const commitmentV2 = k.asf.specificationCommitment(specV2);
+    const commitmentV3 = k.asf.specificationCommitment(specV3);
     const commitment = k.asf.specificationCommitment(spec);
     const reg = await k.call("T0.asf.spec.register", W, k.asf.specRegistryAddress, k.asf.specs().interface, "registerSpecification", [salt, commitmentV1.contentHash, commitmentV1.locator, []]);
     const specId = k.asf.specIdFromReceipt(reg.receipt);
     await k.call("T0.asf.spec.publish2", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV2.contentHash, commitmentV2.locator, []]);
-    const pub3 = await k.call("T0.asf.spec.publish3", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
-    k.setFact("T0.asf.spec", { specId, version: 3, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, publishTx: pub3.txHash });
+    await k.call("T0.asf.spec.publish3", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV3.contentHash, commitmentV3.locator, []]);
+    const pub4 = await k.call("T0.asf.spec.publish4", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
+    k.setFact("T0.asf.spec", { specId, version: 4, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash, publishTx: pub4.txHash });
 
     // The ACDF policy FOGA-Council (judges J1-J3, two approvals decide) and FOGA's instance of the upstream
     // ACDFTaskTenderAdapter bound to it: the judged acceptance authority of T5.
@@ -331,7 +348,7 @@ export class Genesis {
     k.evidence("T0", "registrations", {
       W: k.address(W),
       schemes: { S_att: sAtt, S_cred: sCred, S_credVerifier: credVerifier, zk: zkMode, S_pred: sPred, S_predVerifier: predAdapter.address, S_predGroth16: groth16Pred.address, sourceSetRoot: sourceSet.root, zkPredicate: predMode },
-      specification: { specId, version: 3, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash },
+      specification: { specId, version: 4, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash },
       council: { policyId, judges, k: 2, window: this.timing.councilWindow, appealWindow: this.timing.appealWindow, tenderAdapter: tenderAdapter.address, margin: this.timing.margin },
       service: { policyId: servicePolicyId, bindingId, escrow: k.adrf.escrowAddress, versionVerifier: k.adrf.versionVerifierAddress, bridge: k.adrf.bridgeAddress, timing: this.timing.service, maxTotalDuration: servicePolicy.track.maxTotalDuration },
       txs: { S_att: att.txHash, S_cred: cred.txHash, S_pred: pred.txHash, spec: reg.txHash, policy: pol.txHash, servicePolicy: spol.txHash, escrowBind: bound.txHash },
@@ -343,7 +360,9 @@ export class Genesis {
     const got2 = await k.asf.versionOf(specId, 2);
     this.check("T0", "spec.v2.published", got2.contentHash === commitmentV2.contentHash, `versionOf(${specId.slice(0, 10)}…, 2).contentHash matches keccak(JCS(FOGA-Cell-v2))`);
     const got3 = await k.asf.versionOf(specId, 3);
-    this.check("T0", "spec.v3.published", got3.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 3, `versionOf(${specId.slice(0, 10)}…, 3).contentHash matches keccak(JCS(FOGA-Cell-v3)); latestVersion 3 — the cells of this genesis bind to it`);
+    this.check("T0", "spec.v3.published", got3.contentHash === commitmentV3.contentHash, `versionOf(${specId.slice(0, 10)}…, 3).contentHash matches keccak(JCS(FOGA-Cell-v3))`);
+    const got4 = await k.asf.versionOf(specId, 4);
+    this.check("T0", "spec.v4.published", got4.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 4, `versionOf(${specId.slice(0, 10)}…, 4).contentHash matches keccak(JCS(FOGA-Cell-v4)); latestVersion 4 — the cells of this genesis bind to it`);
     // the eleventh and twelfth covenants (1.0.0): the world carries the meditation registry and the flows the deployer bootstrapped
     if (k.flows.available) {
       const { cellSourceParadigm, marketOf } = await import("./twelve.js");
@@ -899,9 +918,16 @@ export class Genesis {
       settleBy,
       judgmentWindow: "P7D",
     });
-    const rec = await B.execute("T3.B.ard", k.ard.address, k.ard.encodeRegister(kindId("task"), k.tenders.address, tokenId, taskDesc));
-    const taskRecordId = k.ard.recordIdFromReceipt(rec.receipt);
-    k.setFact("T3.recordId", taskRecordId);
+    // 3.0.0: the record is registered when the world's task adapter recognizes the tender (its own exists(), the check
+    // register makes); an adapter built against ERC-8414's earlier tender interface id does not, and then no record is
+    // registered, the ARD checks of the task are not tested, and A finds the task through the token itself
+    const recognized = k.store.get("T3.B.ard")?.status === "confirmed" ? { ok: true, detail: "registered" } : await k.ard.taskAnchorRecognized(k.tenders.address, tokenId);
+    let taskRecordId: string | null = null;
+    if (recognized.ok) {
+      const rec = await B.execute("T3.B.ard", k.ard.address, k.ard.encodeRegister(kindId("task"), k.tenders.address, tokenId, taskDesc));
+      taskRecordId = k.ard.recordIdFromReceipt(rec.receipt);
+      k.setFact("T3.recordId", taskRecordId);
+    } else k.setFact("T3.ard.unrecognized", recognized.detail);
 
     // Checks on states a later operation changes are made only while that operation is still ahead of us: on a
     // resumed run the chain already shows the end state, which the end-state checks below cover.
@@ -910,20 +936,32 @@ export class Genesis {
     if (!settled) {
       const escrow = await k.tenders.escrowBalanceOf(tokenId);
       this.check("T3", "B.escrow", escrow === reward, `escrowBalanceOf(${tokenId}) = ${escrow} wei`);
-      const taskBacked = await k.ard.backed(taskRecordId);
-      this.check("T3", "B.ard.backed", taskBacked, `task record backed (funded, not cancelled, before settleBy) = ${taskBacked}`);
+      if (taskRecordId) {
+        const taskBacked = await k.ard.backed(taskRecordId);
+        this.check("T3", "B.ard.backed", taskBacked, `task record backed (funded, not cancelled, before settleBy) = ${taskBacked}`);
+      } else this.knownIncompatible("T3", "B.ard.backed", recognized.detail);
     } else {
       this.skipped("T3", "B.escrow", "replayed run: the tender was already settled");
       this.skipped("T3", "B.ard.backed", "replayed run: the tender was already settled");
     }
 
     // --- A, as fulfiller: discover through ARD, pre-check, verify the package, run in isolation, submit, settle
-    const found = await k.ard.recordOf(taskRecordId);
     const { parseDataUri } = await import("../core/canonical.js");
-    const discovered = parseDataUri(found.descriptorURI) as any;
-    const specURI: string = discovered.data.specURI;
-    const spec = parseDataUri(specURI) as typeof task;
-    this.check("T3", "A.discovery", spec.skill === "foga-probe" && spec.input.subject.toLowerCase() === C.address.toLowerCase(), `ARD record ${taskRecordId.slice(0, 10)}… -> task ${tokenId}: skill ${spec.skill}, subject ${spec.input.subject}, block ${spec.input.block}`);
+    let spec: typeof task;
+    if (taskRecordId) {
+      const found = await k.ard.recordOf(taskRecordId);
+      const discovered = parseDataUri(found.descriptorURI) as any;
+      const specURI: string = discovered.data.specURI;
+      spec = parseDataUri(specURI) as typeof task;
+      this.check("T3", "A.discovery", spec.skill === "foga-probe" && spec.input.subject.toLowerCase() === C.address.toLowerCase(), `ARD record ${taskRecordId.slice(0, 10)}… -> task ${tokenId}: skill ${spec.skill}, subject ${spec.input.subject}, block ${spec.input.block}`);
+    } else {
+      // no record: the task through the token itself — its task URI, bound to the task hash the token commits
+      this.knownIncompatible("T3", "A.discovery", recognized.detail);
+      const taskURIOnToken = String(await k.tenders.contract().taskURI(tokenId));
+      const bound = await k.tenders.contract().taskOf(tokenId);
+      spec = parseDataUri(taskURIOnToken) as typeof task;
+      this.check("T3", "A.tender.found", spec.skill === "foga-probe" && spec.input.subject.toLowerCase() === C.address.toLowerCase() && String(bound.taskHash).toLowerCase() === taskHash.toLowerCase(), `task ${tokenId} read from the token: its task URI (skill ${spec.skill}, subject ${spec.input.subject}, block ${spec.input.block}), the task hash it commits ${String(bound.taskHash).slice(0, 10)}…`);
+    }
 
     // the flow gate (ERC-8489, 1.0.0): B holds no role in the market yet, so A's pre-check refuses the tender by the registry's
     // read — NOT_SATISFIED, kept as obtained; B admits itself for SUBMIT by the identity predicate, and the gate opens
@@ -1040,7 +1078,7 @@ export class Genesis {
       creditPath: credit > 0n ? "settlement credited; withdrawn" : "paid at settlement (the account can receive)",
       flowGate: k.fact("T3.flowGate") ?? null,
       runReceipt: receiptDoc,
-      txs: { mint: mint.txHash, fund: k.store.get("T3.B.fund")?.txHash, commit: k.store.get("T3.B.commit")?.txHash, ard: rec.txHash, submit: submit.txHash, settle: settle.txHash, withdraw: withdrawTx },
+      txs: { mint: mint.txHash, fund: k.store.get("T3.B.fund")?.txHash, commit: k.store.get("T3.B.commit")?.txHash, ard: k.store.get("T3.B.ard")?.txHash ?? null, submit: submit.txHash, settle: settle.txHash, withdraw: withdrawTx },
     });
 
     // checks (memo T3 "expected")

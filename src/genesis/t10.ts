@@ -78,10 +78,13 @@ export async function t10(g: Genesis): Promise<void> {
   const app2 = await applicabilityOf(g, statements);
   const reaching = (s: { indices: number[] }) => s.indices.some((i) => modelBound.includes(i));
   const exact = app2.every((a) => a.applicable === !reaching(a));
+  // T12 waits through chain time (an eligibility maturity, a blind round, two ledger periods) and rotates A-prime's operator:
+  // a replayed run after it reads live evidence and an account that have moved on, and cannot remake the checks that read them
+  const t12 = ["T12.B.join", "T12.Aprime.atb.close.1", "T12.Aprime.rotate"];
   // what the upgrade and the rollback leave open is closed again by the reassessment below: a replayed run after it cannot remake these two
   const reassessment = ["T10.self.2.infrastructure", "T10.self.2.protocol", "T10.self.2.economic", "T10.audit.2.infrastructure", "T10.audit.2.protocol", "T10.audit.2.economic"];
   g.check("T10", "upgrade.reopened", indicesOf(view2.open).join(",") === modelBound.join(",") && modelBound.join(",") === "1,3,13,20,22" && !view2.cellComplete, `open under the independent policy: ${indicesOf(view2.open).join(",")} = the requirements reaching the intelligence section (classes 2, 4, 14, 21, 23); not cell-complete`, reassessment);
-  g.check("T10", "upgrade.retained", exact, `${app2.filter((a) => !a.applicable).length} statement(s) stopped applying (${app2.filter((a) => !a.applicable).map((a) => `[${a.indices.join(",")}] ${a.flags.join("+")}`).join(" ")}); the ${app2.filter((a) => a.applicable).length} that do not reach the change stand`);
+  g.check("T10", "upgrade.retained", exact, `${app2.filter((a) => !a.applicable).length} statement(s) stopped applying (${app2.filter((a) => !a.applicable).map((a) => `[${a.indices.join(",")}] ${a.flags.join("+")}`).join(" ")}); the ${app2.filter((a) => a.applicable).length} that do not reach the change stand`, t12);
   // the digests the upgraded state had, for the snapshot test below
   const atUpgrade = await k.memo("T10.digests.upgrade", async () => {
     const out: Record<string, string> = {};
@@ -103,7 +106,7 @@ export async function t10(g: Genesis): Promise<void> {
   if (stale) {
     const input = { ...stale.input, coverage: BigInt(stale.input.coverage as string), dependencies: BigInt(stale.input.dependencies as string), expectedDigest: atUpgrade[stale.group.key], supersedes: "0x" + "00".repeat(32) } as unknown as StatementInput;
     const refused = await g.wouldRevert(prime, k.completeness.statementsAddress, k.completeness.encodeIssueBatch([input]));
-    g.check("T10", "snapshot.refused", refused !== null && /StateChanged/.test(refused), `a statement prepared for the upgraded state, issued after the rollback: ${refused}`);
+    g.check("T10", "snapshot.refused", refused !== null && /StateChanged/.test(refused), `a statement prepared for the upgraded state, issued after the rollback: ${refused}`, t12);
   } else g.check("T10", "snapshot.refused", false, "no statement of A-prime reached the intelligence section");
 
   // --- (10f) the reassessment issues exactly what lapsed
@@ -115,7 +118,7 @@ export async function t10(g: Genesis): Promise<void> {
   const audit2 = await issueGenesisStatements(g, { key: "T10.audit.2", X: "A-prime", cell: prime, unitId, assessor: "W", findings: auditFindings(), only: (gr) => lapsedAudit.some((s) => s.key === gr.key), supersede: Object.fromEntries(lapsedAudit.map((s) => [s.key, s.statementId])) });
   const view4 = await k.completeness.evaluate(unitId, policyId);
   const self4 = await k.completeness.evaluate(unitId, unit0.policyId);
-  g.check("T10", "reassessed.restored", view4.cellComplete && view4.open === 0n && self2.length === lapsedSelf.length && audit2.length === lapsedAudit.length && self4.axisNames.join(",") === selfView.axisNames.join(",") && self4.open === selfView.open, `${self2.length} statement(s) of A-prime and ${audit2.length} of W issued again — exactly those that lapsed; the independent view is cell-complete again (${view4.axisNames.join(" · ")}); A-prime's own view is what it was (${self4.axisNames.join(" · ")})`);
+  g.check("T10", "reassessed.restored", view4.cellComplete && view4.open === 0n && self2.length === lapsedSelf.length && audit2.length === lapsedAudit.length && self4.axisNames.join(",") === selfView.axisNames.join(",") && self4.open === selfView.open, `${self2.length} statement(s) of A-prime and ${audit2.length} of W issued again — exactly those that lapsed; the independent view is cell-complete again (${view4.axisNames.join(" · ")}); A-prime's own view is what it was (${self4.axisNames.join(" · ")})`, t12);
   g.check("T10", "views.derived", view4.receipt !== receipt1 && selfView.open !== all27, `every view is computed on the read (receipts ${receipt1.slice(0, 10)}… then ${view4.receipt.slice(0, 10)}…); nothing stores a completeness result`);
 
   k.evidence("T10", "completeness", {

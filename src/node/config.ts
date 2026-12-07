@@ -489,6 +489,29 @@ export const ConfidentialSchema = z.object({
   fromBlock: z.number().int().min(0).optional(),
 });
 
+/**
+ * ERC-8548 books (3.0.0, docs/ledger.md): the Self stream the account issues on the cell's ERC-8454 unit, opened by the
+ * owner at birth or by `foga cell extend --covenants 8548`, and closed by the operator through the account once each period
+ * has ended, the journal published with every close.
+ */
+export const LedgerSchema = z.object({
+  /** Open the stream at birth and close each ended period on the node's ticks; off: only when commanded (foga ledger close). */
+  auto: z.boolean().default(true),
+  /** The length of a period (seconds): 30 days, FOGA's public cadence; shorter only on a local chain. Fixed when the stream opens. */
+  periodSeconds: z.number().int().min(60).default(30 * 86_400),
+  /** Where the books' documents live (the descriptor, the authorization, the journal, the close documents, the reviews made), relative to the configuration's directory. */
+  dir: z.string().default("ledger"),
+});
+
+/**
+ * ERC-8536 recruitment and ERC-8537 coevolution (3.0.0, docs/recruitment.md, docs/coevolution.md): the cell's part as a
+ * member — its assents, what each seat authorizes, its contributions to a session — and where the material it publishes lives.
+ */
+export const CoevolutionSchema = z.object({
+  /** Where the session material lives (the versions, feedback and responses the cell recorded, served once revealed; a blind draft stays private until its reveal), relative to the configuration's directory. */
+  dir: z.string().default("coevolution"),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -520,6 +543,10 @@ export const CellConfigSchema = z.object({
   /** The economics report (2.0.5): window, rates, declared costs, the replenishment path. */
   economics: EconomicsSchema.prefault({}),
   confidential: ConfidentialSchema.prefault({}),
+  /** ERC-8548 books (3.0.0): the stream, its period, the journal and the closes. */
+  ledger: LedgerSchema.prefault({}),
+  /** ERC-8536 and ERC-8537 (3.0.0): the cell's part in recruitments and coevolution sessions, and its published material. */
+  coevolution: CoevolutionSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

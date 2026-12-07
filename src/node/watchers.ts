@@ -4,6 +4,7 @@ import { completenessTick, formatCompletenessWatch, type CompletenessWatch } fro
 import { flowsTick, formatFlowsWatch, type FlowsWatch } from "./flows-watch.js";
 import { formatGeoWatch, geoTick, type GeoWatch } from "./geo.js";
 import { formatMaintenanceWatch, maintenanceTick, type MaintenanceWatch } from "./meditation-watch.js";
+import { ledgerDue } from "../tools/ledger.js";
 import type { Node } from "./node.js";
 import { settlementDead } from "./runner.js";
 
@@ -27,13 +28,25 @@ export interface TickReport {
   completeness: CompletenessWatch;
   /** The cell's object record (ERC-8501, 2.0.3): a new version declared when what the cell is changed, or nothing to do. */
   geo: GeoWatch;
+  /** The cell's books (ERC-8548, 3.0.0): a period closed once it ended, or nothing to do. */
+  ledger: LedgerWatch;
+}
+
+export interface LedgerWatch {
+  action: "closed" | "refused" | "none";
+  period: number | null;
+  reason: string;
+}
+
+export function formatLedgerWatch(w: LedgerWatch): string {
+  return w.action === "none" ? "" : `; books: ${w.action === "closed" ? `period ${w.period} closed (${w.reason})` : `period ${w.period} not closed (${w.reason})`}`;
 }
 
 /** One line for the log, the same at every entrance. */
 export function formatTick(r: TickReport): string {
   const settled = r.settled.filter((x) => x.outcome === "settled").length;
   const refusals = r.settled.filter((x) => x.outcome !== "settled");
-  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}${formatGeoWatch(r.geo)}`;
+  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}${formatGeoWatch(r.geo)}${formatLedgerWatch(r.ledger)}`;
 }
 
 /**
@@ -161,6 +174,19 @@ export class Watchers {
       k.store.journal("geo-watch", { action: "failed", reason: (e as Error).message });
     }
 
-    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness, geo };
+    // 9. the books (ERC-8548): the first ended period without a close is closed by the operator through the account
+    let ledger: LedgerWatch = { action: "none", period: null, reason: "" };
+    try {
+      const period = await ledgerDue(node);
+      if (period !== null) {
+        const r = await this.catalog.invoke(node, "ledger_close", { period }, WATCHER_CALLER);
+        ledger = r.ok ? { action: "closed", period, reason: `close hash ${String((r.output as { closeHash: string }).closeHash).slice(0, 10)}…` } : { action: "refused", period, reason: `${r.gate}: ${r.reason}` };
+      }
+    } catch (e) {
+      ledger = { action: "refused", period: null, reason: `the ledger watcher failed: ${(e as Error).message}` };
+      k.store.journal("ledger-watch", { action: "failed", reason: (e as Error).message });
+    }
+
+    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness, geo, ledger };
   }
 }
