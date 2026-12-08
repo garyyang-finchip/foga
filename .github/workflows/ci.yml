@@ -134,7 +134,7 @@ jobs:
               if (!c || !c.pass) throw new Error("check missing or failed: " + name);
               if (/^(skipped|known incompatibility):/.test(c.detail)) throw new Error("check was skipped or known incompatible: " + name + " (" + c.detail + ")");
             }
-            // 3.0.2: the task adapter of the lock recognizes the tender, so T3's task record is registered and checked
+            // 3.0.2: the task adapter of the lock recognizes the tender, so the task record of T3 is registered and checked
             for (const name of ["B.ard.backed", "A.discovery"]) {
               const c = e.checks.find(c => c.step === "T3" && c.name === name);
               if (!c || !c.pass || /^(skipped|known incompatibility):/.test(c.detail)) throw new Error("T3 " + name + " is not a passed check: " + (c ? c.detail : "missing"));
