@@ -33,9 +33,28 @@ export const TWELVE_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419",
  * of 3.0 (ERC-8536, ERC-8537, ERC-8548; part of the base set with version 4) and ERC-8458 (3.2.0, version 5: carried by
  * a world with the ERC-8004 Reputation Registry; a capability a cell uses only when it reads, writes or names). The base
  * set, not a ceiling — see `world`: a world may carry a covenant beyond it (an extension), and a world that lacks one of
- * them is incomplete, which the card and the preflight say; a cell is not. In numeric order, as a world lists its own.
+ * them is incomplete, which the card and the preflight say; a cell is not. A conditional covenant of the set
+ * (`FOGA_CONDITIONAL_COVENANTS`) is the exception: a world without it is not incomplete. In numeric order, as a world
+ * lists its own.
  */
 export const FOGA_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419", "ERC-8434", "ERC-8436", "ERC-8444", "ERC-8447", "ERC-8454", "ERC-8458", "ERC-8468", "ERC-8471", "ERC-8489", "ERC-8490", "ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"] as const;
+
+/**
+ * The covenants of the base set that bind conditionally (3.2.1): ERC-8458 is carried by a world with an ERC-8004
+ * Reputation Registry and binds a cell only when it reads, writes or names income statements (FOGA-Cell-v5's
+ * `income-by-statement`). A world without it is not incomplete, and a cell is no less complete: the manifest, the card,
+ * the preflight and the advice record it apart, carried or not, and never under `missing`.
+ */
+export const FOGA_CONDITIONAL_COVENANTS = ["ERC-8458"] as const;
+
+/** What a world carries of the base set: the required covenants it lacks, and each conditional one with whether it carries it. */
+export function baseSetOf(worldCovenants: readonly string[]): { missing: string[]; conditional: { covenant: string; carried: boolean }[] } {
+  const conditional = FOGA_CONDITIONAL_COVENANTS as readonly string[];
+  return {
+    missing: FOGA_COVENANTS.filter((c) => !conditional.includes(c) && !worldCovenants.includes(c)),
+    conditional: conditional.map((c) => ({ covenant: c, carried: worldCovenants.includes(c) })),
+  };
+}
 
 export const PROPAGATION_SCHEMA = "foga.propagation/1";
 
@@ -68,14 +87,15 @@ export interface PropagationManifest {
   schema: typeof PROPAGATION_SCHEMA;
   /** Who is speaking — null-safe before a cell is born. */
   cell: { name: string; account: string | null; agentId: string | null; chainId: number };
-  /** The twelve covenants plus ERC-8004 this program is complete over (1.0.0). */
+  /** The covenants plus ERC-8004 this program is complete over (`FOGA_COVENANTS`). */
   covenants: readonly string[];
   /**
    * What this cell's world actually has attached, read off the world's contract keys; `extensions` are the covenants
-   * beyond the program's base set — the open slot for the thirteenth and later (docs/extending.md) — and `missing` the
-   * covenants of the base set the world does not carry (a world from before 1.0.0 not yet extended).
+   * beyond the program's base set — the open slot for the thirteenth and later (docs/extending.md) — `missing` the
+   * required covenants of the base set the world does not carry (a world file not yet extended), and `conditional`
+   * (3.2.1) each conditional covenant of the set with whether the world carries it: one it does not carry is not missing.
    */
-  world: { covenants: string[]; extensions: string[]; missing: string[] };
+  world: { covenants: string[]; extensions: string[]; missing: string[]; conditional: { covenant: string; carried: boolean }[] };
   /**
    * The FOGA cell specification (ERC-8468) this cell operates under (1.0.0): the version its account enforces, a later
    * version its runtime adopted when it was born before it, and the program's own — so an agent can tell a FOGA-Cell-v4
@@ -178,7 +198,7 @@ export function buildPropagationManifest(node: Node, o: { version: string; skill
     schema: PROPAGATION_SCHEMA,
     cell: { name: cfg.name, account: cfg.identity.account ?? null, agentId: cfg.identity.agentId ?? null, chainId: node.chainId },
     covenants: FOGA_COVENANTS,
-    world: { covenants: inWorld, extensions: inWorld.filter((c) => !(FOGA_COVENANTS as readonly string[]).includes(c)), missing: FOGA_COVENANTS.filter((c) => !inWorld.includes(c)) },
+    world: { covenants: inWorld, extensions: inWorld.filter((c) => !(FOGA_COVENANTS as readonly string[]).includes(c)), ...baseSetOf(inWorld) },
     specification: { operatesUnder: Math.max(cfg.identity.safety.version, cfg.identity.adopted?.version ?? 0), account: cfg.identity.safety.version, adopted: cfg.identity.adopted?.version ?? null, program: FOGA_CELL_SPEC_VERSION },
     program: {
       package: PACKAGE_NAME,

@@ -7,7 +7,7 @@ import { authorizationFor, inferenceAvailable, meteredRequests, seriesFacts, ser
 import { confidentialActs, confidentialAvailable, profileFact } from "./confidential.js";
 import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
-import { FOGA_COVENANTS } from "./propagation.js";
+import { baseSetOf, FOGA_COVENANTS } from "./propagation.js";
 import { latestCloseReference, streamFact } from "./ledger.js";
 import { namedFact, writtenChains } from "./income.js";
 import type { Node } from "./node.js";
@@ -25,7 +25,8 @@ export interface CellCard {
   name: string;
   chain: { chainId: number; network: string; worldId: string; explorer: string | null };
   identity: { account: string | null; agentId: string | null; registry: string | null; owner: string; operator: string; guardian: string; oneKey: boolean };
-  covenants: { program: readonly string[]; world: string[]; missing: string[] };
+  /** `missing` the required covenants of the base set the world lacks; `conditional` (3.2.1) each conditional one, carried or not — never missing. */
+  covenants: { program: readonly string[]; world: string[]; missing: string[]; conditional: { covenant: string; carried: boolean }[] };
   /**
    * The FOGA cell specification (ERC-8468) the cell operates under (1.0.0): the version its account enforces through the
    * binding it presents (fixed at the account's deployment), a later version the runtime adopted as a second binding when
@@ -126,7 +127,7 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
       guardian: id.guardian,
       oneKey: id.owner === id.operator && id.operator === id.guardian,
     },
-    covenants: { program: FOGA_COVENANTS, world: world.covenants(), missing: FOGA_COVENANTS.filter((c) => !world.covenants().includes(c)) },
+    covenants: { program: FOGA_COVENANTS, world: world.covenants(), ...baseSetOf(world.covenants()) },
     specification: {
       account: { version: id.safety.version, specId: id.safety.specId ?? null, bindingId: id.bindingId ?? null },
       adopted: id.adopted ? { version: id.adopted.version, bindingId: id.adopted.bindingId } : null,
@@ -304,7 +305,8 @@ export function formatCard(c: CellCard): string {
   else lines.push("  account   not born yet (foga cell init)");
   if (c.identity.agentId) lines.push(`  identity  ERC-8004 agent ${c.identity.agentId}${c.identity.registry ? ` in registry ${c.identity.registry}` : ""}`);
   lines.push(`  roles     ${c.identity.oneKey ? `one key, every role: ${c.identity.owner}` : `owner ${c.identity.owner}, operator ${c.identity.operator}, guardian ${c.identity.guardian}`}`);
-  lines.push(`  covenants ${c.covenants.world.join(", ")}${c.covenants.missing.length ? ` (the world lacks ${c.covenants.missing.join(", ")} of the program's base set)` : ""}`);
+  const notCarried = c.covenants.conditional.filter((x) => !x.carried).map((x) => x.covenant);
+  lines.push(`  covenants ${c.covenants.world.join(", ")}${c.covenants.missing.length ? ` (the world lacks ${c.covenants.missing.join(", ")} of the program's base set)` : ""}${notCarried.length ? `; ${notCarried.join(", ")} conditional, not carried by this world — the cell is no less complete` : ""}`);
   const sp = c.specification;
   lines.push(`  spec      FOGA-Cell-v${sp.operatesUnder}${sp.adopted && sp.account.version < sp.adopted.version ? ` (the account enforces v${sp.account.version}; v${sp.adopted.version} adopted by the runtime)` : ""}${sp.operatesUnder < sp.program ? ` — this program is v${sp.program}: foga cell adopt` : ""}`);
   const offered = c.skills.filter((s) => s.offered);

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
-import { FOGA_COVENANTS } from "./propagation.js";
+import { baseSetOf } from "./propagation.js";
 import { closesOf, streamFact } from "./ledger.js";
 import { usesIncome } from "./income.js";
 import { join } from "node:path";
@@ -94,7 +94,7 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     const accountVersion = cfg.identity.safety.version;
     const adopted = cfg.identity.adopted?.version ?? 0;
     const under = Math.max(accountVersion, adopted);
-    const missingBase = FOGA_COVENANTS.filter((c) => !node.world.covenants().includes(c));
+    const base = baseSetOf(node.world.covenants());
     // 3.2.0: version 5 adds one conditional clause (ERC-8458); a cell under version 4 that takes no part in statements is
     // no less complete for not adopting it (3.2.0's review)
     const conditionalOnly = under >= 4 && under < FOGA_CELL_SPEC_VERSION && !usesIncome(node);
@@ -104,9 +104,11 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
       const books = streamFact(node);
       row("books", "the cell keeps its books (ERC-8548)", books ? "Pass" : "Warn", books ? `stream ${books.streamId}, ${closesOf(node).length} period(s) closed, periods of ${books.periodSeconds} s` : "no stream: foga cell extend --covenants 8548 opens it (the owner, through the account)");
     }
-    // ERC-8458 is a conditional capability (3.2.0's review): a world without it is said so, in the income row below, not warned of
-    const missingRequired = missingBase.filter((c) => c !== "ERC-8458");
-    row("world", "the world carries the program's base set (twenty-one covenants and ERC-8004)", missingRequired.length ? "Warn" : "Pass", missingRequired.length ? `missing ${missingBase.join(", ")}: foga cell extend --covenants ${missingBase.map((c) => c.slice(4)).join(",")} adds what the chain has` : `${node.world.covenants().length} covenants in the world file${missingBase.length ? "; it does not carry ERC-8458, a conditional capability (the income row)" : ""}`);
+    // ERC-8458 is a conditional capability (3.2.0's review): a world without it is said so, here and in the income row
+    // below, never warned of nor named as missing (3.2.1)
+    const notCarried = base.conditional.filter((x) => !x.carried).map((x) => x.covenant);
+    const conditionalNote = notCarried.length ? `; it does not carry ${notCarried.join(", ")}, a conditional capability (the income row)` : "";
+    row("world", "the world carries the program's base set (twenty-one covenants and ERC-8004)", base.missing.length ? "Warn" : "Pass", base.missing.length ? `missing ${base.missing.join(", ")}: foga cell extend --covenants ${base.missing.map((c) => c.slice(4)).join(",")} adds what the chain has${conditionalNote}` : `${node.world.covenants().length} covenants in the world file${conditionalNote}`);
     // 3.2.0: ERC-8458, a conditional capability: whether the world can carry statements and which of the cell's
     // three roles are on, reported apart; a world that cannot carry them leaves the cell no less complete
     if (node.world.has("identity8004")) {

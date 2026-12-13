@@ -24,7 +24,7 @@ A **membership proof** (`income_prove`) shows that one payment is a leaf of a st
 - **whether the world can carry statements**: an ERC-8004 Reputation Registry in the world file, bound to the world's identity registry (`getIdentityRegistry`), an identity registry that answers for an agent's permissions (`isAuthorizedOrOwner`), the verifier if any, and whether the endpoint serves the history a window needs;
 - **whether statements exist**: about the cell's own agent (from the writer its owner names) and those the cell wrote.
 
-A world that cannot carry statements leaves the cell no less complete: FOGA-Cell-v5's clause is conditional, and the preflight reports the row as not tested.
+A world that cannot carry statements leaves the cell no less complete: FOGA-Cell-v5's clause is conditional, and the preflight reports the row as not tested. Since 3.2.1 every other surface says the same: the manifest (`/.well-known/foga-cell.json`) lists ERC-8458 under `world.conditional` with whether the world carries it, never under `world.missing`; the card's `covenants` line says it is conditional and not carried; the advice to adopt FOGA-Cell-v5 never names it among the covenants to extend, and says how a chain's Reputation Registry comes in (`foga cell extend --covenants 8458`, nothing sent).
 
 ## The roles
 

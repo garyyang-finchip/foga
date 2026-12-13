@@ -11,7 +11,7 @@ FOGA is complete over twelve covenants and ERC-8004 (1.0.0; the eleventh and twe
 "world": { "covenants": ["ERC-8004", …, "ERC-8490"], "extensions": [], "missing": [] }
 ```
 
-A world that attaches contracts under a new key — `9001/SomethingRegistry` — advertises `ERC-9001` under `world.covenants` and in `world.extensions` with no change to the program; a world that lacks one of the base set does not claim it, and names it under `world.missing` (a world file from before 1.0.0 that has not been extended — `foga cell extend --covenants 8489,8490` adds what its chain has). The doctor's layer 5 and the catalog's `ercs` dimension work the same way: per standard, from the world and the capabilities registered, never from a fixed count.
+A world that attaches contracts under a new key — `9001/SomethingRegistry` — advertises `ERC-9001` under `world.covenants` and in `world.extensions` with no change to the program; a world that lacks one of the base set does not claim it, and names it under `world.missing` (a world file from before 1.0.0 that has not been extended — `foga cell extend --covenants 8489,8490` adds what its chain has). A conditional covenant of the set (ERC-8458, 3.2.0) is never missing: since 3.2.1 it is listed under `world.conditional`, carried or not. The doctor's layer 5 and the catalog's `ercs` dimension work the same way: per standard, from the world and the capabilities registered, never from a fixed count.
 
 ## Adding a covenant, in five places
 

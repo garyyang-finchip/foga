@@ -99,6 +99,8 @@ test("FOGA-Cell-v5: version 5 at birth, adopted by a cell born under version 1, 
       assert.deepEqual(card.covenants.program, FOGA_COVENANTS);
       assert.equal(card.covenants.program.length, 22, "the twenty-one covenants and ERC-8004 (3.2.0)");
       assert.deepEqual(card.covenants.missing, []);
+      assert.deepEqual(card.covenants.conditional, [{ covenant: "ERC-8458", carried: true }], "ERC-8458 recorded apart, carried (3.2.1)");
+      assert.doesNotMatch(formatCard(card), /conditional, not carried/);
       assert.equal(card.specification.operatesUnder, 5);
       assert.match(formatCard(card), /spec {6}FOGA-Cell-v5\n/);
       assert.match(card.facts.specification, /^FOGA-Cell-v5 bound by the account/);

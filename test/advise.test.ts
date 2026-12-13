@@ -87,17 +87,20 @@ test("advise: a born cell under an earlier specification is told the three steps
   const v2 = born(2, ["ERC-8468", "ERC-8523", "ERC-8507"], { "accf.unit": { unitId: "0x01" } }).find((a) => a.id === "adopt-v5");
   assert.ok(v2, "a cell under version 2 is advised");
   assert.equal(v2!.level, "recommended");
-  assert.match(v2!.how, /foga cell extend --covenants 8507,8501,8506,8525,8548,8536,8537,8458 .*foga cell adopt .*foga cell docs publish/, "ERC-8523 is in place; the rest is named, the three of 3.0 and ERC-8458 among them");
+  assert.match(v2!.how, /foga cell extend --covenants 8507,8501,8506,8525,8548,8536,8537 .*foga cell adopt .*foga cell docs publish/, "ERC-8523 is in place; the rest is named, the three of 3.0 among them");
+  assert.match(v2!.how, /ERC-8458 is conditional and not among them: .*foga cell extend --covenants 8458.*the cell is no less complete/, "ERC-8458 is never named as a covenant to extend (3.2.1): how a chain's registry comes in is said apart");
   assert.match(v2!.why, /not a claim that the cell is complete/);
   const all = ["ERC-8468", "ERC-8523", "ERC-8507", "ERC-8501", "ERC-8506", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"];
   const v3 = born(3, all, { "accf.unit": {}, "aaf.admission": {}, "geo.object": {}, "aito.series": [{}], "fheif.profile": {}, "ledger.stream": { streamId: "1" }, "extend.scope": { groups: ["recruitment-member"] } }).find((a) => a.id === "adopt-v5");
   assert.ok(v3, "a cell under version 3 is advised");
-  assert.match(v3!.how, /foga cell extend --covenants 8537,8458 /, "what it took already is not named again: the coevolution pairs and the world's Reputation Registry are missing");
+  assert.match(v3!.how, /foga cell extend --covenants 8537 /, "what it took already is not named again: the coevolution pairs are missing");
+  assert.match(v3!.how, /ERC-8458 is conditional/, "the world without a Reputation Registry: ERC-8458 said apart");
   // version 4: the one clause version 5 adds is conditional, so a cell that takes no part in statements is no less complete
   const v4 = born(4, [...all, "ERC-8458"], { "accf.unit": {}, "ledger.stream": { streamId: "1" } }).find((a) => a.id === "adopt-v5");
   assert.ok(v4, "a cell under version 4 is told about version 5");
   assert.equal(v4!.level, "optional", "it takes no part in income statements: adopting version 5 can wait");
   assert.match(v4!.why, /under version 4 it is no less complete/);
+  assert.doesNotMatch(v4!.how, /ERC-8458 is conditional/, "a world that carries ERC-8458 needs no word on it");
   const writer = born(4, [...all, "ERC-8458"], { "income.written": [{ agentId: "7" }] }).find((a) => a.id === "adopt-v5");
   assert.equal(writer!.level, "recommended", "a cell that wrote a statement takes part: version 5 is the one that governs it");
   assert.equal(born(5, [], {}).find((a) => a.id === "adopt-v5"), undefined, "a cell under version 5 is not advised");

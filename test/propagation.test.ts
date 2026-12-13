@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createHttpServer, type RunningHttpServer } from "../src/http/server.js";
-import { buildPropagationManifest, FOGA_COVENANTS } from "../src/node/propagation.js";
+import { formatCard, type CellCard } from "../src/node/card.js";
+import { baseSetOf, buildPropagationManifest, FOGA_CONDITIONAL_COVENANTS, FOGA_COVENANTS } from "../src/node/propagation.js";
 import { Node } from "../src/node/node.js";
 import { defaultCatalog, PUBLIC_CALLER } from "../src/tools/index.js";
 import { version } from "../src/util/version.js";
@@ -60,6 +61,7 @@ test("propagation: a free manifest from the configuration, served live and read 
     assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the twenty-one covenants and ERC-8004");
     assert.deepEqual(m.world.extensions, [], "the five of 2.0, the three of 3.0 and ERC-8458 are part of the base set since FOGA-Cell-v3, v4 and v5");
     assert.deepEqual(m.world.missing, [], "and none of the base set missing");
+    assert.deepEqual(m.world.conditional, [{ covenant: "ERC-8458", carried: true }], "ERC-8458, conditional, carried by the world's Reputation Registry (3.2.1)");
     assert.ok(m.maintenance && m.maintenance.registry, "the manifest points at the maintenance registry");
     assert.ok(m.flows && m.flows.registries.channels, "the manifest points at the flow registries");
     // the services slot: the maintainer's catalog by default, visible and declinable, planned offers not for sale
@@ -122,4 +124,30 @@ test("propagation: a free manifest from the configuration, served live and read 
     anvil.kill();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the base set a world carries: the required covenants it lacks are missing; a conditional one, carried or not, is never missing (3.2.1)", () => {
+  assert.deepEqual([...FOGA_CONDITIONAL_COVENANTS], ["ERC-8458"]);
+  assert.ok(FOGA_CONDITIONAL_COVENANTS.every((c) => (FOGA_COVENANTS as readonly string[]).includes(c)), "a conditional covenant is part of the base set");
+  // a world deployed from 3.2.0 on: everything, ERC-8458 carried
+  assert.deepEqual(baseSetOf([...FOGA_COVENANTS]), { missing: [], conditional: [{ covenant: "ERC-8458", carried: true }] });
+  // a world written by 3.1.x (no Reputation Registry), or a chain without one: complete, ERC-8458 not carried
+  const without = FOGA_COVENANTS.filter((c) => c !== "ERC-8458");
+  assert.deepEqual(baseSetOf(without), { missing: [], conditional: [{ covenant: "ERC-8458", carried: false }] });
+  // a world from before 3.0.0, not extended: the three of 3.0 are missing; ERC-8458 is still not among them
+  const before30 = without.filter((c) => !["ERC-8536", "ERC-8537", "ERC-8548"].includes(c));
+  assert.deepEqual(baseSetOf(before30), { missing: ["ERC-8536", "ERC-8537", "ERC-8548"], conditional: [{ covenant: "ERC-8458", carried: false }] });
+  // an extension beyond the base set changes neither
+  assert.deepEqual(baseSetOf([...without, "ERC-9001"]).missing, []);
+  // the card's line for a world without it: complete, ERC-8458 said apart, nothing "lacked"
+  const card = {
+    name: "X", chain: { chainId: 1, network: "x", worldId: "w", explorer: null },
+    identity: { account: null, agentId: null, registry: null, owner: "0xa", operator: "0xa", guardian: "0xa", oneKey: true },
+    covenants: { program: FOGA_COVENANTS, world: without, ...baseSetOf(without) },
+    specification: { account: { version: 4 }, adopted: null, operatesUnder: 4, program: 5 },
+    skills: [], standing: null, work: {}, endpoints: {}, maintenance: null, flows: null, inference: null, confidential: null, income: null, completeness: null,
+    facts: { specification: "s", completeness: "c" }, program: { package: "p", version: "v", join: "j" },
+  } as unknown as CellCard;
+  assert.match(formatCard(card), /covenants .*; ERC-8458 conditional, not carried by this world — the cell is no less complete\n/);
+  assert.doesNotMatch(formatCard(card), /the world lacks/);
 });

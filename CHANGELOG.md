@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.1 — 2026-12-14 (a conditional covenant is never missing)
+
+Found in the walk-through of 3.2.0: on a world without an ERC-8004 Reputation Registry, the manifest a cell serves (`/.well-known/foga-cell.json`) and its card named ERC-8458 among the covenants the world lacks, and the advice to adopt FOGA-Cell-v5 named it among the covenants to extend. ERC-8458 is conditional: a world without it is not incomplete and a cell on it is no less complete, as the preflight already said. Nothing on chain changes, and nothing a cell keeps.
+
+- **The base set read apart** (`src/node/propagation.ts`): `FOGA_CONDITIONAL_COVENANTS` (ERC-8458) and `baseSetOf()` — the required covenants a world lacks, and each conditional one with whether the world carries it. The manifest's `world.missing` names only the required ones; `world.conditional` (new and additive: the schema stays `foga.propagation/1`) lists ERC-8458 as `{ covenant, carried }`.
+- **The card** (`src/node/card.ts`): `covenants.conditional` beside `missing`; its line says ERC-8458 is conditional and not carried by the world, and that the cell is no less complete.
+- **The advice and the preflight** (`src/node/advise.ts`, `src/node/preflight.ts`): adopting FOGA-Cell-v5 never names ERC-8458 among the covenants to extend (3.2.0's advice did, and `foga cell extend` refuses it on a world whose chain has no registry); where the world lacks it, the advice says how a chain's Reputation Registry comes in (`foga cell extend --covenants 8458`, nothing sent). The preflight reads the base set the same way.
+- Tests: `test/propagation.test.ts` (the base set read apart; the card's line on a world without the registry), `test/specification.test.ts`, `test/advise.test.ts`.
+- Rehearsed on anvil: a world and a one-key cell written by the published 3.1.1, run by this build — the manifest's `world.missing` empty and ERC-8458 under `world.conditional` (`carried: false`), the card's line, the advice naming ERC-8506, 8536 and 8537 to extend and ERC-8458 apart, the preflight's base-set row Pass; a world built from this tree (T0–T13 crashed after T3's submission and resumed, 336 checks, replayed with nothing sent; the doctor Pass 464, Fail 0); the attach rehearsal (341 checks; the doctor Pass 468, Fail 0); the packed tarball's `foga demo --genesis T13` (321 checks); the committed examples (`deployments/local*.example.json`) made by 3.2.1.
+- docs/propagation.md, docs/income.md, docs/extending.md, docs/og-deployment.md; README; package.json, package-lock.json, server.json, the alias: 3.2.1.
+
 ## 3.2.0 — 2026-12-13 (an agent's income: ERC-8458, the twenty-one-covenant cell)
 
 ERC-8458, Agent Income Statements, enters the world, the kernel, the catalog, the genesis and the doctor as a conditional capability, and with it FOGA-Cell-v5; ERC-8548 is locked at revision 2. A world and a cell made by 3.1.x keep running as they are.

@@ -1,8 +1,8 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-13T12:58:00.586Z",
+  "at": "2026-12-13T18:59:41.895Z",
   "world": {
-    "worldId": "anvil-31337-20261213T125548Z",
+    "worldId": "anvil-31337-20261213T185749Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
@@ -14,7 +14,7 @@
   },
   "source": {
     "rpc": "http://127.0.0.1:8549",
-    "collectedAt": "2026-12-13T12:58:00.453Z",
+    "collectedAt": "2026-12-13T18:59:41.775Z",
     "mode": "live"
   },
   "chain": {
@@ -3707,8 +3707,8 @@
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261213T125548Z (chain 31337)",
-      "actual": "anvil-31337-20261213T125548Z (chain 31337), until T13, 336 checks, 0 failed, ran 2026-12-13T12:57:59.211Z"
+      "expected": "anvil-31337-20261213T185749Z (chain 31337)",
+      "actual": "anvil-31337-20261213T185749Z (chain 31337), until T13, 336 checks, 0 failed, ran 2026-12-13T18:59:40.669Z"
     },
     {
       "layer": 5,
