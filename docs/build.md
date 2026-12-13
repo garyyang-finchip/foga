@@ -1,14 +1,14 @@
-# Build: from ten repositories to one bundle
+# Build: from the locked repositories to one bundle
 
-`foga build` turns the twelve locked reference implementations (plus FOGA's local contracts) into `artifacts/bundle.json`, a single machine-independent file that every other command reads. Nothing else in FOGA needs the Solidity sources.
+`foga build` turns the locked reference implementations (plus FOGA's local contracts) into `artifacts/bundle.json`, a single machine-independent file that every other command reads. Nothing else in FOGA needs the Solidity sources.
 
 ## Inputs
 
 - `vendor/LOCK.json` — repository URL and commit per ERC.
 - `vendor/<repo>/` — materialized by `foga vendor sync` (a one-commit fetch of exactly the locked commit; the directory is replaced if it is at any other commit).
 - `build/profiles.json` — how each repository is compiled:
-  - `native`: `forge build --ast --no-cache --skip test --skip script --out <foga out dir>` runs inside the vendored repository with its own `foundry.toml`, so optimizer, runs, via-IR, EVM version, metadata and remappings are exactly upstream's.
-  - `staged` (kya-standard, aid-standard, whose upstream toolchain is solc-js): the contract tree is copied into `.foga-build/stage/<repo>/` with a generated `foundry.toml` that mirrors the upstream compile script (`solc 0.8.28`, optimizer on, 200 runs, EVM `cancun`, `bytecode_hash = ipfs`). Source names inside the staged project equal the upstream script's source names.
+  - `native`: `forge build --ast --no-cache --skip test --skip script --out <foga out dir>` runs inside the vendored repository with its own `foundry.toml`, so optimizer, runs, via-IR, EVM version, metadata and remappings are exactly upstream's. A repository whose Foundry project lives in a subfolder names it (`project`): ERC-8458's reference implementation is `assets/erc-8458` of ethereum/ERCs (3.2.0), fetched sparsely (`sparse` in the lock: that folder and the ERC's text, nothing else of the repository).
+  - `staged` (kya-standard, aid-standard, whose upstream toolchain is solc-js; erc-8004/erc-8004-contracts, a Hardhat project, 3.2.0): the contract tree is copied into `.foga-build/stage/<repo>/` with a generated `foundry.toml` that mirrors the upstream compile settings (kya-standard, aid-standard: `solc 0.8.28`, optimizer on, 200 runs, EVM `cancun`, `bytecode_hash = ipfs`; the ERC-8004 contracts: `solc 0.8.24`, optimizer on, 200 runs, via-IR, EVM `shanghai`, with OpenZeppelin Contracts and Contracts Upgradeable 5.4.0 at the commits the lock names, compiled as libraries whose artifacts stay out of the bundle). Source names inside the staged project equal the upstream script's source names.
   - `local`: `contracts/` (FOGA's own stand-ins), built with `contracts/foundry.toml`.
 - `build/known-interface-ids.json` — the ids 8338 and 8414 publish in their READMEs (those two repositories have no vectors file).
 
@@ -16,7 +16,7 @@
 
 The Foundry release binaries are glibc builds that need GLIBC 2.35 or newer; on an older Linux (Amazon Linux 2/2023, CentOS 7, Debian 11) `scripts/install-foundry.sh` installs the statically linked ("alpine", musl) build of the pinned release into a directory of its own, and `FOGA_FOUNDRY_DIR` tells `foga demo` where its anvil is.
 
-Foundry downloads solc from the Solidity binary mirror on demand. On a machine that cannot reach the mirror, run `scripts/install-solc.sh` (which fetches the three static Linux binaries from the Solidity GitHub releases) and export `FOGA_SOLC_DIR`; `foga build` then passes `--use <dir>/solc-<version>` to forge. The compiler commits used for the committed bundle are `0.8.24+commit.e11b9ed9`, `0.8.28+commit.7893614a` and `0.8.30+commit.73712a01` — the same commits recorded in the upstream Sepolia deployments.
+Foundry downloads solc from the Solidity binary mirror on demand. On a machine that cannot reach the mirror, run `scripts/install-solc.sh` (which fetches the four static Linux binaries from the Solidity GitHub releases) and export `FOGA_SOLC_DIR`; `foga build` then passes `--use <dir>/solc-<version>` to forge. The compiler commits used for the committed bundle are `0.8.24+commit.e11b9ed9`, `0.8.26+commit.8a97fa7a` (ERC-8458's reference implementation, 3.2.0), `0.8.28+commit.7893614a` and `0.8.30+commit.73712a01` — the same commits recorded in the upstream deployments.
 
 ## What goes into the bundle
 
