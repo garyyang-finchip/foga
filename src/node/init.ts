@@ -14,7 +14,7 @@ import { declareAtBirth, geoAvailable, nodeScopeGroups } from "./geo.js";
 import { keepProfile, profilePlan, recordProfile } from "./confidential.js";
 import { freezePlan, recordRegistration, registrationPlan, registrationSteps, runSteps, thawPlan, type RegistrationPlan } from "./completeness.js";
 import { enrollmentPlan, recordEnrollment } from "./meditation.js";
-import { openInput, openPlan, recordStream, streamFact, type OpenPlan } from "./ledger.js";
+import { fixedOf, openInput, openPlan, planOfFixed, recordStream, streamFact, type FixedOpening, type OpenPlan } from "./ledger.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 import { version as programVersion } from "../util/version.js";
@@ -347,16 +347,17 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
   // through the account — the account issues it as the Definition Controller of the ERC-8454 unit registered above (step 9),
   // under FOGA's accounting policy; the operator's `ledger` pairs were opened with the account, and the node closes each
   // period once it ended. Before the completeness registration, so the manifest committed there lists the books. The
-  // opening is fixed the first time, so a resumed init sends the same calldata.
+  // opening is fixed the first time, so a resumed init sends the same calldata — under the policy it was planned with,
+  // when a release before this one planned it (3.1.1) — and the stream is recorded with the policy it names on chain.
   let ledger: InitResult["ledger"] = null;
   if (k.books.available && cfg.ledger.auto) {
-    const fixed = k.fact<{ openedFrom: number; periodSeconds: number; unit: { unitRegistry: string; unitId: string; unitVersion: number; boundaryHash: string }; descriptor: Record<string, unknown>; authorization: Record<string, unknown> }>("init.atb.plan");
+    const fixed = k.fact<FixedOpening>("init.atb.plan");
     let plan: OpenPlan;
-    if (fixed) plan = { refusal: null, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null };
+    if (fixed) plan = planOfFixed(fixed);
     else {
       plan = await openPlan(node, address);
       if (plan.refusal && !streamFact(node)) throw new Error(`the cell's books cannot be opened: ${plan.refusal}`);
-      if (!plan.refusal) k.setFact("init.atb.plan", { openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, unit: { unitRegistry: plan.unit!.unitRegistry, unitId: plan.unit!.unitId.toString(), unitVersion: plan.unit!.unitVersion, boundaryHash: plan.unit!.boundaryHash }, descriptor: plan.descriptor, authorization: plan.authorization });
+      if (!plan.refusal) k.setFact("init.atb.plan", fixedOf(plan));
     }
     const have = streamFact(node);
     if (have) ledger = { streamId: have.streamId, openedFrom: have.openedFrom, periodSeconds: have.periodSeconds };

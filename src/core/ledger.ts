@@ -82,13 +82,15 @@ export const FOGA_POLICY_V1 = {
 export const FOGA_POLICY_V1_ID = policyIdOf(FOGA_POLICY_V1);
 
 /**
- * FOGA's accounting policy under ERC-8548 revision 1 (3.1.0), the policy of every stream opened from this release on:
- * the policy of 3.0.x with what revision 1 asks every policy to state — the flags it applies (cash scope, restricted,
- * custody and capacity, so the split of rights and the capacity note are determinable), its lot-measured accounts (none:
- * the unit of account is the native currency, and anything else is a quantity without a cost basis), its profile
- * (custom: no base profile counts in the native currency) and the grace for re-issuing a close after a revision.
+ * FOGA's accounting policy of 3.1.0 under ERC-8548 revision 1, kept byte for byte: the policy of 3.0.x with what revision 1
+ * asks every policy to state — the flags it applies (cash scope, restricted, custody and capacity, so the split of rights
+ * and the capacity note are determinable), its lot-measured accounts (none: the unit of account is the native currency,
+ * and anything else is a quantity without a cost basis), its profile (custom: no base profile counts in the native
+ * currency) and the grace for re-issuing a close after a revision. A stream opened by 3.1.0 names it and keeps it. Its id
+ * is outside the policy-id namespace of the ERC's schema and it keeps the top-level reconciliation statement the schema
+ * does not allow, so a stream opened from 3.1.1 on is kept under FOGA_POLICY instead.
  */
-export const FOGA_POLICY = {
+export const FOGA_POLICY_V2 = {
   ...FOGA_POLICY_V1,
   id: "foga:policy:native-accrual@2",
   flagsApplied: ["cash-scope", "restricted", "custody", "capacity"],
@@ -104,15 +106,66 @@ export const FOGA_POLICY = {
   },
 } as const;
 
+export const FOGA_POLICY_V2_ID = policyIdOf(FOGA_POLICY_V2);
+
+const { reconciliation: RECONCILIATION, ...V1_STATEMENTS } = FOGA_POLICY_V1;
+
+/**
+ * FOGA's accounting policy from 3.1.1 (ERC-8548 revision 1), the policy of every stream opened from that release on: the
+ * statements of 3.1.0's policy in the form the ERC's accounting-policy schema takes — the id in the extension namespace
+ * (`x:foga`), the reconciliation among the measurement statements — so a reader that holds FOGA's documents to the ERC's
+ * schemas reads them (test/ledger.test.ts validates the policy, the journal, the close, the authorization and the review).
+ */
+export const FOGA_POLICY = {
+  ...V1_STATEMENTS,
+  id: "x:foga:policy:native-accrual@3",
+  measurement: { ...FOGA_POLICY_V1.measurement, reconciliation: RECONCILIATION },
+  flagsApplied: FOGA_POLICY_V2.flagsApplied,
+  lots: FOGA_POLICY_V2.lots,
+  profile: FOGA_POLICY_V2.profile,
+  revisions: FOGA_POLICY_V2.revisions,
+} as const;
+
 export const FOGA_POLICY_ID = policyIdOf(FOGA_POLICY);
 
-/** The two policies a FOGA stream may name, by policy id, with the revision of ERC-8548 its closes are resolved by. */
-export function fogaPolicyOf(policyId: string): { policy: typeof FOGA_POLICY_V1 | typeof FOGA_POLICY; revision: 0 | 1 } | undefined {
-  const id = policyId.toLowerCase();
-  if (id === FOGA_POLICY_ID.toLowerCase()) return { policy: FOGA_POLICY, revision: 1 };
-  if (id === FOGA_POLICY_V1_ID.toLowerCase()) return { policy: FOGA_POLICY_V1, revision: 0 };
-  return undefined;
+export type FogaPolicy = typeof FOGA_POLICY | typeof FOGA_POLICY_V2 | typeof FOGA_POLICY_V1;
+
+/**
+ * The policies a FOGA stream may name — a stream keeps the policy it was opened under — with the revision of ERC-8548
+ * its closes are resolved by and the form of the journal it publishes: `3.0` (no policy named, the stream id a string),
+ * `3.1.0` (the policy named, the stream id a string) or `atb` (the journal schema's form: `atb`, `kind`, the stream id an
+ * integer, the policy named).
+ */
+export interface FogaPolicyEntry {
+  policy: FogaPolicy;
+  policyId: string;
+  revision: 0 | 1;
+  journal: "3.0" | "3.1.0" | "atb";
 }
+
+export const FOGA_POLICIES: readonly FogaPolicyEntry[] = [
+  { policy: FOGA_POLICY, policyId: FOGA_POLICY_ID, revision: 1, journal: "atb" },
+  { policy: FOGA_POLICY_V2, policyId: FOGA_POLICY_V2_ID, revision: 1, journal: "3.1.0" },
+  { policy: FOGA_POLICY_V1, policyId: FOGA_POLICY_V1_ID, revision: 0, journal: "3.0" },
+];
+
+/** A FOGA policy by the policy id a stream names on chain. */
+export function fogaPolicyOf(policyId: string): FogaPolicyEntry | undefined {
+  const id = policyId.toLowerCase();
+  return FOGA_POLICIES.find((e) => e.policyId.toLowerCase() === id);
+}
+
+/** A FOGA policy by the id a journal names (`stream.policy`); a journal that names none was published under 3.0.x's. */
+export function fogaPolicyNamed(id: string | undefined): FogaPolicyEntry | undefined {
+  return FOGA_POLICIES.find((e) => e.policy.id === (id ?? FOGA_POLICY_V1.id));
+}
+
+function fogaPolicyFor(policyId: string | undefined, what: string): FogaPolicyEntry {
+  const entry = fogaPolicyOf(policyId ?? FOGA_POLICY_ID);
+  if (!entry) throw new Error(`${what} names the policy ${policyId}, which is not one of FOGA's`);
+  return entry;
+}
+
 export const FOGA_CHART = loadChart(BASE_CHART_V1);
 
 /** What a stream is bound to: one version of the cell's ERC-8454 unit. */
@@ -131,7 +184,7 @@ export interface StreamContext {
   openedFrom: number;
   periodSeconds: number;
   authorizationHash: string;
-  /** The policy id the stream names on chain (3.1.0); absent for a stream opened by this release (FOGA_POLICY_ID). */
+  /** The policy id the stream names on chain (3.1.0); absent for a stream under the current policy (FOGA_POLICY_ID). */
   policyId?: string;
 }
 
@@ -151,7 +204,8 @@ export function authorizationDocument(p: { chainId: number; issuer: string; unit
 }
 
 /** The stream descriptor the registry's descriptorURI points at. */
-export function streamDescriptor(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number }): Record<string, unknown> {
+export function streamDescriptor(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number; policyId?: string }): Record<string, unknown> {
+  const policy = fogaPolicyFor(p.policyId, "the stream descriptor");
   return {
     atb: "1.0",
     kind: "stream-descriptor",
@@ -162,8 +216,8 @@ export function streamDescriptor(p: { chainId: number; issuer: string; unit: Uni
     tier: "A (commit-only: the journal is published with every close)",
     unitOfAccount: nativeDenomination(p.chainId),
     amountDecimals: 0,
-    policy: FOGA_POLICY.id,
-    policyId: FOGA_POLICY_ID,
+    policy: policy.policy.id,
+    policyId: policy.policyId,
     chart: BASE_CHART_V1.id,
     chartId: FOGA_CHART.chartId,
     openedFrom: new Date(p.openedFrom * 1000).toISOString(),
@@ -172,10 +226,11 @@ export function streamDescriptor(p: { chainId: number; issuer: string; unit: Uni
   };
 }
 
-/** The StreamInput of ATBRegistry.openStream for a cell's Self stream (Tier A, D1). */
-export function streamInput(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number; authorizationURI: string; descriptorURI: string }): unknown[] {
+/** The StreamInput of ATBRegistry.openStream for a cell's Self stream (Tier A, D1), under the policy given (FOGA_POLICY by default). */
+export function streamInput(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number; authorizationURI: string; descriptorURI: string; policyId?: string }): unknown[] {
+  const policy = fogaPolicyFor(p.policyId, "the stream input");
   const authorization = authorizationDocument({ chainId: p.chainId, issuer: p.issuer, unit: p.unit, validFrom: p.openedFrom });
-  return [[p.unit.unitRegistry, p.unit.unitId, p.unit.unitVersion, p.unit.boundaryHash], BASIS.self, MEASUREMENT.financial, AUTHORIZATION["definition-controller"], FOGA_POLICY_ID, denominationId(nativeDenomination(p.chainId)), p.openedFrom, keccakJcs(authorization), p.authorizationURI, p.descriptorURI, ZeroAddress];
+  return [[p.unit.unitRegistry, p.unit.unitId, p.unit.unitVersion, p.unit.boundaryHash], BASIS.self, MEASUREMENT.financial, AUTHORIZATION["definition-controller"], policy.policyId, denominationId(nativeDenomination(p.chainId)), p.openedFrom, keccakJcs(authorization), p.authorizationURI, p.descriptorURI, ZeroAddress];
 }
 
 /** The period a moment falls in: [openedFrom + (i-1)·len, openedFrom + i·len), 1-based. */
@@ -292,10 +347,17 @@ export function journalOf(ctx: StreamContext, postings: JournalPosting[], closes
   const specs = closes.map((c) => (c.cutoff !== undefined || c.openRevision ? c : { ...c, cutoff: ordered.filter((p) => p.period <= c.period).length }));
   postings = ordered;
   closes = specs;
+  // the journal keeps the form it was first published in: 3.0.x's and 3.1.0's streams as they were, a stream opened from
+  // 3.1.1 on in the form of the ERC's journal schema (its stream id an integer, which a JSON number carries exactly only
+  // up to 2^53 - 1)
+  const policy = fogaPolicyFor(ctx.policyId, `stream ${ctx.streamId}`);
+  const atb = policy.journal === "atb";
+  if (atb && !(ctx.streamId >= 1n && ctx.streamId <= BigInt(Number.MAX_SAFE_INTEGER))) throw new Error(`stream ${ctx.streamId} is not an id a journal can carry as a JSON integer`);
   return {
+    ...(atb ? { atb: "1.0", kind: "journal" } : {}),
     case: `foga-cell ${accountRef(ctx.chainId, ctx.issuer)} stream ${ctx.streamId}`,
     stream: {
-      streamId: ctx.streamId.toString(),
+      streamId: atb ? Number(ctx.streamId) : ctx.streamId.toString(),
       unit: { registry: ctx.unit.unitRegistry, unitId: Number(ctx.unit.unitId), version: ctx.unit.unitVersion, boundaryHash: ctx.unit.boundaryHash },
       basis: "self",
       authorization: { kind: "definition-controller", document: ctx.authorizationHash },
@@ -304,9 +366,9 @@ export function journalOf(ctx: StreamContext, postings: JournalPosting[], closes
       amountDecimals: 0,
       openedFrom: iso(ctx.openedFrom),
       coverage: { wallets: [accountRef(ctx.chainId, ctx.issuer)], keys: "the cell's operator and owner keys pay its gas", unknown: [] },
-      // revision 1: a reader picks the policy from the journal (the default is a USD base profile), so a stream under the
+      // revision 1: a reader picks the policy from the journal (the default is a USD base profile), so a stream under a
       // revision-1 policy names it; a stream under the 3.0.x policy keeps the journal it always published
-      ...(ctx.policyId && fogaPolicyOf(ctx.policyId)?.revision === 0 ? {} : { policy: FOGA_POLICY.id }),
+      ...(policy.revision === 0 ? {} : { policy: policy.policy.id }),
     },
     series: { [NATIVE]: nativeDenomination(ctx.chainId) },
     postings,
@@ -315,22 +377,22 @@ export function journalOf(ctx: StreamContext, postings: JournalPosting[], closes
 }
 
 /**
- * A cell's journal resolved under the policy it names (3.1.0): a journal that names the revision-1 policy is resolved by
+ * A cell's journal resolved under the policy it names (3.1.0): a journal that names a revision-1 policy is resolved by
  * ERC-8548 revision 1 (lot table, flags, authorization as recorded); one that names none, as every journal 3.0.x
  * published, belongs to a stream under the 3.0.x policy and is resolved by the rules it was closed under, so a close
  * made then is recomputed to the same hash now.
  */
 export function resolveCellJournal(journal: Journal): Resolution {
   const named = journal.stream.policy as string | undefined;
-  if (named === undefined || named === FOGA_POLICY_V1.id) return resolveJournalR0(journal as never, { chart: BASE_CHART_V1, policy: FOGA_POLICY_V1 as never }) as unknown as Resolution;
-  if (named !== FOGA_POLICY.id) throw new Error(`the journal names the policy ${named}, which is not FOGA's`);
-  return resolveJournal(journal, { chart: BASE_CHART_V1, policy: FOGA_POLICY as unknown as AccountingPolicy });
+  const policy = fogaPolicyNamed(named);
+  if (!policy) throw new Error(`the journal names the policy ${named}, which is not FOGA's`);
+  if (policy.revision === 0) return resolveJournalR0(journal as never, { chart: BASE_CHART_V1, policy: FOGA_POLICY_V1 as never }) as unknown as Resolution;
+  return resolveJournal(journal, { chart: BASE_CHART_V1, policy: policy.policy as unknown as AccountingPolicy });
 }
 
-/** The policy id a cell journal resolves under (the one its stream must name on chain). */
-export function policyIdOfJournal(journal: Journal): string {
-  const named = journal.stream.policy as string | undefined;
-  return named === undefined || named === FOGA_POLICY_V1.id ? FOGA_POLICY_V1_ID : FOGA_POLICY_ID;
+/** The policy id a cell journal resolves under (the one its stream must name on chain); null for a policy that is not FOGA's. */
+export function policyIdOfJournal(journal: Journal): string | null {
+  return fogaPolicyNamed(journal.stream.policy as string | undefined)?.policyId ?? null;
 }
 
 /** A Recomputation review (Section 7): the close rebuilt from the issuer's published journal, in its stream's context. */
@@ -362,15 +424,16 @@ export function reviewInputOf(report: Record<string, unknown>, reportURI: string
  * the policy and the revision of the ERC the registry implements.
  */
 export function closeReference(p: { chainId: number; registry: string; ctx: StreamContext; close: { closeHash: string; periodIndex: number; version: number; periodStart: number; periodEnd: number } }): Record<string, unknown> {
+  const policy = fogaPolicyFor(p.ctx.policyId, `stream ${p.ctx.streamId}`);
   return {
     standard: "ERC-8548",
-    revision: p.ctx.policyId && fogaPolicyOf(p.ctx.policyId)?.revision === 0 ? "agent-trial-balance 1c21fca" : "agent-trial-balance de0c4d1 (revision 1)",
+    revision: policy.revision === 0 ? "agent-trial-balance 1c21fca" : "agent-trial-balance de0c4d1 (revision 1)",
     chainId: p.chainId,
     registry: p.registry.toLowerCase(),
     unit: { registry: p.ctx.unit.unitRegistry.toLowerCase(), unitId: p.ctx.unit.unitId.toString(), version: p.ctx.unit.unitVersion },
     streamId: p.ctx.streamId.toString(),
     period: { index: p.close.periodIndex, version: p.close.version, start: iso(p.close.periodStart), end: iso(p.close.periodEnd) },
-    policy: p.ctx.policyId && fogaPolicyOf(p.ctx.policyId)?.revision === 0 ? { id: FOGA_POLICY_V1.id, policyId: FOGA_POLICY_V1_ID } : { id: FOGA_POLICY.id, policyId: FOGA_POLICY_ID },
+    policy: { id: policy.policy.id, policyId: policy.policyId },
     closeHash: p.close.closeHash,
   };
 }

@@ -49,10 +49,13 @@ export interface CliResult {
   json: any;
 }
 
-/** A clean FOGA_* environment with only the keys named, plus the RPC. */
+/** Where the toolchain is (no key, no role): passed on to every child, so a child finds anvil and solc where the test did. */
+const TOOL_DIRS = ["FOGA_FOUNDRY_DIR", "FOGA_SOLC_DIR"];
+
+/** A clean FOGA_* environment with only the keys named, plus the RPC (and the toolchain's directories, which hold no key). */
 export function cleanEnv(rpc: string, env: Record<string, string> = {}): Record<string, string> {
   const clean: Record<string, string> = {};
-  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("FOGA_")) clean[k] = v;
+  for (const [k, v] of Object.entries(process.env)) if (v !== undefined && (!k.startsWith("FOGA_") || TOOL_DIRS.includes(k))) clean[k] = v;
   return { ...clean, FOGA_RPC_URL: rpc, ...env };
 }
 

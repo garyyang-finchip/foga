@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { getAddress } from "ethers";
 import type { CloseSpec, Journal, JournalPosting, ResolvedClose } from "../core/atb-resolve.js";
 import { accountRef, dataUriJcs, keccakJcs } from "../core/canonical.js";
-import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, fogaPolicyOf, policyIdOfJournal, authorizationDocument, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext, type UnitBinding } from "../core/ledger.js";
+import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, fogaPolicyOf, policyIdOfJournal, authorizationDocument, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext, type UnitBinding } from "../core/ledger.js";
 import type { Confirmed } from "../kernel/tx.js";
 import type { OpRecord } from "../kernel/store.js";
 import { ensureDir, readJson, writeJson } from "../util/fs.js";
@@ -138,6 +138,8 @@ export function publishedJournal(node: Node): Journal | null {
 export interface OpenPlan {
   /** Why the stream cannot be opened (none of the steps are sent), or null. */
   refusal: string | null;
+  /** The policy the stream is opened under: the current one for a new plan, the one a fixed plan was made with when it is resumed. */
+  policyId: string;
   unit: UnitBinding | null;
   openedFrom: number;
   periodSeconds: number;
@@ -151,7 +153,7 @@ export async function openPlan(node: Node, account?: string): Promise<OpenPlan> 
   const k = node.kernel;
   const cfg = node.config;
   const periodSeconds = cfg.ledger.periodSeconds;
-  const none = (refusal: string): OpenPlan => ({ refusal, unit: null, openedFrom: 0, periodSeconds, descriptor: null, authorization: null, input: null });
+  const none = (refusal: string): OpenPlan => ({ refusal, policyId: FOGA_POLICY_ID, unit: null, openedFrom: 0, periodSeconds, descriptor: null, authorization: null, input: null });
   if (!k.books.available) return none("this world has no ERC-8548 registry (foga cell extend --covenants 8548 adds it where the chain has it)");
   const issuer = account ? getAddress(account) : node.cell ? getAddress(node.cell.address) : null;
   if (!issuer) return none("the cell has not been born");
@@ -165,23 +167,57 @@ export async function openPlan(node: Node, account?: string): Promise<OpenPlan> 
   const boundaryHash = (await k.units.versionOf(unitId, unitVersion)).boundaryHash;
   const unit: UnitBinding = { unitRegistry: k.units.registryAddress, unitId, unitVersion, boundaryHash };
   const openedFrom = await node.now();
-  const descriptor = { ...streamDescriptor({ chainId: node.chainId, issuer, unit, openedFrom, periodSeconds }), ...(ledgerUrl(node, LEDGER_FILES.journal) ? { journal: ledgerUrl(node, LEDGER_FILES.journal) } : {}) };
+  const descriptor = { ...streamDescriptor({ chainId: node.chainId, issuer, unit, openedFrom, periodSeconds, policyId: FOGA_POLICY_ID }), ...(ledgerUrl(node, LEDGER_FILES.journal) ? { journal: ledgerUrl(node, LEDGER_FILES.journal) } : {}) };
   const authorization = authorizationDocument({ chainId: node.chainId, issuer, unit, validFrom: openedFrom });
-  return { refusal: null, unit, openedFrom, periodSeconds, descriptor, authorization, input: null };
+  return { refusal: null, policyId: FOGA_POLICY_ID, unit, openedFrom, periodSeconds, descriptor, authorization, input: null };
+}
+
+/** What an opening fixed in the store (the birth's `init.atb.plan`, `ledger.opening`) keeps of its plan. */
+export interface FixedOpening {
+  openedFrom: number;
+  periodSeconds: number;
+  unit: { unitRegistry: string; unitId: string; unitVersion: number; boundaryHash: string };
+  descriptor: Record<string, unknown>;
+  authorization: Record<string, unknown>;
+  /** The policy (3.1.1); an opening fixed by 3.0.x or 3.1.0 names it in its descriptor, which every release wrote with it. */
+  policyId?: string;
+}
+
+/**
+ * A fixed opening as a plan (3.1.1): a resumed opening is sent as it was first planned, under the policy it was planned
+ * with — a plan 3.0.x fixed opens the stream under 3.0.x's policy, as its descriptor says — never under the release's
+ * current policy, which would open a stream its own descriptor contradicts.
+ */
+export function planOfFixed(fixed: FixedOpening): OpenPlan {
+  const policyId = fixed.policyId ?? String(fixed.descriptor.policyId ?? "");
+  if (!fogaPolicyOf(policyId)) throw new Error(`the opening fixed in the store names the policy ${policyId || "(none)"}, which is not one of FOGA's`);
+  return { refusal: null, policyId, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null };
+}
+
+/** The opening to fix in the store, from a plan: its policy is kept with it. */
+export function fixedOf(plan: OpenPlan): FixedOpening {
+  return { openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, unit: { unitRegistry: plan.unit!.unitRegistry, unitId: plan.unit!.unitId.toString(), unitVersion: plan.unit!.unitVersion, boundaryHash: plan.unit!.boundaryHash }, descriptor: plan.descriptor!, authorization: plan.authorization!, policyId: plan.policyId };
 }
 
 /** The locators of the two documents the stream commits to, kept where the node serves them, and the StreamInput. */
 export function openInput(node: Node, plan: OpenPlan, account?: string): { input: unknown[]; descriptorURI: string; authorizationURI: string } {
   const descriptorURI = keepLedgerDocument(node, LEDGER_FILES.descriptor, plan.descriptor);
   const authorizationURI = keepLedgerDocument(node, LEDGER_FILES.authorization, plan.authorization);
-  const input = streamInput({ chainId: node.chainId, issuer: getAddress(account ?? node.body.address), unit: plan.unit!, openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, authorizationURI, descriptorURI });
+  const input = streamInput({ chainId: node.chainId, issuer: getAddress(account ?? node.body.address), unit: plan.unit!, openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, authorizationURI, descriptorURI, policyId: plan.policyId });
   return { input, descriptorURI, authorizationURI };
 }
 
-/** Record the stream once the registry opened it; the opening balance is read at the opening block. */
+/**
+ * Record the stream once the registry opened it; the opening balance is read at the opening block. The policy recorded is
+ * the one the stream names on chain (3.1.1): an opening another release sent and this one resumed is recorded as it was
+ * opened, whatever this release would open now.
+ */
 export async function recordStream(node: Node, plan: OpenPlan, uris: { descriptorURI: string; authorizationURI: string }, confirmed: Confirmed, account?: string): Promise<LedgerStream> {
   const k = node.kernel;
   const streamId = k.books.streamIdFromReceipt(confirmed.receipt);
+  const onChain = (await k.books.stream(streamId)).policyId;
+  if (!fogaPolicyOf(onChain)) throw new Error(`stream ${streamId} names the policy ${onChain} on chain, which is not one of FOGA's`);
+  if (onChain.toLowerCase() !== plan.policyId.toLowerCase()) node.store.journal("ledger-policy-from-chain", { streamId: streamId.toString(), planned: plan.policyId, onChain });
   const block = confirmed.receipt?.blockNumber ?? null;
   const opening = block !== null ? await node.world.provider.getBalance(account ?? node.body.address, block).catch(() => null) : null;
   const fact: LedgerStream = {
@@ -193,7 +229,7 @@ export async function recordStream(node: Node, plan: OpenPlan, uris: { descripto
     authorizationHash: keccakJcs(plan.authorization),
     authorizationURI: uris.authorizationURI,
     descriptorURI: uris.descriptorURI,
-    policyId: FOGA_POLICY_ID,
+    policyId: onChain,
     txHash: confirmed.txHash,
     block,
     openingBalanceWei: opening === null ? null : opening.toString(),
@@ -383,7 +419,7 @@ export interface ClosePlan {
  * never sent.
  */
 export async function closePlan(node: Node, period: number): Promise<ClosePlan> {
-  const s = streamFact(node);
+  const s = await confirmedStream(node);
   if (!s) throw new Error("the cell has no stream (foga cell extend --covenants 8548 opens it)");
   const { start, end } = periodBounds(period, s.openedFrom, s.periodSeconds);
   let pending = node.store.getFact<PendingClose>(LEDGER_FACTS.pending(period));
@@ -402,6 +438,24 @@ export async function closePlan(node: Node, period: number): Promise<ClosePlan> 
   const journal = journalOf(streamContext(node, s), postings, closeSpecsOf(s, closesOf(node), period));
   const res = resolveCellJournal(journal);
   return { period, periodStart: start, periodEnd: end, postings: pending.postings, journal, close: res.closes[res.closes.length - 1], gapWei: BigInt(pending.gapWei), balance: pending.balance, violations: res.violations };
+}
+
+/**
+ * The stream as the node keeps it, its policy checked against the registry before a close (3.1.1): a record that names
+ * another policy than the stream does on chain — 3.1.0 recorded its own policy for an opening 3.0.x had sent and it
+ * resumed — is corrected to the chain's, so the close is resolved by the rules the stream was opened under.
+ */
+export async function confirmedStream(node: Node): Promise<LedgerStream | null> {
+  const s = streamFact(node);
+  if (!s) return null;
+  const onChain = (await node.kernel.books.stream(BigInt(s.streamId))).policyId;
+  const recorded = s.policyId ?? FOGA_POLICY_V1_ID;
+  if (onChain.toLowerCase() === recorded.toLowerCase() || !fogaPolicyOf(onChain)) return s;
+  const fixed: LedgerStream = { ...s, policyId: onChain };
+  node.store.setFact(LEDGER_FACTS.stream, fixed);
+  node.store.journal("ledger-policy-corrected", { streamId: s.streamId, recorded, onChain });
+  node.log(`  ledger: stream ${s.streamId} names the policy ${onChain} on chain, not ${recorded} as recorded; the record follows the chain`);
+  return fixed;
 }
 
 /** Keep the close document where the node serves it; its locator (closeURI). */
@@ -465,8 +519,10 @@ export async function reviewPlan(node: Node, o: { journal: Journal; journalURI: 
   const stream = await k.books.stream(streamId).catch(() => null);
   if (!stream || stream.issuer === "0x0000000000000000000000000000000000000000") return none(`stream ${streamId} does not exist in the world's registry`);
   if (getAddress(stream.issuer) === getAddress(node.body.address)) return none(`stream ${streamId} is this cell's own: a cell does not review its own close — a review is a third party's`);
-  if (!fogaPolicyOf(stream.policyId)) return none(`stream ${streamId} is kept under policy ${stream.policyId}, not one of FOGA's (${FOGA_POLICY_ID}, or ${FOGA_POLICY_V1_ID} of 3.0.x): this node recomputes FOGA's policies alone`);
-  if (policyIdOfJournal(o.journal).toLowerCase() !== stream.policyId.toLowerCase()) return none(`the journal at ${o.journalURI} is resolved under policy ${policyIdOfJournal(o.journal)}, while stream ${streamId} names ${stream.policyId}`);
+  if (!fogaPolicyOf(stream.policyId)) return none(`stream ${streamId} is kept under policy ${stream.policyId}, not one of FOGA's (${FOGA_POLICY_ID}; ${FOGA_POLICY_V2_ID} of 3.1.0, ${FOGA_POLICY_V1_ID} of 3.0.x): this node recomputes FOGA's policies alone`);
+  const named = policyIdOfJournal(o.journal);
+  if (!named) return none(`the journal at ${o.journalURI} names the policy ${String(o.journal.stream.policy)}, which is not one of FOGA's`);
+  if (named.toLowerCase() !== stream.policyId.toLowerCase()) return none(`the journal at ${o.journalURI} is resolved under policy ${named}, while stream ${streamId} names ${stream.policyId}`);
   const onchain = await k.books.latestClose(streamId, o.period);
   if (/^0x0+$/.test(onchain)) return none(`period ${o.period} of stream ${streamId} has no close`);
   const res = resolveCellJournal(o.journal);

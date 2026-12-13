@@ -61,10 +61,21 @@ test("a transaction pending past the receipt timeout is replaced with higher fee
     await provider.send("anvil_setAutomine", [false]);
     const to = Wallet.createRandom().address;
 
-    // mine one block a little after the first timeout: by then the replacement is in the pool and wins on fee
-    const miner = setTimeout(() => provider.send("evm_mine", []).catch(() => {}), 2_600);
-    const confirmed = await tx.send({ key: "t.transfer", signer: "W", kind: "transfer", build: () => ({ to, value: parseEther("0.5") }) });
-    clearTimeout(miner);
+    // one block is mined once the replacement is in the pool, where it wins on fee: the test waits for the replacement
+    // itself (a block at a fixed delay raced it on a loaded machine and could mine the first transaction instead)
+    const sending = tx.send({ key: "t.transfer", signer: "W", kind: "transfer", build: () => ({ to, value: parseEther("0.5") }) });
+    sending.catch(() => {});
+    const until = async <T>(probe: () => Promise<T | null | undefined> | T | null | undefined, what: string): Promise<T> => {
+      for (const deadline = Date.now() + 60_000; Date.now() < deadline; await new Promise((r) => setTimeout(r, 50))) {
+        const v = await probe();
+        if (v !== null && v !== undefined) return v;
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    };
+    const replacement = await until(() => store.journalEntries().find((j) => j.opKey === "t.transfer" && j.event === "replaced")?.detail?.txHash as string | undefined, "the replacement");
+    await until(async () => (await provider.getTransaction(replacement)) ?? null, "the replacement in the pool");
+    await provider.send("evm_mine", []);
+    const confirmed = await sending;
 
     const events = store.journalEntries().filter((j) => j.opKey === "t.transfer").map((j) => j.event);
     assert.ok(events.includes("receipt-timeout"), `timed out once: ${events.join(",")}`);

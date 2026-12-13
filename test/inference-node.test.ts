@@ -69,7 +69,10 @@ test("ERC-8506: the series through the account, the roles, per-request metering,
   const catalog = defaultCatalog();
   let api: Server | null = null;
   try {
-    const cell = await bornCell(RPC, dir);
+    // the long flow below sends many transactions in one day; its fee budget is not what it tests (a gas price above
+    // anvil's default would spend the usual cap before the runner's turn), so the day's cap is ample here and the budget's
+    // refusal of a hold is asked on its own after the runner's tick
+    const cell = await bornCell(RPC, dir, "D", (cfg) => (cfg.policy.budget.dailyGasWei = parseEther("1").toString()));
     const k = cell.kernel;
     assert.ok(k.aito.available, "the local world deploys the AITO records registry and ledger");
     const owner = { FOGA_OWNER_KEY: cell.keys.owner.privateKey };
@@ -231,6 +234,19 @@ test("ERC-8506: the series through the account, the roles, per-request metering,
       assert.equal(tick.inference.settled, tick.modelCalls, "each settled: the drill's receipts");
       const lastTick = node.store.journalEntries().filter((e) => e.event === "runner-tick").at(-1)!;
       assert.equal(((lastTick.detail as any).inference.requests as string[]).length, tick.modelCalls, "the tick's journal names its requests");
+      // the day's fee budget holds the meter like any act: a hold it could not reserve is not placed, the model is not called
+      // and nothing is sent
+      node.store.journal("tender-discovered", { tokenId: "0", note: "a test event under a spent budget" });
+      const cap = node.config.policy.budget.dailyGasWei;
+      const use = node.budgetUse();
+      node.config.policy.budget.dailyGasWei = (use.gasWei + use.reservedFeeWei).toString();
+      const sentBeforeCap = await k.world.provider.getTransactionCount(operator);
+      const capped = await new Runner(node, catalog, new StubAdapter()).tick();
+      node.config.policy.budget.dailyGasWei = cap;
+      assert.equal(capped.modelCalls, 0, "no room for the hold: the model is not called");
+      assert.match(capped.error ?? "", /^inference: budget: fees paid and reserved in the last 24 h would reach \d+ wei; the daily cap is \d+ wei$/);
+      assert.equal(await k.world.provider.getTransactionCount(operator), sentBeforeCap, "nothing is sent");
+      assert.ok(node.store.journalEntries().some((e) => e.event === "runner-not-metered" && /budget/.test(String((e.detail as any)?.reason))), "the refusal is journaled");
       node.store.journal("tender-discovered", { tokenId: "0", note: "another test event" });
       // a model the cell holds no series for is not called: an endpoint set in memory, never reached
       const runtimeModel = node.config.runtime.model;

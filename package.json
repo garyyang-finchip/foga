@@ -1,12 +1,12 @@
 {
   "name": "@finchip.ai/foga",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/garyyang-finchip/foga.git"
   },
   "homepage": "https://github.com/garyyang-finchip/foga#readme",
-  "description": "FOGA, the Finch OG Agent: a reference autonomous agent and the node software anyone can run over seventeen Ethereum ERC drafts (ERC-8338, 8414, 8419, 8434, 8436, 8444, 8447, 8454, 8468, 8471, 8489, 8490, 8501, 8506, 8507, 8523, 8525) plus ERC-8004 - the seventeen-covenant cell of FOGA-Cell-v3 - with MCP, A2A and HTTP entrances",
+  "description": "FOGA, the Finch OG Agent: a reference autonomous agent and the node software anyone can run over twenty Ethereum ERC drafts (ERC-8338, 8414, 8419, 8434, 8436, 8444, 8447, 8454, 8468, 8471, 8489, 8490, 8501, 8506, 8507, 8523, 8525, 8536, 8537, 8548) plus ERC-8004 - the twenty-covenant cell of FOGA-Cell-v4 - with MCP, A2A and HTTP entrances",
   "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"
@@ -24,6 +24,9 @@
     "erc-8490",
     "erc-8523",
     "erc-8525",
+    "erc-8536",
+    "erc-8537",
+    "erc-8548",
     "ethereum",
     "agents",
     "onchain-agents"

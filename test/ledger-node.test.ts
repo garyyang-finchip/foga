@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { JsonRpcProvider, Wallet, getAddress, parseEther } from "ethers";
 import { FOGA_CELL_SPEC_SALT_NAME, fogaCellSpecification } from "../src/core/asf.js";
 import { keccakJcs } from "../src/core/canonical.js";
-import { FOGA_POLICY_ID, resolveCellJournal } from "../src/core/ledger.js";
+import { FOGA_POLICY, FOGA_POLICY_ID, resolveCellJournal } from "../src/core/ledger.js";
 import { closesOf, streamFact } from "../src/node/ledger.js";
 import { Node, ROLE } from "../src/node/node.js";
 import { Watchers } from "../src/node/watchers.js";
@@ -85,6 +85,8 @@ test("ERC-8548 in the node: books at birth, a period closed by the watcher and r
         assert.equal(await node.kernel.books.latestClose(BigInt(s.streamId), 1), closeHash, "the registry keeps the close");
         // the journal it publishes recomputes the close
         const journal = JSON.parse(readFileSync(join(base.dir, "ledger", "journal.json"), "utf8"));
+        // a stream opened from 3.1.1 on publishes its journal in the form of the ERC's journal schema
+        assert.deepEqual([journal.atb, journal.kind, typeof journal.stream.streamId, journal.stream.policy], ["1.0", "journal", "number", FOGA_POLICY.id]);
         const again = resolveCellJournal(journal);
         assert.deepEqual(again.violations, []);
         assert.equal(again.closes[0].closeHash, closeHash, "the published journal rebuilds the close hash");

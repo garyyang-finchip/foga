@@ -1,11 +1,14 @@
 /**
- * The JSON Schema (draft 2020-12) keywords the ERC-8523 and ERC-8506 schemas use, and nothing more: type, const, enum,
- * required, properties, additionalProperties, propertyNames, items, minItems, maxItems, uniqueItems, minProperties,
- * minLength, pattern, minimum, maximum, if/then/else, oneOf, anyOf, allOf. Enough to validate documents against the upstream
- * schemas without a schema library in the package; a keyword outside this list fails loudly so a newer schema is not
- * half-checked.
+ * The JSON Schema (draft 2020-12) keywords the ERC-8523, ERC-8506 and ERC-8548 schemas use, and nothing more: type, const,
+ * enum, required, properties, additionalProperties, propertyNames, items, contains, minItems, maxItems, uniqueItems,
+ * minProperties, minLength, maxLength, pattern, format (date-time checked; other formats are annotations), minimum,
+ * maximum, if/then/else, oneOf, anyOf, allOf. Enough to validate documents against the upstream schemas without a schema
+ * library in the package; a keyword outside this list fails loudly so a newer schema is not half-checked.
  */
-const KNOWN = new Set(["$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "pattern", "minimum", "maximum", "if", "then", "else", "oneOf", "anyOf", "allOf"]);
+const KNOWN = new Set(["$schema", "$id", "$ref", "$defs", "title", "description", "type", "const", "enum", "required", "properties", "additionalProperties", "propertyNames", "items", "contains", "minItems", "maxItems", "uniqueItems", "minProperties", "minLength", "maxLength", "pattern", "format", "minimum", "maximum", "if", "then", "else", "oneOf", "anyOf", "allOf"]);
+
+/** RFC 3339 date-time (the `format` the ERC-8548 timestamps name). */
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})$/;
 
 /** Schemas a `$ref` may name (`file.json#/$defs/name`, or `#/$defs/name` within the schema being validated), registered by the caller. */
 const REFS = new Map<string, any>();
@@ -60,6 +63,8 @@ export function validate(schema: any, value: unknown, path = "$", root: any = sc
   if (schema.enum && !schema.enum.some((e: unknown) => JSON.stringify(e) === JSON.stringify(value))) errors.push(`${path}: ${JSON.stringify(value)} is not one of ${JSON.stringify(schema.enum)}`);
   if (typeof value === "string") {
     if (schema.minLength !== undefined && value.length < schema.minLength) errors.push(`${path}: shorter than ${schema.minLength}`);
+    if (schema.maxLength !== undefined && value.length > schema.maxLength) errors.push(`${path}: longer than ${schema.maxLength}`);
+    if (schema.format === "date-time" && !(DATE_TIME.test(value) && !Number.isNaN(Date.parse(value)))) errors.push(`${path}: ${JSON.stringify(value)} is not an RFC 3339 date-time`);
     if (schema.pattern !== undefined && !new RegExp(schema.pattern, "u").test(value)) errors.push(`${path}: ${JSON.stringify(value)} does not match ${schema.pattern}`);
   }
   if (typeof value === "number") {
@@ -71,6 +76,7 @@ export function validate(schema: any, value: unknown, path = "$", root: any = sc
     if (schema.maxItems !== undefined && value.length > schema.maxItems) errors.push(`${path}: more than ${schema.maxItems} items`);
     if (schema.uniqueItems && new Set(value.map((v) => JSON.stringify(v))).size !== value.length) errors.push(`${path}: items are not unique`);
     if (schema.items !== undefined) value.forEach((v, i) => errors.push(...validate(schema.items, v, `${path}[${i}]`, root)));
+    if (schema.contains !== undefined && !value.some((v) => validate(schema.contains, v, path, root).length === 0)) errors.push(`${path}: contains no item matching ${JSON.stringify(schema.contains)}`);
   }
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     const obj = value as Record<string, unknown>;

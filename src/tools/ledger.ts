@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Journal } from "../core/atb-resolve.js";
 import { REVIEW_CONCLUSION } from "../core/atb-resolve.js";
 import { mergeScope, operatorScope, ownerExecuteScope } from "../genesis/operator-scope.js";
-import { LEDGER_FILES, closePlan, closesOf, duePeriod, keepCloseDocument, latestCloseReference, ledgerUrl, openInput, openPlan, recordClose, recordStream, reviewInput, reviewPlan, streamFact, type OpenPlan } from "../node/ledger.js";
+import { LEDGER_FILES, closePlan, closesOf, duePeriod, fixedOf, keepCloseDocument, latestCloseReference, ledgerUrl, openInput, openPlan, planOfFixed, recordClose, recordStream, reviewInput, reviewPlan, streamFact, type FixedOpening, type OpenPlan } from "../node/ledger.js";
 import { ok, refused, safetyGate, type Gate } from "../node/policy.js";
 import { derivedJobId, zJobId } from "./common.js";
 import { missingOf, oneKey } from "./meditation.js";
@@ -64,14 +64,6 @@ export const ledger_status: ReadCapability = {
   },
 };
 
-interface OpeningFact {
-  openedFrom: number;
-  periodSeconds: number;
-  unit: { unitRegistry: string; unitId: string; unitVersion: number; boundaryHash: string };
-  descriptor: Record<string, unknown>;
-  authorization: Record<string, unknown>;
-}
-
 export const ledger_open: ActCapability = {
   name: "ledger_open",
   title: "Open the cell's books (ERC-8548)",
@@ -88,10 +80,11 @@ export const ledger_open: ActCapability = {
     if (!k.books.available) throw new Error("this world has no ERC-8548 registry: foga cell extend --covenants 8548 adds it to the cell's world file when the chain has it");
     const cell = node.body;
     const gates: Gate[] = [];
-    // the opening is fixed the first time it is planned: a resumed job sends what the first plan said
-    const fixed = node.store.getFact<OpeningFact>("ledger.opening");
+    // the opening is fixed the first time it is planned: a resumed job sends what the first plan said, under the policy that
+    // plan was made with (3.1.1: a plan an earlier release fixed keeps that release's policy, as its descriptor says)
+    const fixed = node.store.getFact<FixedOpening>("ledger.opening");
     let plan: OpenPlan;
-    if (fixed && !streamFact(node)) plan = { refusal: null, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null };
+    if (fixed && !streamFact(node)) plan = planOfFixed(fixed);
     else plan = await openPlan(node);
     if (plan.refusal) gates.push(refused("policy", plan.refusal));
     const version = await node.accountVersion();
@@ -113,7 +106,7 @@ export const ledger_open: ActCapability = {
     const jobId = input.jobId ?? derived;
     let uris: { input: unknown[]; descriptorURI: string; authorizationURI: string } | null = null;
     if (!gates.some((g) => !g.ok)) {
-      if (!fixed) node.store.setFact("ledger.opening", { openedFrom: plan.openedFrom, periodSeconds: plan.periodSeconds, unit: { unitRegistry: plan.unit!.unitRegistry, unitId: plan.unit!.unitId.toString(), unitVersion: plan.unit!.unitVersion, boundaryHash: plan.unit!.boundaryHash }, descriptor: plan.descriptor!, authorization: plan.authorization! } satisfies OpeningFact);
+      if (!fixed) node.store.setFact("ledger.opening", fixedOf(plan));
       uris = openInput(node, plan);
     }
     const steps: ActStep[] = [];
