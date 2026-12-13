@@ -117,6 +117,7 @@ test("world deploy --resume extends an older world file in place and keeps every
       [
         ["8523/ACCFManifestLib", "8523/ACCFUnitRegistry is attached: its libraries were linked upstream"],
         ["8523/ACCFGrantLib", "8523/ACCFUnitRegistry is attached: its libraries were linked upstream"],
+        ["8004/upgradeReputation", "Reputation Registry attached: upgraded and initialized upstream"],
         ["8489/setParticipationRegistry", "channel registry attached: wired upstream"],
         ["8444/registerKinds", "ARD registry attached: the kinds were registered upstream"],
       ],

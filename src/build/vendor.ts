@@ -26,6 +26,12 @@ export interface LockSource {
   spec: { status: string; where: string; discussion: string };
   /** Libraries the contracts import that upstream fetches at build time (2.0.0: OpenZeppelin for ERC-8506). */
   libs?: LockLib[];
+  /**
+   * The paths materialized when the source is a part of a larger repository (3.2.0: ERC-8458, whose reference
+   * implementation lives in ethereum/ERCs under assets/erc-8458): a partial, sparse checkout of the locked commit that
+   * holds these paths and nothing else. Without it the whole tree is checked out.
+   */
+  sparse?: string[];
 }
 
 export interface VendorLock {
@@ -54,10 +60,14 @@ export function headCommit(dir: string): string | null {
   }
 }
 
-/** One-commit shallow checkout of `url` at `commit` into `dir` (GitHub serves fetches by commit id). */
-function checkoutAt(label: string, dir: string, url: string, commit: string): void {
+/**
+ * One-commit shallow checkout of `url` at `commit` into `dir` (GitHub serves fetches by commit id). With `sparse`, the
+ * fetch leaves blobs out and the checkout materializes those paths only, so a source that is one folder of a large
+ * repository costs that folder.
+ */
+function checkoutAt(label: string, dir: string, url: string, commit: string, sparse?: string[]): void {
   const have = exists(dir) ? headCommit(dir) : null;
-  if (have === commit) {
+  if (have === commit && sparseMatches(dir, sparse)) {
     log.step(`${label} already at ${commit.slice(0, 7)}`);
     return;
   }
@@ -65,15 +75,33 @@ function checkoutAt(label: string, dir: string, url: string, commit: string): vo
     log.step(`${label}: replacing ${have ? have.slice(0, 7) : "non-git directory"} with ${commit.slice(0, 7)}`);
     rmrf(dir);
   } else {
-    log.step(`${label}: fetching ${commit.slice(0, 7)}`);
+    log.step(`${label}: fetching ${commit.slice(0, 7)}${sparse ? ` (${sparse.join(", ")})` : ""}`);
   }
   ensureDir(dir);
   git(dir, ["init", "-q"]);
   git(dir, ["remote", "add", "origin", url]);
-  git(dir, ["-c", "advice.detachedHead=false", "fetch", "-q", "--depth", "1", "origin", commit]);
+  if (sparse) {
+    git(dir, ["sparse-checkout", "set", "--no-cone", ...sparse]);
+    git(dir, ["-c", "advice.detachedHead=false", "fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit]);
+  } else {
+    git(dir, ["-c", "advice.detachedHead=false", "fetch", "-q", "--depth", "1", "origin", commit]);
+  }
   git(dir, ["-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"]);
   const now = headCommit(dir);
   if (now !== commit) throw new Error(`${label}: expected ${commit}, got ${now}`);
+  for (const p of sparse ?? []) if (!exists(join(dir, p))) throw new Error(`${label}: ${p} does not exist at ${commit}`);
+}
+
+/** Whether a checkout's sparse paths are the lock's (a full checkout matches a source without `sparse`). */
+function sparseMatches(dir: string, sparse?: string[]): boolean {
+  let set: string[] = [];
+  try {
+    if (git(dir, ["config", "--get", "core.sparseCheckout"]) === "true") set = git(dir, ["sparse-checkout", "list"]).split("\n").filter(Boolean);
+  } catch {
+    set = [];
+  }
+  const want = [...(sparse ?? [])].sort();
+  return set.length === want.length && [...set].sort().every((p, i) => p === want[i]);
 }
 
 /**
@@ -88,7 +116,7 @@ export function syncVendor(opts: { lockPath?: string; vendorDir?: string; only?:
   for (const src of lock.sources) {
     if (opts.only && !opts.only.includes(src.repo)) continue;
     const dir = join(vendorDir, src.repo);
-    checkoutAt(src.repo, dir, src.url, src.commit);
+    checkoutAt(src.repo, dir, src.url, src.commit, src.sparse);
     for (const lib of src.libs ?? []) checkoutAt(`${src.repo}/${lib.path}`, join(dir, lib.path), lib.url, lib.commit);
   }
 }
@@ -106,6 +134,7 @@ export function verifyVendor(opts: { lockPath?: string; vendorDir?: string } = {
     }
     const have = headCommit(dir);
     if (have !== src.commit) problems.push(`${src.repo}: at ${have ?? "unknown"}, lock says ${src.commit}`);
+    for (const p of src.sparse ?? []) if (!exists(join(dir, p))) problems.push(`${src.repo}: ${p} missing (run \`foga vendor sync\`)`);
     for (const lib of src.libs ?? []) {
       const libDir = join(dir, lib.path);
       if (!exists(libDir)) {

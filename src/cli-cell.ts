@@ -28,14 +28,15 @@ export const CELL_USAGE = `
                                                  the cell's birth (the owner's key: the wallet's, or FOGA_OWNER_KEY[_FILE]); writes the account, agent id, binding, record and unit into the config
   foga cell migrate --config <cell.config.json> --to <new.config.json> [--store <new ops.sqlite>] [--operator <addr>] [--capital-wei <n>] [--no-sweep]
                                                  move the cell to a new revision-2 account (the owner's key); the new config and store are written beside
-  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
+  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548|8458 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
                                                  extend a running cell in place with a covenant the program gained: the contracts enter the cell's world
                                                  file (from the packaged world of its chain, a world file given, or --registry for a one-registry covenant), the owner opens the
                                                  operator's scope and — 8490 — enrolls the cell, or — 8489 — opens its channel and grants it SUBMIT (a
                                                  one-key cell also anchors its publication and joins the market), or — 8523 — registers its unit (the owner its
                                                  controller, the account claimed into it and granted the manifest scope) and its self policy
                                                  (a one-key cell also assesses itself), or — 8548 — opens the cell's books (the account issues a Self stream on
-                                                 its unit), or — 8536, 8537 — opens the operator's part in recruitments and coevolution sessions; read back;
+                                                 its unit), or — 8536, 8537 — opens the operator's part in recruitments and coevolution sessions, or — 8458 —
+                                                 sends nothing (the world's Reputation Registry enters the file; the roles are income.reader/writer); read back;
                                                  idempotent, no migration
   foga cell status --config <cell.config.json>   cell_status as the operator
   foga cell skill update --skill <name> --config <cell.config.json> [--wallet <dir>]   commit the skill's new package to the token the cell holds (a joined cell's own copy refreshed from the program's package)
@@ -179,6 +180,15 @@ export const CELL_USAGE = `
                                                  [--note <json|file>] [--placement <id>]   a version with its lineage, published as a document of the cell
   foga coev feedback --session <id> --candidate <id> --severity material|minor|suggestion --claim <text> | respond --session <id> --feedback <id>
                                                  --disposition adopted|partial|rejected|deferred --answer <text>   every act asked of the session's placement (D9)
+  foga income status --config … [--rpc <url>]   ERC-8458: what the program supports and the cell enabled, whether the world can carry
+                                                 statements (and the endpoint the history), statements about the cell and the chains it writes
+  foga income read --asset <erc20> [--agent <id>] [--full] [--writers a,b] [--every-writer] --config …   an agent's income in one asset:
+                                                 the named writer's chain, light (the writer's claim) or full (rebuilt); no statement is no data
+  foga income prove --agent <id> --writer <addr> --index <n> --tx <hash> --log <n> --config …   one payment's membership proof (membership only)
+  foga income write --agent <id> --asset <erc20> [--since <block>] --config … [--wallet <dir>] [--dry-run]   the writer role: the cell's next
+                                                 statement about another agent, checked as a reader would before it is posted
+  foga income name-writer --writer <addr|0x0> --config … [--wallet <dir>]   the owner names the writer readers read first (a preference)
+  foga income wallet [--unset] --config … [--wallet <dir>]   the owner sets the agent's wallet to the account (where payments are counted)
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -376,7 +386,7 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
   }
 
   if (cmd === "extend") {
-    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
+    const covenants = (str(flags, "covenants") ?? fail("--covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548|8458 is required (the covenant to extend the cell with)")).split(",").map((c) => c.trim()).filter(Boolean);
     const { extendWorld, EXTENSIONS } = await import("./node/extend.js");
     const { loadCellConfig, configPath: cfgPath } = await import("./node/config.js");
     for (const c of covenants) if (!EXTENSIONS[c]) fail(`unknown covenant ${c}; this build extends with ${Object.keys(EXTENSIONS).join(", ")}`);
@@ -602,7 +612,16 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           }
           results[c] = { world: ext, scope: sc.ok ? sc.output : { complete: sc.reason } };
         }
-        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525", "8536", "8537", "8548"].includes(c)) {
+        if (c === "8458") {
+          // 3.2.0: nothing is sent — the roles are the configuration's (income.reader on, income.writer off by default) and
+          // the writer's pair (income-writer) and the owner's naming of a writer are acts of their own; what the world
+          // and the agent say is read back
+          const st = await catalog.invoke(node, "income_status", {}, OPERATOR_CALLER);
+          const out = st.ok ? (st.output as { world: { applicable: boolean; reasons: string[] } }) : null;
+          log(`extend ${c}: ${out ? (out.world.applicable ? "the world carries statements; nothing sent (foga income status reads the agent's)" : `the world cannot carry statements yet: ${out.world.reasons.join("; ")}`) : `status: ${(st as { reason: string }).reason}`}`);
+          results[c] = { world: ext, status: st.ok ? st.output : (st as { reason: string }).reason };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525", "8536", "8537", "8548", "8458"].includes(c)) {
           // 2.0.0: the covenants enter the cell's address book; the acts under each (the backend of ERC-8525) come with that
           // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
@@ -1462,6 +1481,50 @@ async function capabilityGroup(group: string, verbs: Record<string, { capability
   } finally {
     node.close();
   }
+}
+
+/** `foga income <verb> …`: ERC-8458, the reader's, the writer's and the agent's owner's parts (docs/income.md). */
+export async function incomeCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  // boolean flags and lists as the capabilities take them
+  const f: Flags = { ...flags };
+  if (flags.full === true) f.full = "true";
+  if (flags["every-writer"] === true) f["every-writer"] = "true";
+  if (flags.unset === true) f.unset = "true";
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    status: { capability: "income_status", role: "none" },
+    read: { capability: "income_read", role: "none" },
+    prove: { capability: "income_prove", role: "none" },
+    write: { capability: "income_write", role: "operator" },
+    "name-writer": { capability: "income_name_writer", role: "owner" },
+    wallet: { capability: "income_wallet", role: "owner" },
+  };
+  if (verb === "read" && typeof flags.writers === "string") {
+    const catalog = defaultCatalog();
+    const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+    const log = (line: string) => console.error(line);
+    const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+    const node = await Node.open({ configPath, rpc, keys: {}, log });
+    try {
+      const input: Record<string, unknown> = { asset: str(flags, "asset") ?? fail("--asset <erc20> is required for income read"), writers: (flags.writers as string).split(",").map((x) => x.trim()).filter(Boolean) };
+      if (str(flags, "agent")) input.agentId = str(flags, "agent");
+      if (f.full) input.full = f.full;
+      if (f["every-writer"]) input.everyWriter = f["every-writer"];
+      const result = await catalog.invoke(node, "income_read", input, OPERATOR_CALLER, { mode: "act" });
+      print(result);
+      if (!result.ok) process.exitCode = 2;
+    } finally {
+      node.close();
+    }
+    return;
+  }
+  await capabilityGroup(
+    "income",
+    verbs,
+    [["agent", "agentId"], ["asset", "asset"], ["full", "full"], ["every-writer", "everyWriter"], ["writer", "writer"], ["index", "feedbackIndex"], ["tx", "tx"], ["log", "log"], ["since", "since"], ["unset", "unset"], ["job-id", "jobId"]],
+    verb,
+    f,
+    { read: ["asset"], prove: ["agentId", "writer", "feedbackIndex", "tx", "log"], write: ["agentId", "asset"], "name-writer": ["writer"] },
+  );
 }
 
 /** `foga recruitment <verb> …`: ERC-8536, the member's side (docs/recruitment.md). */

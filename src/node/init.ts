@@ -353,7 +353,7 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
   if (k.books.available && cfg.ledger.auto) {
     const fixed = k.fact<FixedOpening>("init.atb.plan");
     let plan: OpenPlan;
-    if (fixed) plan = planOfFixed(fixed);
+    if (fixed) plan = planOfFixed(fixed, node.chainId);
     else {
       plan = await openPlan(node, address);
       if (plan.refusal && !streamFact(node)) throw new Error(`the cell's books cannot be opened: ${plan.refusal}`);
@@ -402,7 +402,7 @@ export async function cellInit(node: Node, opts: InitOptions = {}): Promise<Init
 /**
  * The owner's FOGA cell specification on this chain, with every version this build knows present: version 1 registered when
  * the owner never published (an owner who did adopts it by its content hash), versions 2 and 3 published under it in order
- * when missing. Returns the specification id and the content hash of this build's version (FOGA-Cell-v4 since 3.0.0).
+ * when missing. Returns the specification id and the content hash of this build's version (FOGA-Cell-v5 since 3.2.0).
  * Shared by the birth, the migration and `spec_adopt`.
  */
 export async function ensureCellSpecification(node: Node, owner: string, ownerSigner: string, log: (line: string) => void, done: (key: string) => void = () => {}): Promise<{ specId: string; contentHash: string; v1ContentHash: string; registered: boolean; published: boolean }> {

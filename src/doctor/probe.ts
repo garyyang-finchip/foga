@@ -3,7 +3,7 @@ import { artifactAt, interfacesAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
 import { rpcLabel, withoutRpcs } from "../util/rpc.js";
 import type { WorldFile } from "../world/types.js";
-import { READOUTS, WIRING_CHECKS } from "./checks.js";
+import { IMPLEMENTATION_SLOT, READOUTS, WIRING_CHECKS } from "./checks.js";
 
 /**
  * A doctor run is split in two: a deterministic probe plan (every JSON-RPC request the doctor would make,
@@ -12,7 +12,7 @@ import { READOUTS, WIRING_CHECKS } from "./checks.js";
  */
 export interface ProbeRequest {
   key: string;
-  method: "eth_chainId" | "eth_blockNumber" | "eth_getCode" | "eth_call";
+  method: "eth_chainId" | "eth_blockNumber" | "eth_getCode" | "eth_call" | "eth_getStorageAt";
   params: unknown[];
   note?: string;
 }
@@ -45,6 +45,11 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
 
   for (const [id, entry] of Object.entries(world.contracts)) {
     requests.push({ key: `code:${id}`, method: "eth_getCode", params: [entry.address, "latest"] });
+    // 3.2.0: a proxy's implementation slot, and the code of the implementation the entry names
+    if (entry.implementation) {
+      requests.push({ key: `impl:${id}:slot`, method: "eth_getStorageAt", params: [entry.address, IMPLEMENTATION_SLOT, "latest"] });
+      requests.push({ key: `impl:${id}:code`, method: "eth_getCode", params: [entry.implementation.address, "latest"] });
+    }
     const art = entry.bundleKey ? artifactAt(bundle, entry.bundleKey, entry.lock) : undefined;
     if (!art && id === "identity8004") {
       // The official ERC-8004 Identity Registry is not built by FOGA; probe the ERC-721 surface it must expose.
@@ -59,10 +64,17 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
     }
   }
 
+  // 3.2.0: whether the identity registry has isAuthorizedOrOwner (ERC-8458 applies to a world whose Reputation Registry
+  // can refuse self-feedback): a bool, or ERC-721's ERC721NonexistentToken for an id no agent has, means it does
+  if (world.contracts["identity8004"] && world.contracts["reputation8004"]) {
+    const auth = new Interface(["function isAuthorizedOrOwner(address spender, uint256 agentId) view returns (bool)"]);
+    requests.push({ key: "income:identity:isAuthorizedOrOwner", method: "eth_call", params: [{ to: world.contracts["identity8004"].address, data: auth.encodeFunctionData("isAuthorizedOrOwner", ["0x0000000000000000000000000000000000000001", 0]) }, "latest"] });
+  }
+
   for (const check of WIRING_CHECKS) {
     const subject = world.contracts[check.subject];
     if (!subject) continue;
-    const art = subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
+    const art = check.as ? bundle.contracts[check.as] : subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!art || !art.abi.some((f: any) => f.type === "function" && f.name === check.fn)) continue;
     const args = check.args ? check.args(world) : [];
     if (args === null) continue;
@@ -71,7 +83,7 @@ export function buildProbePlan(world: WorldFile, bundle: Bundle): ProbePlan {
   }
   for (const r of READOUTS) {
     const subject = world.contracts[r.subject];
-    const art = subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
+    const art = r.as && subject ? bundle.contracts[r.as] : subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!subject || !art || !art.abi.some((f: any) => f.type === "function" && f.name === r.fn)) continue;
     const data = new Interface(art.abi).encodeFunctionData(r.fn, []);
     requests.push({ key: `readout:${r.subject}:${r.fn}`, method: "eth_call", params: [{ to: subject.address, data }, "latest"] });
@@ -91,7 +103,9 @@ export async function executeProbeLive(plan: ProbePlan, rpc: string, concurrency
         const result = await provider.send(req.method, req.params);
         results[req.key] = { result: typeof result === "string" ? result : JSON.stringify(result) };
       } catch (e: any) {
-        results[req.key] = { error: withoutRpcs(e?.shortMessage ?? e?.message ?? String(e), rpc) };
+        // a revert keeps its data (3.2.0: a custom error is an answer — ERC721NonexistentToken says the function exists)
+        const data = typeof e?.data === "string" && e.data.startsWith("0x") ? ` data=${e.data}` : typeof e?.info?.error?.data === "string" ? ` data=${e.info.error.data}` : "";
+        results[req.key] = { error: withoutRpcs((e?.shortMessage ?? e?.message ?? String(e)) + data, rpc) };
       }
     }
   };
@@ -115,7 +129,7 @@ const plan = JSON.parse(readFileSync(planPath, "utf8"));
     const arr = await res.json();
     for (const item of Array.isArray(arr) ? arr : [arr]) {
       const req = batch[item.id];
-      results[req.key] = item.error ? { error: String(item.error.message || item.error) } : { result: item.result };
+      results[req.key] = item.error ? { error: String(item.error.message || item.error) + (typeof item.error.data === "string" ? " data=" + item.error.data : "") } : { result: item.result };
     }
   }
   // the endpoint by its scheme and host: a hosted endpoint's key stays out of the results file

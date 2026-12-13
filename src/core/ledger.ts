@@ -4,6 +4,7 @@ import { ATB } from "./atb.js";
 import { AUTHORIZATION, BASIS, MEASUREMENT, PERIOD_ACTIVITY, REVIEW_CONCLUSION, REVIEW_KIND, ZERO32, closeInputOf, denominationId, loadChart, policyIdOf, resolveJournal, type CloseSpec, type AccountingPolicy, type Journal, type JournalPosting, type Resolution, type ResolvedClose } from "./atb-resolve.js";
 import { resolveJournal as resolveJournalR0 } from "./atb-resolve-r0.js";
 import { accountRef, dataUriJcs, keccakJcs } from "./canonical.js";
+import { isPayment, type IncomeStatement, type TransferLog } from "./income.js";
 import { eventArgs, type World } from "./world.js";
 
 /**
@@ -88,7 +89,7 @@ export const FOGA_POLICY_V1_ID = policyIdOf(FOGA_POLICY_V1);
  * and anything else is a quantity without a cost basis), its profile (custom: no base profile counts in the native
  * currency) and the grace for re-issuing a close after a revision. A stream opened by 3.1.0 names it and keeps it. Its id
  * is outside the policy-id namespace of the ERC's schema and it keeps the top-level reconciliation statement the schema
- * does not allow, so a stream opened from 3.1.1 on is kept under FOGA_POLICY instead.
+ * does not allow, so a stream opened by 3.1.1 is kept under FOGA_POLICY_V3 instead, and one opened from 3.2.0 on under FOGA_POLICY.
  */
 export const FOGA_POLICY_V2 = {
   ...FOGA_POLICY_V1,
@@ -111,12 +112,13 @@ export const FOGA_POLICY_V2_ID = policyIdOf(FOGA_POLICY_V2);
 const { reconciliation: RECONCILIATION, ...V1_STATEMENTS } = FOGA_POLICY_V1;
 
 /**
- * FOGA's accounting policy from 3.1.1 (ERC-8548 revision 1), the policy of every stream opened from that release on: the
- * statements of 3.1.0's policy in the form the ERC's accounting-policy schema takes — the id in the extension namespace
- * (`x:foga`), the reconciliation among the measurement statements — so a reader that holds FOGA's documents to the ERC's
- * schemas reads them (test/ledger.test.ts validates the policy, the journal, the close, the authorization and the review).
+ * FOGA's accounting policy of 3.1.1 (ERC-8548 revision 1), kept byte for byte: the statements of 3.1.0's policy in the
+ * form the ERC's accounting-policy schema takes — the id in the extension namespace (`x:foga`), the reconciliation among
+ * the measurement statements — so a reader that holds FOGA's documents to the ERC's schemas reads them
+ * (test/ledger.test.ts validates the policy, the journal, the close, the authorization and the review). A stream 3.1.1
+ * opened names it and keeps it; it names no ERC-20 asset, so its books keep the native currency alone.
  */
-export const FOGA_POLICY = {
+export const FOGA_POLICY_V3 = {
   ...V1_STATEMENTS,
   id: "x:foga:policy:native-accrual@3",
   measurement: { ...FOGA_POLICY_V1.measurement, reconciliation: RECONCILIATION },
@@ -126,9 +128,36 @@ export const FOGA_POLICY = {
   revisions: FOGA_POLICY_V2.revisions,
 } as const;
 
+export const FOGA_POLICY_V3_ID = policyIdOf(FOGA_POLICY_V3);
+
+/**
+ * FOGA's accounting policy from 3.2.0, the policy of every stream opened from that release on: @3's statements and the
+ * ERC-20 assets a stream names when it opens — kept as quantities in 1400 with no amount (no price is read), carried in
+ * at the opening, every transfer recorded once by its transaction and log, reconciled to the account's balance of the
+ * asset at each period's end — and the place of an ERC-8458 income statement about the cell's agent in the books: cited
+ * as evidence beside the receipt it counts, never income, never a reason for a classification or for completeness
+ * (the boundaries 3.2.0's review set). A stream that names no asset keeps the native currency alone, as under @3.
+ */
+export const FOGA_POLICY = {
+  ...FOGA_POLICY_V3,
+  id: "x:foga:policy:native-accrual@4",
+  summary: "Accounting policy of FOGA cells: accrual recognition in the native currency of the chain the stream is on, amounts in its smallest unit (wei), Base Chart v1, the cash scope limited to the cell account's native balance; the ERC-20 assets a stream names when it opens are kept as quantities, reconciled to the account's balance of each and cited against the ERC-8458 income statements about the cell's agent, never as income.",
+  measurement: {
+    ...FOGA_POLICY_V3.measurement,
+    namedAssets: "The ERC-20 assets a stream names when it opens (its descriptor lists each by its CAIP-19 identifier, eip155:<chainId>/erc20:<address>) are kept as quantities in 1400, in the token's smallest unit, with no amount: no price is read, so every posting of one discloses a measurement gap. The account's balance of each at the opening block is carried in. The list is fixed when the stream opens.",
+    reconciliation: `${RECONCILIATION} The quantity of each named asset is reconciled to the account's balance of it at the same block: a difference the asset's transfer logs do not explain is posted as an adjustment of the quantity and disclosed as a measurement gap.`,
+  },
+  recognition: {
+    ...FOGA_POLICY_V3.recognition,
+    namedAssetReceipts: "A transfer of a named asset into the cell account (its Transfer log) is the receipt of a crypto asset outside the cash scope (1400, a quantity in), never income: what it was paid for is not known from the transfer, and no amount in the unit of account is established. Each transfer is recorded once, by its transaction and log index; one in a transaction the books record as a task settlement names that settlement and is not income again.",
+    namedAssetPayments: "A transfer of a named asset out of the cell account is the disposal of a crypto asset outside the cash scope (1400, a quantity out), recorded once by its transaction and log index.",
+    incomeStatements: "An ERC-8458 income statement about the cell's agent is a writer's account of the receipts at the agent's wallet: evidence, not income and not the books. A receipt that a statement of the writer the agent names counts cites it beside the transfer's own log; a statement changes no amount, no classification and no completeness, and the absence of one is no data, never zero.",
+  },
+} as const;
+
 export const FOGA_POLICY_ID = policyIdOf(FOGA_POLICY);
 
-export type FogaPolicy = typeof FOGA_POLICY | typeof FOGA_POLICY_V2 | typeof FOGA_POLICY_V1;
+export type FogaPolicy = typeof FOGA_POLICY | typeof FOGA_POLICY_V3 | typeof FOGA_POLICY_V2 | typeof FOGA_POLICY_V1;
 
 /**
  * The policies a FOGA stream may name — a stream keeps the policy it was opened under — with the revision of ERC-8548
@@ -141,10 +170,13 @@ export interface FogaPolicyEntry {
   policyId: string;
   revision: 0 | 1;
   journal: "3.0" | "3.1.0" | "atb";
+  /** Whether a stream under the policy keeps the ERC-20 assets it names at its opening (@4, 3.2.0). */
+  namedAssets?: boolean;
 }
 
 export const FOGA_POLICIES: readonly FogaPolicyEntry[] = [
-  { policy: FOGA_POLICY, policyId: FOGA_POLICY_ID, revision: 1, journal: "atb" },
+  { policy: FOGA_POLICY, policyId: FOGA_POLICY_ID, revision: 1, journal: "atb", namedAssets: true },
+  { policy: FOGA_POLICY_V3, policyId: FOGA_POLICY_V3_ID, revision: 1, journal: "atb" },
   { policy: FOGA_POLICY_V2, policyId: FOGA_POLICY_V2_ID, revision: 1, journal: "3.1.0" },
   { policy: FOGA_POLICY_V1, policyId: FOGA_POLICY_V1_ID, revision: 0, journal: "3.0" },
 ];
@@ -186,6 +218,26 @@ export interface StreamContext {
   authorizationHash: string;
   /** The policy id the stream names on chain (3.1.0); absent for a stream under the current policy (FOGA_POLICY_ID). */
   policyId?: string;
+  /** The ERC-20 assets the stream named when it opened (policy @4, 3.2.0): each a series of the journal. */
+  assets?: NamedAsset[];
+}
+
+/** An ERC-20 asset a stream names at its opening (policy @4): the journal's series alias and its CAIP-19 identifier. */
+export interface NamedAsset {
+  address: string;
+  alias: string;
+  identifier: string;
+  decimals: number;
+}
+
+export function namedAsset(chainId: number, address: string, decimals: number): NamedAsset {
+  const a = address.toLowerCase();
+  return { address: a, alias: `erc20:${a}`, identifier: `eip155:${chainId}/erc20:${a}`, decimals };
+}
+
+/** Whether a stream under this policy id keeps named assets. */
+export function keepsNamedAssets(policyId: string | undefined): boolean {
+  return Boolean(fogaPolicyOf(policyId ?? FOGA_POLICY_ID)?.namedAssets);
 }
 
 /** The reporting authorization of a Self stream whose issuer is the unit's Definition Controller (Section 4.2). */
@@ -204,8 +256,9 @@ export function authorizationDocument(p: { chainId: number; issuer: string; unit
 }
 
 /** The stream descriptor the registry's descriptorURI points at. */
-export function streamDescriptor(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number; policyId?: string }): Record<string, unknown> {
+export function streamDescriptor(p: { chainId: number; issuer: string; unit: UnitBinding; openedFrom: number; periodSeconds: number; policyId?: string; assets?: NamedAsset[] }): Record<string, unknown> {
   const policy = fogaPolicyFor(p.policyId, "the stream descriptor");
+  if (p.assets?.length && !policy.namedAssets) throw new Error(`the policy ${policy.policy.id} keeps no named asset; a stream that names ERC-20 assets is opened under ${FOGA_POLICY.id}`);
   return {
     atb: "1.0",
     kind: "stream-descriptor",
@@ -223,6 +276,8 @@ export function streamDescriptor(p: { chainId: number; issuer: string; unit: Uni
     openedFrom: new Date(p.openedFrom * 1000).toISOString(),
     periodSeconds: p.periodSeconds,
     closes: "the cell's operator, through the cell account (execute), once a period has ended",
+    // @4 (3.2.0): the ERC-20 assets the books keep, fixed at the opening; none under an earlier policy
+    ...(policy.namedAssets ? { assets: (p.assets ?? []).map((a) => ({ asset: a.identifier, series: a.alias, decimals: a.decimals })) } : {}),
   };
 }
 
@@ -334,6 +389,97 @@ export function unattributedPosting(p: { chainId: number; ref: string; at: numbe
   };
 }
 
+// ------------------------------------------------------------------------------------------------ named assets (@4, 3.2.0)
+
+const NO_PRICE = { status: "gap", reason: "a named ERC-20 asset is kept as a quantity: no amount in the unit of account is established (no price is read)", affects: ["position"] } as const;
+const transferRef = (chainId: number, tx: string, log: number) => `eip155:${chainId} transaction ${tx} log ${log}`;
+
+/** A statement of ERC-8458 a receipt posting cites: the entry of the Reputation Registry that counts the transfer. */
+export interface StatementCitation {
+  reputation: string;
+  agentId: bigint;
+  writer: string;
+  feedbackIndex: bigint;
+  seq: bigint;
+  root: string;
+}
+
+/** The account's balance of a named asset when the stream opened, carried in (none for a zero balance). */
+export function assetCarryOverPosting(p: { chainId: number; asset: NamedAsset; at: number; period: number; quantity: bigint; block: number; account: string }): JournalPosting | null {
+  if (p.quantity <= 0n) return null;
+  return {
+    ref: `open-${p.asset.address.slice(2, 10)}`,
+    period: p.period,
+    occurredAt: iso(p.at),
+    kind: "carry-over",
+    memo: `The cell account's balance of ${p.asset.identifier} when the stream opened`,
+    quantities: [{ account: "1400", series: p.asset.alias, quantity: p.quantity.toString(), crossing: "in" }],
+    dimensions: { asset: p.asset.identifier },
+    measurement: { ...NO_PRICE, affects: [...NO_PRICE.affects], basis: "carry-over", source: "the account's balanceOf on chain at the opening block" },
+    evidence: [{ claim: "occurrence", source: "onchain", ref: `eip155:${p.chainId} balanceOf(${p.account.toLowerCase()}) of ${p.asset.address} at block ${p.block}` }],
+  };
+}
+
+/**
+ * A transfer of a named asset into or out of the account (one Transfer log), recorded once by its transaction and log:
+ * a quantity in 1400, no amount, never income. A receipt in a transaction the books record as a task settlement names
+ * it; a receipt that a statement of the agent's named writer counts cites the statement as evidence.
+ */
+export function assetTransferPosting(p: { chainId: number; asset: NamedAsset; at: number; period: number; direction: "in" | "out"; quantity: bigint; tx: string; log: number; counterparty: string; settlement?: string; statement?: StatementCitation }): JournalPosting {
+  const inbound = p.direction === "in";
+  const cite = p.statement;
+  return {
+    ref: `${inbound ? "receipt" : "payment"}-${p.asset.address.slice(2, 10)}-${p.tx.slice(2, 10)}-${p.log}`,
+    period: p.period,
+    occurredAt: iso(p.at),
+    kind: "normal",
+    memo: inbound
+      ? `A receipt of ${p.asset.identifier}: a crypto asset outside the cash scope, kept as a quantity — not income${p.settlement ? `; received in the transaction of the task settlement ${p.settlement}, which the books record as task income already` : ""}`
+      : `A payment of ${p.asset.identifier} out of the account: a crypto asset outside the cash scope, kept as a quantity`,
+    quantities: [{ account: "1400", series: p.asset.alias, quantity: (inbound ? p.quantity : -p.quantity).toString(), crossing: inbound ? "in" : "out" }],
+    dimensions: { asset: p.asset.identifier, transfer: `${p.tx.toLowerCase()}:${p.log}`, counterparty: p.counterparty, ...(p.settlement ? { settlement: p.settlement } : {}) },
+    measurement: { ...NO_PRICE, affects: [...NO_PRICE.affects] },
+    evidence: [
+      { claim: "occurrence", source: "onchain", ref: transferRef(p.chainId, p.tx, p.log) },
+      ...(cite
+        ? [{ claim: "occurrence" as const, source: "onchain" as const, ref: `eip155:${p.chainId} ERC-8458 statement of agent ${cite.agentId} by ${cite.writer.toLowerCase()} (feedback ${cite.feedbackIndex}, seq ${cite.seq}, root ${cite.root}) in ${cite.reputation.toLowerCase()}`, note: "the writer the agent names counts this receipt in its statement: a writer's account of receipts, cited as evidence, not income" }]
+        : []),
+    ],
+  };
+}
+
+/** A difference of a named asset's quantity the transfer logs do not explain, found at reconciliation: an adjustment, disclosed. */
+export function assetAdjustPosting(p: { chainId: number; asset: NamedAsset; ref: string; at: number; period: number; difference: bigint; account: string; block: number }): JournalPosting | null {
+  if (p.difference === 0n) return null;
+  return {
+    ref: p.ref,
+    period: p.period,
+    occurredAt: iso(p.at),
+    kind: "normal",
+    memo: `A difference of ${p.asset.identifier} held by the account that its transfer logs do not explain`,
+    quantities: [{ account: "1400", series: p.asset.alias, quantity: p.difference.toString(), crossing: "adjust" }],
+    dimensions: { asset: p.asset.identifier },
+    measurement: { status: "gap", reason: "an unexplained difference of a named asset's quantity found at reconciliation", affects: ["position"] },
+    evidence: [{ claim: "occurrence", source: "onchain", ref: `eip155:${p.chainId} balanceOf(${p.account.toLowerCase()}) of ${p.asset.address} at block ${p.block}` }],
+  };
+}
+
+/**
+ * The statement of the agent's named writer that counts a receipt as one of its payments (ERC-8458's rule: the window
+ * contains the transfer, it went to the statement's payTo, from none of zero, payTo and the owner), if one does.
+ */
+export function citationFor(named: { reputation: string; agentId: bigint; writer: string; statements: { s: IncomeStatement; feedbackIndex: bigint }[] }, asset: NamedAsset, account: string, t: TransferLog): StatementCitation | undefined {
+  const hit = named.statements.find(({ s }) => s.asset.toLowerCase() === asset.address && s.payTo.toLowerCase() === account.toLowerCase() && isPayment(s, t));
+  return hit ? { reputation: named.reputation, agentId: named.agentId, writer: named.writer, feedbackIndex: hit.feedbackIndex, seq: hit.s.seq, root: hit.s.root } : undefined;
+}
+
+/** The quantity of a named asset the postings hold in 1400. */
+export function assetQuantityOf(postings: JournalPosting[], asset: NamedAsset): bigint {
+  let q = 0n;
+  for (const p of postings) for (const l of p.quantities ?? []) if (l.account === "1400" && l.series === asset.alias) q += BigInt(l.quantity);
+  return q;
+}
+
 // ------------------------------------------------------------------------------------------------ journals and closes
 
 /**
@@ -370,7 +516,7 @@ export function journalOf(ctx: StreamContext, postings: JournalPosting[], closes
       // revision-1 policy names it; a stream under the 3.0.x policy keeps the journal it always published
       ...(policy.revision === 0 ? {} : { policy: policy.policy.id }),
     },
-    series: { [NATIVE]: nativeDenomination(ctx.chainId) },
+    series: { [NATIVE]: nativeDenomination(ctx.chainId), ...Object.fromEntries((ctx.assets ?? []).map((a) => [a.alias, a.identifier])) },
     postings,
     closes,
   };
@@ -396,8 +542,24 @@ export function policyIdOfJournal(journal: Journal): string | null {
 }
 
 /** A Recomputation review (Section 7): the close rebuilt from the issuer's published journal, in its stream's context. */
-export function recomputationReport(p: { chainId: number; reviewer: string; close: ResolvedClose; onchainCloseHash: string; journalURI: string }): Record<string, unknown> {
+export function recomputationReport(p: { chainId: number; reviewer: string; close: ResolvedClose; onchainCloseHash: string; journalURI: string; recordedAuthorization?: boolean | null }): Record<string, unknown> {
   const same = p.close.closeHash.toLowerCase() === p.onchainCloseHash.toLowerCase();
+  const findings: Record<string, unknown>[] = [{ claim: "amount", result: same ? "consistent" : "exception", note: same ? `close hash ${p.close.closeHash} recomputed` : `recomputed ${p.close.closeHash}, the registry keeps ${p.onchainCloseHash}` }];
+  // ERC-8548 revision 2 (3.2.0): a registry that re-checks the authorization at every close records it in the close; the
+  // reader takes it from there and compares it with the basis the document commits to
+  const checked = p.recordedAuthorization !== undefined && p.recordedAuthorization !== null;
+  if (checked) {
+    const doc = (p.close.document.authorization ?? {}) as { verified?: boolean; basis?: string };
+    const agrees = Boolean(doc.verified) === p.recordedAuthorization;
+    findings.push({
+      claim: "attribution",
+      result: agrees ? "consistent" : "exception",
+      note: agrees
+        ? `the registry records the close's authorization as ${p.recordedAuthorization ? "verified" : "not verified"}, as the document states (${doc.basis})`
+        : `the registry records the close's authorization as ${p.recordedAuthorization ? "verified" : "not verified"}; the document states ${doc.basis}`,
+    });
+  }
+  const exception = findings.some((f) => f.result === "exception");
   return {
     atb: "1.0",
     kind: "review",
@@ -405,10 +567,10 @@ export function recomputationReport(p: { chainId: number; reviewer: string; clos
     closeVersion: p.close.version,
     reviewer: accountRef(p.chainId, p.reviewer),
     reviewKind: "recomputation",
-    conclusion: same ? "consistent" : "inconsistent",
-    scope: { claims: ["amount", "classification"], periods: [p.close.periodIndex], sources: [`the published journal (${p.close.tables.postingCount} postings in the period) at ${p.journalURI}`], notCovered: ["the off-chain evidence of each posting was not obtained from its counterparties"] },
-    procedures: ["Replayed the journal under the stream's policy and chart, in the stream's own context (the posting hashes include the stream id); rebuilt the trial balance, the quantity register and the statements; compared the roots, the totals, the document hash and the close hash with the close the registry keeps."],
-    findings: [{ claim: "amount", result: same ? "consistent" : "exception", note: same ? `close hash ${p.close.closeHash} recomputed` : `recomputed ${p.close.closeHash}, the registry keeps ${p.onchainCloseHash}` }],
+    conclusion: exception ? "inconsistent" : "consistent",
+    scope: { claims: checked ? ["amount", "classification", "attribution"] : ["amount", "classification"], periods: [p.close.periodIndex], sources: [`the published journal (${p.close.tables.postingCount} postings in the period) at ${p.journalURI}`, ...(checked ? ["the registry's record of the close (closeOf: authorizationVerified)"] : [])], notCovered: ["the off-chain evidence of each posting was not obtained from its counterparties"] },
+    procedures: ["Replayed the journal under the stream's policy and chart, in the stream's own context (the posting hashes include the stream id); rebuilt the trial balance, the quantity register and the statements; compared the roots, the totals, the document hash and the close hash with the close the registry keeps.", ...(checked ? ["Compared the authorization the registry records for the close with the basis the close document states."] : [])],
+    findings,
   };
 }
 
@@ -423,11 +585,13 @@ export function reviewInputOf(report: Record<string, unknown>, reportURI: string
  * together with what makes it unambiguous — the chain, the registry, the unit, the stream, the period and its version,
  * the policy and the revision of the ERC the registry implements.
  */
-export function closeReference(p: { chainId: number; registry: string; ctx: StreamContext; close: { closeHash: string; periodIndex: number; version: number; periodStart: number; periodEnd: number } }): Record<string, unknown> {
+export function closeReference(p: { chainId: number; registry: string; ctx: StreamContext; close: { closeHash: string; periodIndex: number; version: number; periodStart: number; periodEnd: number }; registryRevision2?: boolean }): Record<string, unknown> {
   const policy = fogaPolicyFor(p.ctx.policyId, `stream ${p.ctx.streamId}`);
   return {
     standard: "ERC-8548",
-    revision: policy.revision === 0 ? "agent-trial-balance 1c21fca" : "agent-trial-balance de0c4d1 (revision 1)",
+    // the revision whose rules recompute the close: revision 0's for a stream under 3.0.x's policy, whatever the registry;
+    // otherwise the revision the registry implements (revision 2's re-checks the authorization at every close, 3.2.0)
+    revision: policy.revision === 0 ? "agent-trial-balance 1c21fca" : p.registryRevision2 ? "agent-trial-balance c405da8 (revision 2)" : "agent-trial-balance de0c4d1 (revision 1)",
     chainId: p.chainId,
     registry: p.registry.toLowerCase(),
     unit: { registry: p.ctx.unit.unitRegistry.toLowerCase(), unitId: p.ctx.unit.unitId.toString(), version: p.ctx.unit.unitVersion },
@@ -487,9 +651,19 @@ export class Books {
   async latestClose(streamId: bigint, periodIndex: number): Promise<string> {
     return this.registry().latestClose(streamId, periodIndex);
   }
-  async closeOf(closeHash: string): Promise<{ streamId: bigint; periodIndex: number; version: number; issuer: string; documentHash: string; closeURI: string; journalRoot: string; trialBalanceRoot: string; debitTotal: bigint; creditTotal: bigint }> {
+  /**
+   * ERC-8548 revision 2 (3.2.0): whether the world's registry re-checks a kind 1 or 2 authorization at every close and
+   * records the result in the close (`authorizationVerified`); a registry of an earlier revision checks it at opening only.
+   */
+  get checksAuthorizationAtClose(): boolean {
+    const f = this.world.abi(ATB.registry).find((x: any) => x.type === "function" && x.name === "closeOf");
+    return Boolean(f?.outputs?.[0]?.components?.some((c: any) => c.name === "authorizationVerified"));
+  }
+  async closeOf(closeHash: string): Promise<{ streamId: bigint; periodIndex: number; version: number; issuer: string; documentHash: string; closeURI: string; journalRoot: string; trialBalanceRoot: string; debitTotal: bigint; creditTotal: bigint; authorizationVerified: boolean | null }> {
     const c = await this.registry().closeOf(closeHash);
-    return { streamId: BigInt(c.streamId), periodIndex: Number(c.periodIndex), version: Number(c.version), issuer: c.issuer, documentHash: c.documentHash, closeURI: c.closeURI, journalRoot: c.journalRoot, trialBalanceRoot: c.trialBalanceRoot, debitTotal: BigInt(c.debitTotal), creditTotal: BigInt(c.creditTotal) };
+    // revision 2: a reader takes the authorization of a close from the close, never from the stream
+    const verified = this.checksAuthorizationAtClose ? Boolean(c.authorizationVerified) : null;
+    return { streamId: BigInt(c.streamId), periodIndex: Number(c.periodIndex), version: Number(c.version), issuer: c.issuer, documentHash: c.documentHash, closeURI: c.closeURI, journalRoot: c.journalRoot, trialBalanceRoot: c.trialBalanceRoot, debitTotal: BigInt(c.debitTotal), creditTotal: BigInt(c.creditTotal), authorizationVerified: verified };
   }
   async computeCloseHash(close: ResolvedClose, closeURI: string): Promise<string> {
     return this.registry().computeCloseHash(closeInputOf(close, closeURI), close.version);

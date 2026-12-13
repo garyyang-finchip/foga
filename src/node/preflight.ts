@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { FOGA_COVENANTS } from "./propagation.js";
 import { closesOf, streamFact } from "./ledger.js";
+import { usesIncome } from "./income.js";
 import { join } from "node:path";
 import { formatEther, getAddress } from "ethers";
 import { accountSubject } from "../core/kya.js";
@@ -94,13 +95,34 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     const adopted = cfg.identity.adopted?.version ?? 0;
     const under = Math.max(accountVersion, adopted);
     const missingBase = FOGA_COVENANTS.filter((c) => !node.world.covenants().includes(c));
-    row("account", `the cell operates under FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}`, under >= FOGA_CELL_SPEC_VERSION ? "Pass" : "Warn", under >= FOGA_CELL_SPEC_VERSION ? (accountVersion >= FOGA_CELL_SPEC_VERSION ? `the account's binding is to version ${accountVersion}` : `the account enforces version ${accountVersion} (fixed at its deployment); version ${adopted} is adopted as a runtime-enforced binding ${cfg.identity.adopted!.bindingId.slice(0, 10)}…`) : `bound to version ${accountVersion}; this program is version ${FOGA_CELL_SPEC_VERSION} — foga cell adopt adopts it (a second, runtime-enforced binding; nothing stops)`);
+    // 3.2.0: version 5 adds one conditional clause (ERC-8458); a cell under version 4 that takes no part in statements is
+    // no less complete for not adopting it (3.2.0's review)
+    const conditionalOnly = under >= 4 && under < FOGA_CELL_SPEC_VERSION && !usesIncome(node);
+    row("account", `the cell operates under FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}`, under >= FOGA_CELL_SPEC_VERSION || conditionalOnly ? "Pass" : "Warn", under >= FOGA_CELL_SPEC_VERSION ? (accountVersion >= FOGA_CELL_SPEC_VERSION ? `the account's binding is to version ${accountVersion}` : `the account enforces version ${accountVersion} (fixed at its deployment); version ${adopted} is adopted as a runtime-enforced binding ${cfg.identity.adopted!.bindingId.slice(0, 10)}…`) : conditionalOnly ? `operates under version ${under}; version ${FOGA_CELL_SPEC_VERSION} adds one conditional clause (ERC-8458 income statements) that binds only a cell taking part in them, and this one takes none — foga cell adopt adopts it when it does` : `bound to version ${accountVersion}${adopted ? ` (version ${adopted} adopted)` : ""}; this program is version ${FOGA_CELL_SPEC_VERSION} — foga cell adopt adopts it (a second, runtime-enforced binding; nothing stops)`);
     // 3.0.0: the books (ERC-8548): the stream the account issues, and whether a period waits for its close
     if (node.kernel.books.available) {
       const books = streamFact(node);
       row("books", "the cell keeps its books (ERC-8548)", books ? "Pass" : "Warn", books ? `stream ${books.streamId}, ${closesOf(node).length} period(s) closed, periods of ${books.periodSeconds} s` : "no stream: foga cell extend --covenants 8548 opens it (the owner, through the account)");
     }
-    row("world", "the world carries the program's base set (twenty covenants and ERC-8004)", missingBase.length ? "Warn" : "Pass", missingBase.length ? `missing ${missingBase.join(", ")}: foga cell extend --covenants ${missingBase.map((c) => c.slice(4)).join(",")} adds what the chain has` : `${node.world.covenants().length} covenants in the world file`);
+    // ERC-8458 is a conditional capability (3.2.0's review): a world without it is said so, in the income row below, not warned of
+    const missingRequired = missingBase.filter((c) => c !== "ERC-8458");
+    row("world", "the world carries the program's base set (twenty-one covenants and ERC-8004)", missingRequired.length ? "Warn" : "Pass", missingRequired.length ? `missing ${missingBase.join(", ")}: foga cell extend --covenants ${missingBase.map((c) => c.slice(4)).join(",")} adds what the chain has` : `${node.world.covenants().length} covenants in the world file${missingBase.length ? "; it does not carry ERC-8458, a conditional capability (the income row)" : ""}`);
+    // 3.2.0: ERC-8458, a conditional capability: whether the world can carry statements and which of the cell's
+    // three roles are on, reported apart; a world that cannot carry them leaves the cell no less complete
+    if (node.world.has("identity8004")) {
+      try {
+        const appl = await node.kernel.income.applicability();
+        if (!appl.applicable) row("income", "income statements (ERC-8458, conditional)", "NotTested", `the world cannot carry statements: ${appl.reasons.join("; ")}; the cell is no less complete for it`);
+        else {
+          const sel = node.kernel.income.reputation().interface.getFunction("giveFeedback")!.selector;
+          const pairOpen = Boolean(await cell.contract().operatorAllowed(node.kernel.income.reputationAddress, sel).catch(() => false));
+          const w = cfg.income.writer.enabled;
+          row("income", "income statements (ERC-8458, conditional)", w && !pairOpen ? "Warn" : "Pass", `the world carries statements; reader ${cfg.income.reader.enabled ? "on" : "off"}, writer ${w ? (pairOpen ? "on" : "on, but the operator's allow-list lacks reputation8004.giveFeedback (foga cell owner scope_complete --json '{\"groups\":[\"income-writer\"]}')") : "off"}; whether statements exist is foga income status`);
+        }
+      } catch (e) {
+        row("income", "income statements (ERC-8458, conditional)", "Warn", `the registries did not answer: ${(e as Error).message.slice(0, 160)}`);
+      }
+    }
   }
   if (version >= 2) {
     try {

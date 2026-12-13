@@ -55,3 +55,14 @@ test("3.0.0: the three covenants of T12 are attributed, and each standard's chec
   assert.deepEqual([v.verdict, v.success, v.refusal, v.skipped], ["Pass", 1, 1, 1]);
   assert.match(v.detail, /\(1 success, 1 refusal\)/);
 });
+
+test("3.2.0: the checks of T13 are ERC-8458's, with ERC-8004's permissions and wallet, ERC-8548's named assets and ERC-8523's economic axis where they bear on them", () => {
+  assert.deepEqual(ercsOf({ step: "T13", name: "income.light", pass: true, detail: "" }), ["8458"]);
+  assert.deepEqual(ercsOf({ step: "T13", name: "income.self.refused", pass: true, detail: "" }).sort(), ["8004", "8458"]);
+  assert.deepEqual(ercsOf({ step: "T13", name: "income.wallet.set", pass: true, detail: "" }).sort(), ["8004", "8458"]);
+  assert.deepEqual(ercsOf({ step: "T13", name: "atb.assets.cited", pass: true, detail: "" }).sort(), ["8458", "8548"]);
+  assert.deepEqual(ercsOf({ step: "T13", name: "atb.assets.reconciled", pass: true, detail: "" }), ["8548"]);
+  assert.deepEqual(ercsOf({ step: "T13", name: "income.economic.unchanged", pass: true, detail: "" }).sort(), ["8458", "8523"]);
+  for (const n of ["income.self.refused", "income.operator.refused", "income.planted.ignored", "income.planted.failed"]) assert.ok(isRefusalCase({ step: "T13", name: n, pass: true, detail: "" }), n);
+  for (const n of ["income.full", "income.proven", "income.noData", "atb.assets.close"]) assert.ok(!isRefusalCase({ step: "T13", name: n, pass: true, detail: "ok" }), n);
+});

@@ -1,7 +1,7 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-12-12",
-  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. 3.1.0 moved nine locks to their heads of 2026-12-12: ERC-8536 revision 2 and ERC-8537 0.3.1 change contracts, ERC-8548 revision 1 changes the documents (its contracts unchanged), and ERC-8338, ERC-8436, ERC-8444, ERC-8468, ERC-8489 and ERC-8501 change text, tools or tests only; the contracts of the 3.0.2 lock that changed are kept in artifacts/legacy.json as the fourth generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-12-13",
+  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` — a library its contracts import that upstream fetches at build time — under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. 3.1.0 moved nine locks to their heads of 2026-12-12: ERC-8536 revision 2 and ERC-8537 0.3.1 change contracts, ERC-8548 revision 1 changes the documents (its contracts unchanged), and ERC-8338, ERC-8436, ERC-8444, ERC-8468, ERC-8489 and ERC-8501 change text, tools or tests only; the contracts of the 3.0.2 lock that changed are kept in artifacts/legacy.json as the fourth generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
   "sources": [
     {
       "erc": 8338,
@@ -282,7 +282,7 @@
       "title": "Agent Trial Balance (ATB)",
       "repo": "agent-trial-balance",
       "url": "https://github.com/garyyang-finchip/agent-trial-balance.git",
-      "commit": "de0c4d1d19c35b53ae0472b4716d01644e805847",
+      "commit": "c405da8269fa88fde8d0d8341e02a85669f0b9f4",
       "contractsRoot": "assets/erc-8548/contracts",
       "upstreamToolchain": "Hardhat 3 with solc-js (solc 0.8.28, optimizer runs 200, evm cancun, no via-IR); forge builds the same tree",
       "spec": {
@@ -290,6 +290,52 @@
         "where": "ethereum/ERCs#2323 (ERCS/erc-8548.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8548-agent-trial-balance-atb-trial-balances-ledgers-and-reproducible-financial-statements-for-ai-economic-units/30650"
       }
+    },
+    {
+      "erc": 8458,
+      "title": "Agent Income Statements",
+      "repo": "agent-income-statements",
+      "url": "https://github.com/ethereum/ERCs.git",
+      "commit": "dbd48a203a4df65d9c070e558cbdc27a30c6a994",
+      "contractsRoot": "assets/erc-8458/src",
+      "upstreamToolchain": "foundry (solc 0.8.26, optimizer runs 200, evm cancun; no dependency)",
+      "spec": {
+        "status": "Draft (ethereum/ERCs ERCS/erc-8458.md, created 2026-10-20; the reference implementation in its assets folder)",
+        "where": "https://eips.ethereum.org/EIPS/eip-8458 (ethereum/ERCs ERCS/erc-8458.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8458-agent-income-statements/30047"
+      },
+      "sparse": [
+        "assets/erc-8458",
+        "ERCS/erc-8458.md"
+      ]
+    },
+    {
+      "erc": 8004,
+      "title": "Trustless Agents (the official ERC-8004 registries)",
+      "repo": "erc-8004-contracts",
+      "url": "https://github.com/erc-8004/erc-8004-contracts.git",
+      "commit": "b9e466c250744a7e06b13dff9d3c2844ed64f825",
+      "contractsRoot": "contracts",
+      "upstreamToolchain": "Hardhat 3 (solc 0.8.24, optimizer runs 200, via-IR, evm shanghai; OpenZeppelin Contracts and Contracts Upgradeable 5.4.0 from npm)",
+      "spec": {
+        "status": "Draft (ethereum/ERCs ERCS/erc-8004.md); the registries deployed behind ERC-1967 proxies on public chains (getVersion 2.0.0)",
+        "where": "https://eips.ethereum.org/EIPS/eip-8004 (ethereum/ERCs ERCS/erc-8004.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8004-trustless-agents/25098"
+      },
+      "libs": [
+        {
+          "path": "lib/openzeppelin-contracts",
+          "url": "https://github.com/OpenZeppelin/openzeppelin-contracts.git",
+          "commit": "c64a1edb67b6e3f4a15cca8909c9482ad33a02b0",
+          "note": "v5.4.0, the @openzeppelin/contracts version upstream's package-lock.json pins (its contracts/ folder is the npm package's sources)"
+        },
+        {
+          "path": "lib/openzeppelin-contracts-upgradeable",
+          "url": "https://github.com/OpenZeppelin/openzeppelin-contracts-upgradeable.git",
+          "commit": "e725abddf1e01cf05ace496e950fc8e243cc7cab",
+          "note": "v5.4.0, the @openzeppelin/contracts-upgradeable version upstream's package-lock.json pins (its contracts/ folder is the npm package's sources)"
+        }
+      ]
     }
   ]
 }

@@ -70,6 +70,7 @@ import { admissionFact } from "./admission.js";
 import { ECONOMICS_FILE, economicsReport, replenishmentRules } from "./economics.js";
 import { geoFact, nodeScopeGroups } from "./geo.js";
 import { inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./inference.js";
+import { usesIncome } from "./income.js";
 import { profileFact } from "./confidential.js";
 import { placementsOf, sessionsOf } from "./coevolution.js";
 import { FOGA_POLICY_V1_ID, LEDGER_FILES, ledgerUrl, streamFact } from "./ledger.js";
@@ -235,7 +236,8 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   const books = node.kernel.books.available ? streamFact(node) : null;
   const recruited = node.kernel.str.available && Object.keys(placementsOf(node)).length > 0;
   const coevolves = node.kernel.coev.available && Object.keys(sessionsOf(node)).length > 0;
-  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : []), ...(recruited ? ["ERC-8536"] : []), ...(coevolves ? ["ERC-8537"] : []), ...(books ? ["ERC-8548"] : [])];
+  // ERC-8458 once it wrote a statement or its account named its agent's writer (3.2.0; reading uses nothing of the cell's)
+  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(node.kernel.income.available && usesIncome(node) ? ["ERC-8458"] : []), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : []), ...(recruited ? ["ERC-8536"] : []), ...(coevolves ? ["ERC-8537"] : []), ...(books ? ["ERC-8548"] : [])].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
   const rules = replenishmentRules(node);
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);

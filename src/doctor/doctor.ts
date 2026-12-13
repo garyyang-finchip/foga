@@ -214,6 +214,31 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
         detail: (l3 === "Fail" ? (entry.deployedRevision ? `known: deployed from ${entry.deployedRevision}; bundle is built from the locked commit` : "runtime code differs from the locked build") : `${art.runtimeCodeSize} bytes, ${art.compiler}`) + legacyNote,
       });
     }
+    // 3.2.0: a proxy delegates to the implementation its entry names, and that implementation is the locked build
+    if (entry.implementation) {
+      const slot = r(`impl:${id}:slot`);
+      const implCode = r(`impl:${id}:code`);
+      const want = entry.implementation.address.toLowerCase();
+      if (!slot || !implCode) {
+        results.push({ layer: 3, subject: id, check: "implementation", verdict: "NotTested", expected: entry.implementation.address });
+      } else if ("error" in slot || "error" in implCode) {
+        results.push({ layer: 3, subject: id, check: "implementation", verdict: "Unknown", detail: "error" in slot ? slot.error : (implCode as { error: string }).error });
+        l3 = worst(l3, "Unknown");
+      } else {
+        const held = "0x" + slot.result.slice(-40).toLowerCase();
+        const sv: Verdict = held === want ? "Pass" : "Fail";
+        results.push({ layer: 3, subject: id, check: "implementation slot (ERC-1967)", verdict: sv, expected: entry.implementation.address, actual: held, detail: entry.implementation.verified ? `verified: ${entry.implementation.verified}` : undefined });
+        const implArt = bundle.contracts[entry.implementation.bundleKey];
+        let iv: Verdict = "Unknown";
+        let actualId = "";
+        if (implArt && implCode.result !== "0x") {
+          actualId = runtimeIdentity(implCode.result, implArt.deployedLinkReferences, implArt.immutableReferences);
+          iv = actualId === implArt.runtimeIdentity ? "Pass" : "Fail";
+        } else if (implCode.result === "0x") iv = "Fail";
+        results.push({ layer: 3, subject: id, check: `implementation runtimeIdentity (${entry.implementation.bundleKey})`, verdict: iv, expected: implArt?.runtimeIdentity, actual: actualId || (implCode.result === "0x" ? "no code" : undefined), detail: iv === "Fail" ? "the implementation's code differs from the locked build" : implArt ? `${implArt.runtimeCodeSize} bytes, ${implArt.compiler}` : "the bundle has no such contract" });
+        l3 = worst(worst(l3, sv), iv);
+      }
+    }
     // layer 4, linking: the runtime identity masks the link slots, so what each slot holds is checked here — the address
     // of the library of that name in this world (a registry calling another library than the world lists is miswired)
     let l4: Verdict = "NotApplicable";
@@ -245,6 +270,25 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     perContract[id] = { address, layer1: l1, layer2: l2, layer3: l3, layer4: l4 };
   }
 
+  // 3.2.0: ERC-8458 applies to a world whose identity registry answers isAuthorizedOrOwner (the official Reputation
+  // Registry asks it to refuse feedback from an agent's owner and operators); the stub of an earlier lock does not
+  const authOutcome = r("income:identity:isAuthorizedOrOwner");
+  if (authOutcome) {
+    const nonexistent = "0x7e273289"; // ERC721NonexistentToken(uint256)
+    const answered = "result" in authOutcome && authOutcome.result.length === 66;
+    const reverted = "error" in authOutcome && authOutcome.error.includes(nonexistent);
+    const v: Verdict = answered || reverted ? "Pass" : "Fail";
+    results.push({
+      layer: 4,
+      subject: "identity8004",
+      check: "isAuthorizedOrOwner (ERC-8458 applicability)",
+      verdict: v,
+      actual: "result" in authOutcome ? authOutcome.result : authOutcome.error,
+      detail: v === "Pass" ? (answered ? "answers a bool" : "reverts with ERC721NonexistentToken for an id no agent has: the function exists") : "the identity registry does not answer isAuthorizedOrOwner: its Reputation Registry cannot refuse self-feedback, and ERC-8458 does not apply to this world",
+    });
+    if (perContract["identity8004"]) perContract["identity8004"].layer4 = worst(perContract["identity8004"].layer4 === "NotApplicable" ? v : perContract["identity8004"].layer4, v);
+  }
+
   for (const check of WIRING_CHECKS) {
     const subject = world.contracts[check.subject];
     if (!subject) continue;
@@ -254,7 +298,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
     const bump = (v: Verdict) => {
       if (pc) pc.layer4 = worst(pc.layer4 === "NotApplicable" ? v : pc.layer4, v);
     };
-    const art = subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
+    const art = check.as ? bundle.contracts[check.as] : subject.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     if (!art || !art.abi.some((f: any) => f.type === "function" && f.name === check.fn)) {
       // a getter the current revision has and the revision the entry was written under has not: not a question for this entry
       const legacy = subject.bundleKey ? legacyGenerationOf(bundle, subject.bundleKey, subject.lock) : undefined;
@@ -314,7 +358,7 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
   }
   for (const ro of READOUTS) {
     const subject = world.contracts[ro.subject];
-    const art = subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
+    const art = ro.as && subject ? bundle.contracts[ro.as] : subject?.bundleKey ? artifactAt(bundle, subject.bundleKey, subject.lock) : undefined;
     const outcome = r(`readout:${ro.subject}:${ro.fn}`);
     if (!subject || !art || !outcome) continue;
     if ("error" in outcome) {
@@ -331,6 +375,8 @@ export function evaluate(world: WorldFile, bundle: Bundle, plan: ProbePlan, prob
 
   const ercs = new Set(Object.keys(world.contracts).map((k) => k.split("/")[0]).filter((k) => /^\d+$/.test(k)));
   if (Object.keys(world.contracts).some((k) => k.startsWith("identity8004") || k.startsWith("8004/"))) ercs.add("8004");
+  // 3.2.0: ERC-8458's statements are entries of the ERC-8004 Reputation Registry: a world with one carries it
+  if (world.contracts["reputation8004"]) ercs.add("8458");
   if (!genesis) {
     for (const erc of [...ercs].sort()) {
       results.push({ layer: 5, subject: `ERC-${erc}`, check: "semantic validation", verdict: "NotTested", detail: "no genesis evidence given (foga genesis run, then foga doctor --genesis <evidence.json>)" });

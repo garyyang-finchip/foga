@@ -204,11 +204,11 @@ export class ASF {
   }
 }
 
-/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v4, 3.0.0; v3 since 2.1.0, v2 since 1.0.0). */
-export const FOGA_CELL_SPEC_VERSION = 4;
+/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v5, 3.2.0; v4 since 3.0.0, v3 since 2.1.0, v2 since 1.0.0). */
+export const FOGA_CELL_SPEC_VERSION = 5;
 
 /** The versions of the specification this build knows, in order: each is published under the owner's one specification. */
-export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3, 4] as const;
+export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3, 4, 5] as const;
 export type CellSpecVersion = (typeof FOGA_CELL_SPEC_VERSIONS)[number];
 
 /** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2 onwards). */
@@ -241,6 +241,7 @@ const V1_CLAUSES = [
  * published it before adopts it by its content hash.
  */
 export function fogaCellSpecification(version: CellSpecVersion = FOGA_CELL_SPEC_VERSION as CellSpecVersion): Record<string, unknown> {
+  if (version === 5) return fogaCellSpecificationV5();
   if (version === 4) return fogaCellSpecificationV4();
   if (version === 3) return fogaCellSpecificationV3();
   if (version === 1) {
@@ -330,5 +331,33 @@ function fogaCellSpecificationV4(): Record<string, unknown> {
     enforcement: ["account", "contract", "runtime"],
     profiles: [],
     supersedes: 3,
+  };
+}
+
+/**
+ * Version 5 (3.2.0, FOGA-Cell-v5): the twenty-one-covenant cell. Version 4's fifteen clauses unchanged, and one more,
+ * conditional, the runtime enforces over ERC-8458 income statements: the cell's three roles (reader, writer, the owner's
+ * naming of a preferred writer) each enabled on its own; statements written only about agents the account holds no
+ * permission over, through the account, checked as a reader would check them before they are posted; what is read
+ * reported as sampled or rebuilt, no statement as no data and never as zero; and a statement treated as evidence of
+ * receipts, cited by the books beside what they record under their policy, never booked as income and never a reason for
+ * economic completeness to hold. A cell that takes no part in statements, or lives in a world without the ERC-8004
+ * registries, satisfies it by doing nothing; a cell under version 4 is no less complete for not adopting it.
+ */
+function fogaCellSpecificationV5(): Record<string, unknown> {
+  const v4 = fogaCellSpecificationV4() as { clauses: unknown[] };
+  return {
+    asf: "1.0",
+    kind: "safety-specification",
+    name: "FOGA Cell Safety Specification",
+    version: 5,
+    summary: "The baseline every FOGA cell adopts over the twenty-one covenants: version 4's clauses unchanged, and one conditional duty over ERC-8458 income statements — written only about agents the account holds no permission over and checked before they are posted, read as sampled or rebuilt and never read as zero where there is no statement, and cited by the books as evidence of receipts, never booked as income nor taken as economic completeness. Adopting this version is not a claim that the cell is complete, and it requires no income.",
+    clauses: [
+      ...v4.clauses,
+      { id: "income-by-statement", text: "A cell's part in ERC-8458 income statements is three roles, each enabled on its own: reading statements, writing them, and, by its owner, naming the writer readers read first. It writes a statement about an agent only through its account, only when the agent's ERC-8004 identity registry grants the account no permission over that agent (never about an agent its owner or operator controls), in one asset per chain, cut at the agent's change logs, chained to the last statement it wrote about that agent, carrying the canonical file and its hash, over blocks that have the confirmations its configuration names, and only after the chain with that statement reads as a reader would read it. A writer named under incomeWriter is a preferred writer, not a certification or a guarantee. A cell that reports statements it read says whether it sampled the writer's claim or rebuilt it from the logs; it reports an agent with no statement from the writers read as having no data, never as having no income; and it never takes a proof that a payment is in a statement for a check of the statement's totals. A statement is evidence of receipts, never income in the cell's books: its ERC-8548 books record the transfers their policy counts, cite a statement beside them as evidence, and never record a receipt twice; no statement makes the cell's economic completeness hold. Conditional: it binds only a cell that reads, writes or names statements, in a world whose ERC-8004 registries answer for an agent's permissions. Enforced by the runtime and, for attribution, by the account; attested by the reputation registry's records." },
+    ],
+    enforcement: ["account", "contract", "runtime"],
+    profiles: [],
+    supersedes: 4,
   };
 }

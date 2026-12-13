@@ -302,6 +302,56 @@
         "test/**",
         "script/**"
       ]
+    },
+    {
+      "repo": "agent-income-statements",
+      "erc": 8458,
+      "mode": "native",
+      "solc": "0.8.26",
+      "project": "assets/erc-8458",
+      "contractsRoot": "src",
+      "vectors": [],
+      "extras": {},
+      "skip": [
+        "test/**",
+        "script/**"
+      ]
+    },
+    {
+      "repo": "erc-8004-contracts",
+      "erc": 8004,
+      "mode": "staged",
+      "solc": "0.8.24",
+      "contractsRoot": "contracts",
+      "stage": {
+        "copy": [
+          {
+            "from": "contracts",
+            "to": "contracts"
+          },
+          {
+            "from": "lib/openzeppelin-contracts/contracts",
+            "to": "@openzeppelin/contracts",
+            "lib": true
+          },
+          {
+            "from": "lib/openzeppelin-contracts-upgradeable/contracts",
+            "to": "@openzeppelin/contracts-upgradeable",
+            "lib": true
+          }
+        ],
+        "src": "contracts",
+        "settings": {
+          "optimizer": true,
+          "runs": 200,
+          "viaIr": true,
+          "evmVersion": "shanghai",
+          "bytecodeHash": "ipfs"
+        },
+        "mirrors": "hardhat.config.ts (solidity.profiles.default: solc 0.8.24, optimizer runs 200, via-IR, evm shanghai); OpenZeppelin Contracts and Contracts Upgradeable 5.4.0 staged under the names Hardhat gives its npm packages (@openzeppelin/contracts, @openzeppelin/contracts-upgradeable), so every source unit keeps upstream's name"
+      },
+      "vectors": [],
+      "extras": {}
     }
   ],
   "local": {

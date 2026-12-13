@@ -1,3 +1,5 @@
+import { Interface } from "ethers";
+import { artifactAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
 import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
@@ -10,7 +12,7 @@ import { STR } from "../core/str.js";
 import type { WorldConfig, WorldFile } from "./types.js";
 
 /**
- * The deployment plan of a FOGA world: every reference registry of the twenty covenants plus the pieces a
+ * The deployment plan of a FOGA world: every reference registry of the twenty-one covenants plus the pieces a
  * world needs before any cell exists. Scenario-dependent components (policies, schemes, specifications,
  * eligibility modules that need a scheme id, adapters bound to a policy, per-cell accounts) are NOT part
  * of the world; the genesis runner creates them in T0/T1.
@@ -29,8 +31,11 @@ export interface DeployStep {
 
 export interface WireStep {
   id: string;
-  /** Returns a list of transactions to send, each as a contract call description. */
-  calls: (ctx: PlanContext) => { stepId: string; fn: string; args: unknown[]; note?: string }[];
+  /**
+   * Returns a list of transactions to send, each as a contract call description; `as` names the bundle key whose ABI
+   * encodes the call when it is not the target's own (3.2.0: an ERC-1967 proxy is called through its implementation's).
+   */
+  calls: (ctx: PlanContext) => { stepId: string; fn: string; args: unknown[]; as?: string; note?: string }[];
   skip?: (ctx: PlanContext) => string | null;
 }
 
@@ -54,6 +59,37 @@ export function swarmEligibilityParams(c: { config: { params: WorldConfig["param
   return { bond: BigInt(p.bond), tip: BigInt(p.tip), maturity: Number(p.maturity) };
 }
 
+/** 3.2.0: the official ERC-8004 registries (erc-8004/erc-8004-contracts) and ERC-8458's verifier, as world step ids. */
+export const ERC8004 = {
+  /** The Reputation Registry: the address agents and readers use (an ERC-1967 proxy, as on public chains). */
+  reputation: "reputation8004",
+  /** Its implementation, ReputationRegistryUpgradeable 2.0.0. */
+  reputationImpl: "8004/ReputationRegistryUpgradeable",
+  /** The placeholder implementation the proxy is created with: the official deployment's proxy -> MinimalUUPS -> upgrade pattern. */
+  minimalUUPS: "8004/HardhatMinimalUUPS",
+} as const;
+export const INCOME = { verifier: "8458/IncomeStatementVerifier", testAsset: "foga/FogaTestAsset" } as const;
+
+/**
+ * Why a world gets no Reputation Registry from FOGA, or null when it does. An attached world reads the chain's own
+ * (its config lists it; FOGA never deploys one into a public world, where agents and readers use the official
+ * instance). A world whose identity registry is the stub of an earlier lock cannot bind one: that stub has no
+ * `isAuthorizedOrOwner`, the call the official registry makes to refuse feedback from an agent's owner and operators.
+ */
+export function reputationSkip(c: PlanContext): string | null {
+  if (c.config.mode === "attach") return "attach mode: the chain's own ERC-8004 Reputation Registry is attached when the config lists it (reputation8004); FOGA deploys none into a public world";
+  const id = c.world.contracts["identity8004"];
+  if (id?.bundleKey) {
+    const art = artifactAt(c.bundle, id.bundleKey, id.lock);
+    if (art && !art.abi.some((f: any) => f.type === "function" && f.name === "isAuthorizedOrOwner")) {
+      return `the world's identity registry is the ${id.lock ?? "earliest"} lock's stub, without isAuthorizedOrOwner: the official Reputation Registry cannot refuse self-feedback against it, so ERC-8458 does not apply to this world`;
+    }
+  }
+  return null;
+}
+
+const initializeOf = (abi: string, identity: string): string => new Interface([abi]).encodeFunctionData("initialize", [identity]);
+
 /** An attach-mode config that lists the contract linking a library has no use for a fresh copy of the library: the upstream deployment linked its own. */
 function librariesLinkedUpstream(c: PlanContext, linkedBy: string): string | null {
   return c.config.mode === "attach" && c.config.contracts?.[linkedBy] ? `${linkedBy} is attached: its libraries were linked upstream` : null;
@@ -65,7 +101,20 @@ export const DEPLOY_PLAN: DeployStep[] = [
     bundleKey: "foga:Identity8004Stub",
     args: () => [],
     skip: (ctx) => (ctx.config.identity8004.mode === "address" ? "attached to an existing ERC-8004 Identity Registry" : null),
-    note: "LOCAL stand-in for the ERC-8004 Identity Registry; public worlds attach the official registry instead",
+    note: "LOCAL stand-in for the ERC-8004 Identity Registry with the official registry's semantics (3.2.0); public worlds attach the official registry instead",
+  },
+
+  // 3.2.0: the official ERC-8004 Reputation Registry (erc-8004/erc-8004-contracts b9e466c), deployed as upstream deploys
+  // it — an ERC-1967 proxy created on a placeholder implementation, then upgraded to ReputationRegistryUpgradeable and
+  // initialized with the identity registry (the wiring step) — bound to the world's identity registry
+  { id: ERC8004.reputationImpl, bundleKey: "erc-8004-contracts:ReputationRegistryUpgradeable", args: () => [], skip: reputationSkip, note: "the official Reputation Registry's implementation (getVersion 2.0.0); reached through reputation8004" },
+  { id: ERC8004.minimalUUPS, bundleKey: "erc-8004-contracts:HardhatMinimalUUPS", args: () => [], skip: reputationSkip, note: "the placeholder implementation the proxy is created with (upstream's proxy -> MinimalUUPS -> upgrade pattern); its owner is the deployer" },
+  {
+    id: ERC8004.reputation,
+    bundleKey: "erc-8004-contracts:ERC1967Proxy",
+    args: (c) => [c.addr(ERC8004.minimalUUPS), initializeOf("function initialize(address identityRegistry_)", c.addr("identity8004"))],
+    skip: reputationSkip,
+    note: "the ERC-8004 Reputation Registry: an ERC-1967 proxy, upgraded to ReputationRegistryUpgradeable by the wiring step and bound to the world's identity registry",
   },
 
   { id: "8338/SkillToken", bundleKey: "skill-token-standard:SkillToken", args: (c) => [c.config.params.skillToken.name, c.config.params.skillToken.symbol] },
@@ -210,9 +259,37 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: ATB.sealing, bundleKey: "agent-trial-balance:ATBJournalSealing", args: () => [], skip: (c) => librariesLinkedUpstream(c, ATB.journal), note: "external library (journal seals)" },
   { id: ATB.registry, bundleKey: "agent-trial-balance:ATBRegistry", args: () => [], note: "ATB registry: streams, closes, reviews (Tier A); links ATBRegistryLogic" },
   { id: ATB.journal, bundleKey: "agent-trial-balance:ATBJournal", args: (c) => [c.addr(ATB.registry)], note: "ATB journal: charts, postings, seals (Tier B), bound to the world's registry; links ATBJournalPosting and ATBJournalSealing" },
+
+  // ERC-8458 (3.2.0): the optional verifier, stateless; the statements themselves are entries of the Reputation Registry
+  { id: INCOME.verifier, bundleKey: "agent-income-statements:IncomeStatementVerifier", args: () => [], note: "ERC-8458's verifier: proves one payment against a statement's root (membership only); holds no state" },
+  // 3.2.0: an ERC-20 of a local world, so payments, income statements and the books' named assets can be exercised end to
+  // end without a token of value; never deployed into a public world
+  {
+    id: INCOME.testAsset,
+    bundleKey: "foga:FogaTestAsset",
+    args: () => ["FOGA Test Asset", "FTA", 6],
+    skip: (c) => (c.config.mode === "attach" || c.config.network !== "anvil" ? "a local world's test token only" : null),
+    note: "LOCAL ERC-20 for exercising ERC-8458 statements and the books' named assets (6 decimals; the deployer mints); a public world has none",
+  },
 ];
 
 export const WIRE_PLAN: WireStep[] = [
+  {
+    id: "8004/upgradeReputation",
+    // the deployer, the placeholder's owner, upgrades the proxy to the Reputation Registry and initializes it with the
+    // world's identity registry (reinitializer 2, owner only), as upstream's deployment does; an attached registry was
+    // set up upstream, and a world without one has nothing to upgrade
+    skip: (c) => (!c.world.contracts[ERC8004.reputation] ? "no Reputation Registry in this world" : c.world.steps.some((s) => s.id === ERC8004.reputation && s.status === "attached") ? "Reputation Registry attached: upgraded and initialized upstream" : null),
+    calls: (c) => [
+      {
+        stepId: ERC8004.reputation,
+        fn: "upgradeToAndCall",
+        as: "erc-8004-contracts:HardhatMinimalUUPS",
+        args: [c.addr(ERC8004.reputationImpl), initializeOf("function initialize(address identityRegistry_)", c.addr("identity8004"))],
+        note: "ReputationRegistryUpgradeable, initialized with identity8004",
+      },
+    ],
+  },
   {
     id: "8489/setParticipationRegistry",
     // the channel registry learns its participation registry once (the deployer's call); an attached registry was wired upstream

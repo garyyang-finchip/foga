@@ -31,7 +31,7 @@ export const ledger_status: ReadCapability = {
     .object({
       available: z.boolean(),
       meaning: z.string(),
-      stream: z.object({ streamId: z.string(), registry: z.string(), issuer: z.string(), unitId: z.string(), unitVersion: z.number(), policyId: z.string(), openedFrom: z.number(), periodSeconds: z.number(), periodsClosed: z.number() }).nullable(),
+      stream: z.object({ streamId: z.string(), registry: z.string(), issuer: z.string(), unitId: z.string(), unitVersion: z.number(), policyId: z.string(), openedFrom: z.number(), periodSeconds: z.number(), periodsClosed: z.number(), assets: z.array(z.object({ asset: z.string(), decimals: z.number(), carriedIn: z.string().nullable() })) }).nullable(),
       closes: z.array(z.object({ period: z.number(), closeHash: z.string(), postings: z.number(), gapWei: z.string(), closeURI: z.string(), txHash: z.string().nullable() })),
       due: z.object({ period: z.number(), endedAt: z.number() }).nullable(),
       next: z.object({ period: z.number(), endsAt: z.number() }).nullable(),
@@ -40,7 +40,7 @@ export const ledger_status: ReadCapability = {
     })
     .passthrough(),
   async handler({ node }) {
-    const meaning = "The account issues the cell's books as the Definition Controller of its ERC-8454 unit, under FOGA's content-addressed accounting policy (the chain's native currency, in wei). The operator closes each period through the account once it has ended; the journal is published with every close, so anyone can rebuild the close hash from it. A close says what the cell's records show, reconciled to the account's balance on chain — what the records do not explain is disclosed as a measurement gap — not that the cell is solvent.";
+    const meaning = "The account issues the cell's books as the Definition Controller of its ERC-8454 unit, under FOGA's content-addressed accounting policy (the chain's native currency, in wei; from 3.2.0 the ERC-20 assets the stream named when it opened, kept as quantities with no amount, never as income, and cited against the ERC-8458 statements of the agent's named writer). The operator closes each period through the account once it has ended; the journal is published with every close, so anyone can rebuild the close hash from it. A close says what the cell's records show, reconciled to the account's balances on chain — what the records do not explain is disclosed as a measurement gap — not that the cell is solvent.";
     const k = node.kernel;
     if (!k.books.available || !node.cell) return { available: false, meaning: k.books.available ? "the cell has not been born" : "this world has no ERC-8548 registry (foga cell extend --covenants 8548 adds it where the chain has it)", stream: null, closes: [], due: null, next: null, journal: null, reference: null };
     const s = streamFact(node);
@@ -54,7 +54,7 @@ export const ledger_status: ReadCapability = {
     return {
       available: true,
       meaning,
-      stream: { streamId: s.streamId, registry: s.registry, issuer: getAddress(onchain.issuer), unitId: s.unit.unitId, unitVersion: s.unit.unitVersion, policyId: onchain.policyId, openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, periodsClosed: onchain.periodCount },
+      stream: { streamId: s.streamId, registry: s.registry, issuer: getAddress(onchain.issuer), unitId: s.unit.unitId, unitVersion: s.unit.unitVersion, policyId: onchain.policyId, openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, periodsClosed: onchain.periodCount, assets: (s.assets ?? []).map((a) => ({ asset: a.identifier, decimals: a.decimals, carriedIn: a.openingQuantity })) },
       closes: closes.map((c) => ({ period: c.period, closeHash: c.closeHash, postings: c.postings, gapWei: c.gapWei, closeURI: c.closeURI.startsWith("data:") ? `data: (${c.closeURI.length} bytes)` : c.closeURI, txHash: c.txHash })),
       due: due ? { period: due, endedAt: s.openedFrom + due * s.periodSeconds } : null,
       next: due ? null : { period: nextPeriod, endsAt: nextEnd },
@@ -67,7 +67,7 @@ export const ledger_status: ReadCapability = {
 export const ledger_open: ActCapability = {
   name: "ledger_open",
   title: "Open the cell's books (ERC-8548)",
-  description: "The owner opens the cell's Self stream through the account: bound to the latest version of the cell's ERC-8454 unit, whose Definition Controller the account is (so the registry verifies the reporting authorization on chain), under FOGA's accounting policy, periods of the configured length from now (ledger.periodSeconds, 30 days by default), commit-only (the journal is published with every close). The operator's `ledger` pairs (closePeriod, review) are opened first when missing. Refused when the stream is open already.",
+  description: "The owner opens the cell's Self stream through the account: bound to the latest version of the cell's ERC-8454 unit, whose Definition Controller the account is (so the registry verifies the reporting authorization on chain), under FOGA's accounting policy, periods of the configured length from now (ledger.periodSeconds, 30 days by default), naming the ERC-20 assets the configuration lists (ledger.assets: fixed at the opening, kept as quantities), commit-only (the journal is published with every close). The operator's `ledger` pairs (closePeriod, review) are opened first when missing. Refused when the stream is open already.",
   action: "admin",
   visibility: "operator",
   principal: "cell",
@@ -84,7 +84,7 @@ export const ledger_open: ActCapability = {
     // plan was made with (3.1.1: a plan an earlier release fixed keeps that release's policy, as its descriptor says)
     const fixed = node.store.getFact<FixedOpening>("ledger.opening");
     let plan: OpenPlan;
-    if (fixed && !streamFact(node)) plan = planOfFixed(fixed);
+    if (fixed && !streamFact(node)) plan = planOfFixed(fixed, node.chainId);
     else plan = await openPlan(node);
     if (plan.refusal) gates.push(refused("policy", plan.refusal));
     const version = await node.accountVersion();

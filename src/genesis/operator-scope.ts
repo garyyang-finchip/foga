@@ -1,5 +1,7 @@
 import { Interface } from "ethers";
 import { ERC8004_ABI } from "../core/erc8004.js";
+import { REPUTATION8004_ABI } from "../core/income-chain.js";
+import { IDENTITY_AUTH_ABI } from "../core/income-world.js";
 import type { Kernel } from "../kernel/kernel.js";
 import type { CellName } from "./roles.js";
 
@@ -13,7 +15,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential" | "recruitment-member" | "recruitment-coordinator" | "coevolution" | "coevolution-host" | "ledger";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential" | "recruitment-member" | "recruitment-coordinator" | "coevolution" | "coevolution-host" | "ledger" | "income-writer";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -194,10 +196,14 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8548/ATBRegistry", fn: "closePeriod" },
     { contract: "8548/ATBRegistry", fn: "review" },
   ],
+  // ERC-8458 (3.2.0): the writer's statements, entries the account gives other agents in the ERC-8004 Reputation Registry
+  // (the registry refuses them about an agent the account owns or operates). Not a node's group by default: the owner
+  // enables the writer role (income.writer.enabled) and opens this pair (scope_complete --groups income-writer).
+  "income-writer": [{ contract: "reputation8004", fn: "giveFeedback(uint256,int128,uint8,string,string,string,string,bytes32)", abi: REPUTATION8004_ABI }],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger", "recruitment-member": "8536/RecruitmentRegistry", "recruitment-coordinator": "8536/RecruitmentRegistry", coevolution: "8537/AgentCoevolutionRegistry", "coevolution-host": "8537/AgentCoevolutionRegistry", ledger: "8548/ATBRegistry" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger", "recruitment-member": "8536/RecruitmentRegistry", "recruitment-coordinator": "8536/RecruitmentRegistry", coevolution: "8537/AgentCoevolutionRegistry", "coevolution-host": "8537/AgentCoevolutionRegistry", ledger: "8548/ATBRegistry", "income-writer": "reputation8004" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
@@ -292,6 +298,11 @@ export const OWNER_EXECUTE_SCOPE: ScopeEntry[] = [
   { contract: "8525/FHEIFRegistry", fn: "registerProfile(bytes32,bytes32,string)" },
   // 3.0.1: the cell's books (ERC-8548), the Self stream the account opens as its unit's Definition Controller
   { contract: "8548/ATBRegistry", fn: "openStream" },
+  // 3.2.0: the agent's owner acts of ERC-8458 — the writer readers read first (incomeWriter) and the agent's wallet — made
+  // by the account, which owns the agent
+  { contract: "identity8004", fn: "setMetadata(uint256,string,bytes)", abi: IDENTITY_AUTH_ABI },
+  { contract: "identity8004", fn: "setAgentWallet(uint256,address,uint256,bytes)", abi: IDENTITY_AUTH_ABI },
+  { contract: "identity8004", fn: "unsetAgentWallet(uint256)", abi: IDENTITY_AUTH_ABI },
 ];
 
 /** The owner-through-operator pairs on this world: the entries whose registry the world has (empty without any extension). */

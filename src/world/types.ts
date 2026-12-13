@@ -10,7 +10,7 @@ export interface WorldConfig {
   /** "deploy": FOGA deploys the stack; "attach": the stack already exists (public chains) and only the address book is authored. */
   mode: "deploy" | "attach";
   deployer?: { privateKeyEnv: string; defaultPrivateKey?: string; note?: string };
-  identity8004: { mode: "stub"; note?: string } | { mode: "address"; address: string; note?: string };
+  identity8004: { mode: "stub"; note?: string } | { mode: "address"; address: string; note?: string; implementation?: WorldContract["implementation"] };
   params: {
     skillToken: { name: string; symbol: string };
     taskToken: { name: string; symbol: string };
@@ -51,6 +51,13 @@ export interface WorldContract {
    * that changed since (bundle/legacy.ts). An attach config may set it to declare an older upstream deployment.
    */
   lock?: string;
+  /**
+   * 3.2.0: an entry that is an ERC-1967 proxy (the official ERC-8004 Reputation Registry) names the implementation it
+   * delegates to, and the bundle key of that implementation: the doctor checks the proxy's implementation slot against
+   * it and the implementation's code against the bundle. A local world records what it deployed; an attach config
+   * records what its maintainer verified on chain (docs/income.md, "Sepolia").
+   */
+  implementation?: { address: string; bundleKey: string; verified?: string };
   note?: string;
 }
 

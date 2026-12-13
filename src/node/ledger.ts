@@ -3,7 +3,11 @@ import { existsSync } from "node:fs";
 import { getAddress } from "ethers";
 import type { CloseSpec, Journal, JournalPosting, ResolvedClose } from "../core/atb-resolve.js";
 import { accountRef, dataUriJcs, keccakJcs } from "../core/canonical.js";
-import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, fogaPolicyOf, policyIdOfJournal, authorizationDocument, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext, type UnitBinding } from "../core/ledger.js";
+import { Contract, ZeroAddress } from "ethers";
+import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, fogaPolicyOf, keepsNamedAssets, namedAsset, policyIdOfJournal, authorizationDocument, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, carryOverPosting, citationFor, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type NamedAsset, type StreamContext, type UnitBinding } from "../core/ledger.js";
+import { ERC20_ABI, RpcChainHistory, entriesOf } from "../core/income-chain.js";
+import { chainOf } from "../core/income.js";
+import { cellAgentId, readFrom } from "./income.js";
 import type { Confirmed } from "../kernel/tx.js";
 import type { OpRecord } from "../kernel/store.js";
 import { ensureDir, readJson, writeJson } from "../util/fs.js";
@@ -41,6 +45,8 @@ export interface LedgerStream {
   block: number | null;
   /** The account's native balance at the opening block, carried in by the first period. */
   openingBalanceWei: string | null;
+  /** The ERC-20 assets the stream named at its opening (policy @4, 3.2.0) and the account's balance of each then. */
+  assets?: (NamedAsset & { openingQuantity: string | null })[];
 }
 
 export interface LedgerClose {
@@ -58,6 +64,12 @@ export interface LedgerClose {
   balance: { wei: string; block: number; source: "period-end" | "after-end" };
   txHash: string | null;
   at: string;
+  /**
+   * ERC-8548 revision 2 (3.2.0): whether the account still held the stream's authorization (it was the unit's Definition
+   * Controller) when the close was recorded, as the registry re-checks it at every close; absent: held. A registry of an
+   * earlier revision checks it at opening only, and its closes are all recorded as held.
+   */
+  authorized?: boolean;
 }
 
 /** A period's postings and reconciliation, fixed the first time they are computed so that a retried close sends the same close. */
@@ -117,13 +129,37 @@ export function unitBindingOf(s: LedgerStream): UnitBinding {
 }
 
 export function streamContext(node: Node, s: LedgerStream): StreamContext {
-  return { chainId: node.chainId, issuer: getAddress(node.body.address), streamId: BigInt(s.streamId), unit: unitBindingOf(s), openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, authorizationHash: s.authorizationHash, policyId: s.policyId ?? FOGA_POLICY_V1_ID };
+  return { chainId: node.chainId, issuer: getAddress(node.body.address), streamId: BigInt(s.streamId), unit: unitBindingOf(s), openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, authorizationHash: s.authorizationHash, policyId: s.policyId ?? FOGA_POLICY_V1_ID, ...(s.assets?.length ? { assets: s.assets.map(({ openingQuantity: _, ...a }) => a) } : {}) };
 }
 
-/** The close specs of every closed period and, when given, of the period about to close: consecutive periods, each with its cutoff. */
-export function closeSpecsOf(s: LedgerStream, closes: { period: number }[], next?: number): CloseSpec[] {
-  const periods = [...closes.map((c) => c.period), ...(next ? [next] : [])].sort((a, b) => a - b);
-  return periods.map((period) => ({ period, periodEnd: periodBounds(period, s.openedFrom, s.periodSeconds).end, activity: "active" as const }));
+/** The named assets of a stream as its descriptor lists them (`assets`: CAIP-19 identifier, series alias, decimals). */
+export function assetsOfDescriptor(descriptor: Record<string, unknown>, chainId: number): NamedAsset[] {
+  const list = (descriptor.assets ?? []) as { asset: string; decimals: number }[];
+  return list.map((a) => {
+    const m = /^eip155:(\d+)\/erc20:(0x[0-9a-fA-F]{40})$/.exec(a.asset);
+    if (!m || Number(m[1]) !== chainId) throw new Error(`the stream descriptor names ${a.asset}, not an ERC-20 asset of chain ${chainId}`);
+    return namedAsset(chainId, m[2], Number(a.decimals));
+  });
+}
+
+/**
+ * The close specs of every closed period and, when given, of the period about to close: consecutive periods, each with
+ * its cutoff. ERC-8548 revision 2 (3.2.0): where the account stopped or started again holding the stream's authorization
+ * between two closes (the unit's controller changed), the journal records the event before the close it affects, so each
+ * close document states the authorization the registry records for it (`lapsed` while the account does not hold it).
+ */
+export function closeSpecsOf(s: LedgerStream, closes: { period: number; authorized?: boolean }[], next?: number, nextAuthorized = true): CloseSpec[] {
+  const periods = [...closes.map((c) => ({ period: c.period, authorized: c.authorized !== false })), ...(next ? [{ period: next, authorized: nextAuthorized }] : [])].sort((a, b) => a.period - b.period);
+  const out: CloseSpec[] = [];
+  let held = true;
+  for (const p of periods) {
+    if (p.authorized !== held) {
+      out.push({ authorizationEvent: p.authorized ? "controller-restored" : "controller-changed", authorized: p.authorized } as CloseSpec);
+      held = p.authorized;
+    }
+    out.push({ period: p.period, periodEnd: periodBounds(p.period, s.openedFrom, s.periodSeconds).end, activity: "active" as const });
+  }
+  return out;
 }
 
 /** The journal the node publishes: every closed period's postings as they were closed, and their close specs. */
@@ -146,6 +182,20 @@ export interface OpenPlan {
   descriptor: Record<string, unknown> | null;
   authorization: Record<string, unknown> | null;
   input: unknown[] | null;
+  /** The ERC-20 assets the stream names (policy @4): the configuration's `ledger.assets` when the plan was made. */
+  assets: NamedAsset[];
+}
+
+/** The configuration's `ledger.assets`, each checked to answer decimals() on the world's chain (an ERC-20), as named assets. */
+export async function configuredAssets(node: Node): Promise<{ assets: NamedAsset[]; refusal: string | null }> {
+  const out: NamedAsset[] = [];
+  for (const raw of node.config.ledger.assets) {
+    const address = getAddress(raw);
+    const decimals = await new Contract(address, ERC20_ABI, node.world.provider).decimals().catch(() => null);
+    if (decimals === null) return { assets: [], refusal: `ledger.assets names ${address}, which answers no decimals() on chain ${node.chainId}: not an ERC-20 the books can keep` };
+    if (!out.some((a) => a.address === address.toLowerCase())) out.push(namedAsset(node.chainId, address, Number(decimals)));
+  }
+  return { assets: out, refusal: null };
 }
 
 /** What opening the cell's stream would send: the unit's latest version, the policy, the authorization by the Definition Controller. */
@@ -153,7 +203,7 @@ export async function openPlan(node: Node, account?: string): Promise<OpenPlan> 
   const k = node.kernel;
   const cfg = node.config;
   const periodSeconds = cfg.ledger.periodSeconds;
-  const none = (refusal: string): OpenPlan => ({ refusal, policyId: FOGA_POLICY_ID, unit: null, openedFrom: 0, periodSeconds, descriptor: null, authorization: null, input: null });
+  const none = (refusal: string): OpenPlan => ({ refusal, policyId: FOGA_POLICY_ID, unit: null, openedFrom: 0, periodSeconds, descriptor: null, authorization: null, input: null, assets: [] });
   if (!k.books.available) return none("this world has no ERC-8548 registry (foga cell extend --covenants 8548 adds it where the chain has it)");
   const issuer = account ? getAddress(account) : node.cell ? getAddress(node.cell.address) : null;
   if (!issuer) return none("the cell has not been born");
@@ -166,10 +216,12 @@ export async function openPlan(node: Node, account?: string): Promise<OpenPlan> 
   const unitVersion = await k.units.latestVersion(unitId);
   const boundaryHash = (await k.units.versionOf(unitId, unitVersion)).boundaryHash;
   const unit: UnitBinding = { unitRegistry: k.units.registryAddress, unitId, unitVersion, boundaryHash };
+  const named = await configuredAssets(node);
+  if (named.refusal) return none(named.refusal);
   const openedFrom = await node.now();
-  const descriptor = { ...streamDescriptor({ chainId: node.chainId, issuer, unit, openedFrom, periodSeconds, policyId: FOGA_POLICY_ID }), ...(ledgerUrl(node, LEDGER_FILES.journal) ? { journal: ledgerUrl(node, LEDGER_FILES.journal) } : {}) };
+  const descriptor = { ...streamDescriptor({ chainId: node.chainId, issuer, unit, openedFrom, periodSeconds, policyId: FOGA_POLICY_ID, assets: named.assets }), ...(ledgerUrl(node, LEDGER_FILES.journal) ? { journal: ledgerUrl(node, LEDGER_FILES.journal) } : {}) };
   const authorization = authorizationDocument({ chainId: node.chainId, issuer, unit, validFrom: openedFrom });
-  return { refusal: null, policyId: FOGA_POLICY_ID, unit, openedFrom, periodSeconds, descriptor, authorization, input: null };
+  return { refusal: null, policyId: FOGA_POLICY_ID, unit, openedFrom, periodSeconds, descriptor, authorization, input: null, assets: named.assets };
 }
 
 /** What an opening fixed in the store (the birth's `init.atb.plan`, `ledger.opening`) keeps of its plan. */
@@ -188,10 +240,12 @@ export interface FixedOpening {
  * with — a plan 3.0.x fixed opens the stream under 3.0.x's policy, as its descriptor says — never under the release's
  * current policy, which would open a stream its own descriptor contradicts.
  */
-export function planOfFixed(fixed: FixedOpening): OpenPlan {
+export function planOfFixed(fixed: FixedOpening, chainId?: number): OpenPlan {
   const policyId = fixed.policyId ?? String(fixed.descriptor.policyId ?? "");
   if (!fogaPolicyOf(policyId)) throw new Error(`the opening fixed in the store names the policy ${policyId || "(none)"}, which is not one of FOGA's`);
-  return { refusal: null, policyId, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null };
+  // the assets are the descriptor's (3.2.0): a plan fixed by an earlier release names none
+  const assets = keepsNamedAssets(policyId) && chainId !== undefined ? assetsOfDescriptor(fixed.descriptor, chainId) : [];
+  return { refusal: null, policyId, unit: { unitRegistry: fixed.unit.unitRegistry, unitId: BigInt(fixed.unit.unitId), unitVersion: fixed.unit.unitVersion, boundaryHash: fixed.unit.boundaryHash }, openedFrom: fixed.openedFrom, periodSeconds: fixed.periodSeconds, descriptor: fixed.descriptor, authorization: fixed.authorization, input: null, assets };
 }
 
 /** The opening to fix in the store, from a plan: its policy is kept with it. */
@@ -220,6 +274,16 @@ export async function recordStream(node: Node, plan: OpenPlan, uris: { descripto
   if (onChain.toLowerCase() !== plan.policyId.toLowerCase()) node.store.journal("ledger-policy-from-chain", { streamId: streamId.toString(), planned: plan.policyId, onChain });
   const block = confirmed.receipt?.blockNumber ?? null;
   const opening = block !== null ? await node.world.provider.getBalance(account ?? node.body.address, block).catch(() => null) : null;
+  // the named assets (@4): the account's balance of each at the opening block, carried in by the first period
+  const holder = getAddress(account ?? node.body.address);
+  const assets = keepsNamedAssets(onChain)
+    ? await Promise.all(
+        plan.assets.map(async (a) => {
+          const q = block !== null ? await new Contract(a.address, ERC20_ABI, node.world.provider).balanceOf(holder, { blockTag: block }).catch(() => null) : null;
+          return { ...a, openingQuantity: q === null ? null : BigInt(q).toString() };
+        }),
+      )
+    : [];
   const fact: LedgerStream = {
     streamId: streamId.toString(),
     registry: getAddress(k.books.registryAddress),
@@ -233,6 +297,7 @@ export async function recordStream(node: Node, plan: OpenPlan, uris: { descripto
     txHash: confirmed.txHash,
     block,
     openingBalanceWei: opening === null ? null : opening.toString(),
+    ...(assets.length ? { assets } : {}),
   };
   node.store.setFact(LEDGER_FACTS.stream, fact);
   node.store.journal("ledger-opened", { streamId: fact.streamId, openedFrom: fact.openedFrom, periodSeconds: fact.periodSeconds, txHash: fact.txHash });
@@ -372,7 +437,94 @@ export async function periodPostings(node: Node, s: LedgerStream, period: number
     const gp = gasPosting({ chainId, ref: `gas-${period}-${roles.join("+")}`, at: end - 1, period, txs, payer: accountRef(chainId, payer) });
     if (gp) out.push(gp);
   }
+  // the named ERC-20 assets of a stream under @4 (3.2.0): carried in, every transfer once, statements cited
+  if (s.assets?.length) out.push(...(await namedAssetPostings(node, s, period, out)));
   return out;
+}
+
+/** The blocks a period's transfers are read from: after the opening block (its balance is carried in) through the last block before the period's end. */
+async function periodBlocks(node: Node, s: LedgerStream, period: number): Promise<{ from: number; to: number }> {
+  const { start, end } = periodBounds(period, s.openedFrom, s.periodSeconds);
+  const opened = s.block ?? 0;
+  const from = period === 1 ? opened + 1 : Math.max(opened + 1, (await lastBlockBefore(node, start, opened)) + 1);
+  return { from, to: await lastBlockBefore(node, end, opened) };
+}
+
+/** The log reads of the books (one request per range on a local chain, ranges of 2000 blocks on a public one). */
+function logReader(node: Node): RpcChainHistory {
+  return new RpcChainHistory(node.world.provider, { logWindow: node.world.network === "anvil" ? 0 : 2000 });
+}
+
+/**
+ * The statements of the writer the cell's agent names (incomeWriter), read once per close: what a receipt posting cites.
+ * Nothing is cited where the world has no Reputation Registry, the agent names no writer, or the read fails (a citation is
+ * evidence, never a condition of the close).
+ */
+async function namedWriterStatements(node: Node): Promise<{ writer: string; agentId: bigint; list: { s: import("../core/income.js").IncomeStatement; feedbackIndex: bigint }[] } | null> {
+  const k = node.kernel;
+  const agentId = cellAgentId(node);
+  if (!k.income.available || agentId === null) return null;
+  try {
+    const head = BigInt(await node.world.provider.getBlockNumber());
+    const writer = await k.income.namedWriter(agentId, head);
+    if (writer === ZeroAddress) return null;
+    const entries = await entriesOf(k.income.history(head), k.income.reputationAddress, agentId, writer, readFrom(node), head);
+    const c = chainOf(agentId, writer, entries);
+    const list = c.statements.map((st, i) => (st && !c.entries[i].revoked ? { s: st, feedbackIndex: c.entries[i].feedbackIndex } : null)).filter((x): x is NonNullable<typeof x> => x !== null);
+    return { writer: getAddress(writer), agentId, list };
+  } catch (e) {
+    node.log(`  ledger: the statements of the agent's named writer could not be read (${String((e as Error)?.message ?? e).slice(0, 120)}); nothing is cited`);
+    return null;
+  }
+}
+
+async function namedAssetPostings(node: Node, s: LedgerStream, period: number, own: JournalPosting[]): Promise<JournalPosting[]> {
+  const chainId = node.chainId;
+  const account = getAddress(node.body.address);
+  const timeOf = blockTimes(node);
+  const out: JournalPosting[] = [];
+  const kept = postingsOf(node);
+  // what the books recorded already, by transaction and log; the transactions of the task settlements they record
+  const recorded = new Set([...kept, ...own].map((p) => String((p.dimensions as { transfer?: string } | undefined)?.transfer ?? "")).filter(Boolean));
+  const settlements = new Map<string, string>();
+  for (const p of [...kept, ...own]) {
+    if (!(p.dimensions as { taskRef?: string } | undefined)?.taskRef) continue;
+    for (const e of (Array.isArray(p.evidence) ? p.evidence : []) as unknown[]) {
+      const m = /transaction (0x[0-9a-fA-F]{64})/.exec(String((e as { ref?: string }).ref ?? ""));
+      if (m) settlements.set(m[1].toLowerCase(), p.ref);
+    }
+  }
+  const opened = s.block ?? 0;
+  if (s.block !== null && periodOf(Math.max(await timeOf(opened), s.openedFrom), s.openedFrom, s.periodSeconds) === period) {
+    for (const a of s.assets ?? []) {
+      const cp = a.openingQuantity === null ? null : assetCarryOverPosting({ chainId, asset: a, at: Math.max(await timeOf(opened), s.openedFrom), period, quantity: BigInt(a.openingQuantity), block: opened, account });
+      if (cp) out.push(cp);
+    }
+  }
+  const { from, to } = await periodBlocks(node, s, period);
+  if (to < from) return out;
+  const logs = logReader(node);
+  const statements = await namedWriterStatements(node);
+  for (const a of s.assets ?? []) {
+    const moves = [
+      ...(await logs.transferLogs(a.address, account, BigInt(from), BigInt(to))).map((t) => ({ t, direction: "in" as const })),
+      ...(await logs.transferLogsFrom(a.address, account, BigInt(from), BigInt(to))).map((t) => ({ t, direction: "out" as const })),
+    ].sort((x, y) => (x.t.block === y.t.block ? x.t.log - y.t.log : x.t.block < y.t.block ? -1 : 1));
+    for (const { t, direction } of moves) {
+      const key = `${t.tx.toLowerCase()}:${t.log}`;
+      if (t.value === 0n || getAddress(t.from) === getAddress(t.to) || recorded.has(key)) continue;
+      recorded.add(key);
+      const counterparty = accountRef(chainId, direction === "in" ? t.from : t.to);
+      const statement = direction === "in" && statements ? citationFor({ reputation: node.kernel.income.reputationAddress, agentId: statements.agentId, writer: statements.writer, statements: statements.list }, a, account, t) : undefined;
+      out.push(assetTransferPosting({ chainId, asset: a, at: await timeOf(Number(t.block)), period, direction, quantity: t.value, tx: t.tx, log: t.log, counterparty, settlement: settlements.get(t.tx.toLowerCase()), statement }));
+    }
+  }
+  return out;
+}
+
+/** The account's balance of a named asset at a block (the period's end, or the block the native balance was read at). */
+async function assetBalanceAt(node: Node, a: NamedAsset, block: number): Promise<bigint> {
+  return BigInt(await new Contract(a.address, ERC20_ABI, node.world.provider).balanceOf(node.body.address, { blockTag: block }));
 }
 
 /** The last block mined before `end`, found by bisection from the stream's opening block. */
@@ -411,6 +563,8 @@ export interface ClosePlan {
   gapWei: bigint;
   balance: LedgerClose["balance"];
   violations: unknown[];
+  /** Revision 2: whether the account holds the stream's authorization now, as the registry will record for this close. */
+  authorized: boolean;
 }
 
 /**
@@ -431,13 +585,23 @@ export async function closePlan(node: Node, period: number): Promise<ClosePlan> 
     const gap = BigInt(balance.wei) - book;
     const gp = unattributedPosting({ chainId: node.chainId, ref: `unattributed-${period}`, at: end - 1, period, differenceWei: gap, account: node.body.address, block: balance.block });
     if (gp && balance.source === "after-end") gp.memo = `${gp.memo} (the balance was read at block ${balance.block}, after the period's end: the RPC keeps no state for the end block, so movements since the end are part of this difference)`;
-    pending = { period, postings: [...own, ...(gp ? [gp] : [])], gapWei: gap.toString(), balance };
+    // @4 (3.2.0): each named asset's quantity reconciled to the account's balance of it at the same block
+    const adjust: JournalPosting[] = [];
+    for (const a of s.assets ?? []) {
+      const held = await assetBalanceAt(node, a, balance.block);
+      const ap = assetAdjustPosting({ chainId: node.chainId, asset: a, ref: `unattributed-${a.address.slice(2, 10)}-${period}`, at: end - 1, period, difference: held - assetQuantityOf([...earlier, ...own], a), account: node.body.address, block: balance.block });
+      if (ap) adjust.push(ap);
+    }
+    pending = { period, postings: [...own, ...(gp ? [gp] : []), ...adjust], gapWei: gap.toString(), balance };
     node.store.setFact(LEDGER_FACTS.pending(period), pending);
   }
   const postings = [...earlier, ...pending.postings];
-  const journal = journalOf(streamContext(node, s), postings, closeSpecsOf(s, closesOf(node), period));
+  // revision 2: the registry re-checks a Definition Controller's authorization at every close, so the document states
+  // what it will record (a registry of an earlier revision records every close of the stream as held)
+  const authorized = node.kernel.books.checksAuthorizationAtClose ? (await node.kernel.units.controllerOf(BigInt(s.unit.unitId))).toLowerCase() === node.body.address.toLowerCase() : true;
+  const journal = journalOf(streamContext(node, s), postings, closeSpecsOf(s, closesOf(node), period, authorized));
   const res = resolveCellJournal(journal);
-  return { period, periodStart: start, periodEnd: end, postings: pending.postings, journal, close: res.closes[res.closes.length - 1], gapWei: BigInt(pending.gapWei), balance: pending.balance, violations: res.violations };
+  return { period, periodStart: start, periodEnd: end, postings: pending.postings, journal, close: res.closes[res.closes.length - 1], gapWei: BigInt(pending.gapWei), balance: pending.balance, violations: res.violations, authorized };
 }
 
 /**
@@ -480,6 +644,7 @@ export function recordClose(node: Node, plan: ClosePlan, closeURI: string, close
     balance: plan.balance,
     txHash: confirmed?.txHash ?? null,
     at: new Date().toISOString(),
+    ...(plan.authorized ? {} : { authorized: false }),
   };
   node.store.setFact(LEDGER_FACTS.closes, [...closesOf(node).filter((c) => c.period !== plan.period), fact]);
   fact.journalURI = keepLedgerDocument(node, LEDGER_FILES.journal, publishedJournal(node));
@@ -494,7 +659,7 @@ export function latestCloseReference(node: Node): Record<string, unknown> | null
   const closes = closesOf(node);
   if (!s || !closes.length) return null;
   const last = closes.reduce((a, b) => (b.period > a.period ? b : a));
-  return closeReference({ chainId: node.chainId, registry: s.registry, ctx: streamContext(node, s), close: { closeHash: last.closeHash, periodIndex: last.period, version: 1, periodStart: last.periodStart, periodEnd: last.periodEnd } });
+  return closeReference({ chainId: node.chainId, registry: s.registry, ctx: streamContext(node, s), close: { closeHash: last.closeHash, periodIndex: last.period, version: 1, periodStart: last.periodStart, periodEnd: last.periodEnd }, registryRevision2: node.kernel.books.checksAuthorizationAtClose });
 }
 
 // ------------------------------------------------------------------------------------------------ reviews
@@ -528,7 +693,9 @@ export async function reviewPlan(node: Node, o: { journal: Journal; journalURI: 
   const res = resolveCellJournal(o.journal);
   const close = res.closes.find((c) => c.periodIndex === o.period);
   if (!close) return none(`the journal at ${o.journalURI} has no close of period ${o.period}`, onchain);
-  const report = recomputationReport({ chainId: node.chainId, reviewer: node.body.address, close, onchainCloseHash: onchain, journalURI: o.journalURI });
+  // revision 2: the authorization of the close as the registry records it (null on a registry of an earlier revision)
+  const recordedAuthorization = (await k.books.closeOf(onchain)).authorizationVerified;
+  const report = recomputationReport({ chainId: node.chainId, reviewer: node.body.address, close, onchainCloseHash: onchain, journalURI: o.journalURI, recordedAuthorization });
   return { streamId, period: o.period, onchainCloseHash: onchain, recomputed: close.closeHash, report, refusal: res.violations.length ? `the journal breaks the ERC's posting rules: ${JSON.stringify(res.violations).slice(0, 300)}` : null };
 }
 

@@ -12,7 +12,7 @@
   "identity8004": {
     "mode": "official",
     "address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
-    "note": "Official ERC-8004 Identity Registry on Sepolia (Reputation Registry 0x8004B663056A597Dffe9eCcC1965A193B7388713). The official Validation Registry on Sepolia is to be re-checked; the upstream repositories bound kya-standard's spec-conforming companion instead."
+    "note": "Official ERC-8004 Identity Registry on Sepolia, an ERC-1967 proxy to IdentityRegistryUpgradeable 2.0.0 (verified 2026-12-13, see implementation). The official Validation Registry on Sepolia is to be re-checked; the upstream repositories bound kya-standard's spec-conforming companion instead."
   },
   "params": {
     "skillToken": {
@@ -230,7 +230,12 @@
     },
     "identity8004": {
       "address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
-      "note": "Official ERC-8004 Identity Registry on Sepolia (Reputation Registry 0x8004B663056A597Dffe9eCcC1965A193B7388713). The official Validation Registry on Sepolia is to be re-checked; the upstream repositories bound kya-standard's spec-conforming companion instead."
+      "note": "Official ERC-8004 Identity Registry on Sepolia, an ERC-1967 proxy to IdentityRegistryUpgradeable 2.0.0 (verified 2026-12-13, see implementation). The official Validation Registry on Sepolia is to be re-checked; the upstream repositories bound kya-standard's spec-conforming companion instead.",
+      "implementation": {
+        "address": "0x7274e874ca62410a93bd8bf61c69d8045e399c02",
+        "bundleKey": "erc-8004-contracts:IdentityRegistryUpgradeable",
+        "verified": "2026-12-13, read-only JSON-RPC on chain 11155111 at block 12328710: the proxy's ERC-1967 implementation slot holds this address, and its code is IdentityRegistryUpgradeable of erc-8004/erc-8004-contracts b9e466c as FOGA builds it (the same bytes apart from the CBOR metadata and the UUPS self-address immutable, which holds this address); getVersion 2.0.0; isAuthorizedOrOwner answers"
+      }
     },
     "8447/ERC8004Eligibility": {
       "address": "0xA5a65b55CC5bEe0523ab88093Af63500E0309ca0",
@@ -392,21 +397,21 @@
       "bundleKey": "aif-paradigm:AIFPParadigmRegistry",
       "txHash": "0x82119a5c49bd952d51f799385515c524dc906e571c0460298d2d112d94cc2dfe",
       "block": 12090710,
-      "note": "ERC-8489 AIFPParadigmRegistry deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x43e97ba3\u2026"
+      "note": "ERC-8489 AIFPParadigmRegistry deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x43e97ba3…"
     },
     "8489/AIFPChannelRegistry": {
       "address": "0x59c42e471c823a874d7d8E1820DF0A643c340d17",
       "bundleKey": "aif-paradigm:AIFPChannelRegistry",
       "txHash": "0x6d33cb66aba4d903767f159eabc783c7b91394aa1425e7cae40eb8efcf94a24b",
       "block": 12090719,
-      "note": "ERC-8489 AIFPChannelRegistry deployed by the upstream repository on 2026-11-08 (block 12090719) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x4c6e0b07\u2026"
+      "note": "ERC-8489 AIFPChannelRegistry deployed by the upstream repository on 2026-11-08 (block 12090719) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x4c6e0b07…"
     },
     "8489/AIFPParticipationRegistry": {
       "address": "0x6d0d5A589cdBd07C432C1874f11dF3804b309fd0",
       "bundleKey": "aif-paradigm:AIFPParticipationRegistry",
       "txHash": "0xd27d7b4f5b7a2a14b3f39eaa19c2be0568d8d6ca9c642dab4172a2a0f661542c",
       "block": 12090731,
-      "note": "ERC-8489 AIFPParticipationRegistry deployed by the upstream repository on 2026-11-08 (block 12090731) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x6342befc\u2026"
+      "note": "ERC-8489 AIFPParticipationRegistry deployed by the upstream repository on 2026-11-08 (block 12090731) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x6342befc…"
     },
     "8489/AIFPCompositeVerifier": {
       "address": "0x0Eb8923fdc4E3e60E2252B62A139582C824A5226",
@@ -414,28 +419,28 @@
       "txHash": "0xc975532e95fd2ecd1dc6b62c47f14d20eeb1075c9d44ebba9b518b640c7c1198",
       "block": 12090710,
       "deployedRevision": "aif-paradigm v0.1.1 (2026-11-08)",
-      "note": "ERC-8489 AIFPCompositeVerifier deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x3601a55d\u2026. Known revision seam: the deployed verifier is the v0.1.1 build; the locked source (v0.1.2) changed the leaf calls to bounded staticcall with raw return-data checks, so its runtime code differs from the bundle's; the admission outcomes of a well-formed leaf verifier are the same under both"
+      "note": "ERC-8489 AIFPCompositeVerifier deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x3601a55d…. Known revision seam: the deployed verifier is the v0.1.1 build; the locked source (v0.1.2) changed the leaf calls to bounded staticcall with raw return-data checks, so its runtime code differs from the bundle's; the admission outcomes of a well-formed leaf verifier are the same under both"
     },
     "8489/AIFPEventAnchor": {
       "address": "0xCcdf6647c90E8C3eC382eF2C46fa2Be3a74bCd08",
       "bundleKey": "aif-paradigm:AIFPEventAnchor",
       "txHash": "0xb3b4d053a4363f52da2404a7a162c3eb6b7ed197a0e938846ffad87ac22d0534",
       "block": 12090745,
-      "note": "ERC-8489 AIFPEventAnchor deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x322fc04c\u2026"
+      "note": "ERC-8489 AIFPEventAnchor deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x322fc04c…"
     },
     "8489/AIFPObjectionWindow": {
       "address": "0x8ea02f7ca49E26D63689Bd98bc026C13810a8664",
       "bundleKey": "aif-paradigm:AIFPObjectionWindow",
       "txHash": "0xe8b1294f700b13b375322669d3881107bbfe3365b1040906294db97d29b2287a",
       "block": 12090745,
-      "note": "ERC-8489 AIFPObjectionWindow deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xc6c4bc30\u2026; companion (objection-window profile), not used by FOGA's paradigms"
+      "note": "ERC-8489 AIFPObjectionWindow deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xc6c4bc30…; companion (objection-window profile), not used by FOGA's paradigms"
     },
     "8489/AIFPSubjectSet": {
       "address": "0x4D72639CB1044091E8136105c7E6381ac973aE3A",
       "bundleKey": "aif-paradigm:AIFPSubjectSet",
       "txHash": "0xad2bba666bf6bb326319a48f23a53f62eed32455bfc1826984ad3a436709ca8a",
       "block": 12090745,
-      "note": "ERC-8489 AIFPSubjectSet deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xeeb2b52a\u2026; an allowlist subject set owned by the upstream deployer, not used by FOGA's paradigms"
+      "note": "ERC-8489 AIFPSubjectSet deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xeeb2b52a…; an allowlist subject set owned by the upstream deployer, not used by FOGA's paradigms"
     },
     "8489/FogaIdentityVerifier": {
       "address": "0x7d5301B3CCee159341a25791001e295F7F226685",
@@ -446,7 +451,7 @@
         "0x8004A818BFB912233c491871b3d84c89A494BD9e",
         "0x01C05738eebD20DC80bBb9Fa1Ceb1165af8dA00F"
       ],
-      "note": "FOGA's identity predicate verifier (ERC-8489 kind 7) over the official ERC-8004 Identity Registry and aid-standard's AIDRegistry (0x01C0\u2026), deployed from the bundle by the OG cell's owner key with foga flow bootstrap on 2026-11-09 (block 12098307); the maintainer's contract, not an upstream one. Added in FOGA 0.9.1."
+      "note": "FOGA's identity predicate verifier (ERC-8489 kind 7) over the official ERC-8004 Identity Registry and aid-standard's AIDRegistry (0x01C0…), deployed from the bundle by the OG cell's owner key with foga flow bootstrap on 2026-11-09 (block 12098307); the maintainer's contract, not an upstream one. Added in FOGA 0.9.1."
     },
     "8501/GEOFRegistry": {
       "address": "0xe725180476760B4012D8Eb9aD1De3337B5e40478",
@@ -542,97 +547,108 @@
     "8536/PlacementLib": {
       "address": "0x7642171231d4107390b18932aa3B670ECCe83045",
       "bundleKey": "swarm-task-recruitment:PlacementLib",
-      "note": "ERC-8536 PlacementLib deployed by the upstream repository on 2026-12-04 (block 12271156, tx 0x67e578c3\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
+      "note": "ERC-8536 PlacementLib deployed by the upstream repository on 2026-12-04 (block 12271156, tx 0x67e578c3…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
       "lock": "2026-12-07"
     },
     "8536/RecruitmentRegistry": {
       "address": "0x4CE863b29b5ff467BE3A2008774c275d711A5604",
       "bundleKey": "swarm-task-recruitment:RecruitmentRegistry",
-      "note": "ERC-8536 RecruitmentRegistry deployed by the upstream repository on 2026-12-04 (block 12271157, tx 0xd01f8bf7\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
+      "note": "ERC-8536 RecruitmentRegistry deployed by the upstream repository on 2026-12-04 (block 12271157, tx 0xd01f8bf7…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
       "lock": "2026-12-07"
     },
     "8536/SwarmPlacementAdapter": {
       "address": "0xfbb7637E23e7570B68049FF23cb82DB555890B56",
       "bundleKey": "swarm-task-recruitment:SwarmPlacementAdapter",
-      "note": "ERC-8536 SwarmPlacementAdapter deployed by the upstream repository on 2026-12-04 (block 12271158, tx 0x39044c80\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
+      "note": "ERC-8536 SwarmPlacementAdapter deployed by the upstream repository on 2026-12-04 (block 12271158, tx 0x39044c80…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
       "lock": "2026-12-07"
     },
     "8536/TaskTenderSource": {
       "address": "0x010D549A95e49Ad9F86FDa44C20b8A1704498536",
       "bundleKey": "swarm-task-recruitment:TaskTenderSource",
-      "note": "ERC-8536 TaskTenderSource deployed by the upstream repository on 2026-12-04 (block 12271159, tx 0x8d5ad454\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
+      "note": "ERC-8536 TaskTenderSource deployed by the upstream repository on 2026-12-04 (block 12271159, tx 0x8d5ad454…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
       "lock": "2026-12-07"
     },
     "8536/AscendingBidSelection": {
       "address": "0xba26ae11BE18B434fc7caE6C31A3958464Af8545",
       "bundleKey": "swarm-task-recruitment:AscendingBidSelection",
-      "note": "ERC-8536 AscendingBidSelection deployed by the upstream repository on 2026-12-04 (block 12271160, tx 0xfa27d167\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
+      "note": "ERC-8536 AscendingBidSelection deployed by the upstream repository on 2026-12-04 (block 12271160, tx 0xfa27d167…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)",
       "lock": "2026-12-07"
     },
     "8537/SessionModule": {
       "address": "0xb824d94cbE05AFba1ba4571370f99653F5EBa3e4",
       "bundleKey": "agent-coevolution:SessionModule",
       "deployedRevision": "v0.1.3 (2026-12-05)",
-      "note": "ERC-8537 SessionModule deployed by the upstream repository on 2026-12-05 (block 12274974, tx 0x19a070d5\u2026) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
+      "note": "ERC-8537 SessionModule deployed by the upstream repository on 2026-12-05 (block 12274974, tx 0x19a070d5…) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
       "lock": "2026-12-07"
     },
     "8537/CandidateModule": {
       "address": "0xB0A2aACd5B51C6881E7ECF6520e337afaf728674",
       "bundleKey": "agent-coevolution:CandidateModule",
       "deployedRevision": "v0.1.3 (2026-12-05)",
-      "note": "ERC-8537 CandidateModule deployed by the upstream repository on 2026-12-05 (block 12274975, tx 0x7db730bc\u2026) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which adds the distinct-parents check to submitCandidate (a later duplicate parent reverts with AC_InvalidParent), so this runtime code differs from the locked build, a known layer-3 Fail; the ABI and the interface id are unchanged.",
+      "note": "ERC-8537 CandidateModule deployed by the upstream repository on 2026-12-05 (block 12274975, tx 0x7db730bc…) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which adds the distinct-parents check to submitCandidate (a later duplicate parent reverts with AC_InvalidParent), so this runtime code differs from the locked build, a known layer-3 Fail; the ABI and the interface id are unchanged.",
       "lock": "2026-12-07"
     },
     "8537/StatementModule": {
       "address": "0x7b5E7A2041b04cEf19f005FCb4a59D81beEf498b",
       "bundleKey": "agent-coevolution:StatementModule",
       "deployedRevision": "v0.1.3 (2026-12-05)",
-      "note": "ERC-8537 StatementModule deployed by the upstream repository on 2026-12-05 (block 12274976, tx 0x8c78552f\u2026) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
+      "note": "ERC-8537 StatementModule deployed by the upstream repository on 2026-12-05 (block 12274976, tx 0x8c78552f…) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
       "lock": "2026-12-07"
     },
     "8537/ViewModule": {
       "address": "0xd7AC2bcD6E2f0bA653604eab5Ee98C2ca289B910",
       "bundleKey": "agent-coevolution:ViewModule",
       "deployedRevision": "v0.1.3 (2026-12-05)",
-      "note": "ERC-8537 ViewModule deployed by the upstream repository on 2026-12-05 (block 12274977, tx 0x46644e58\u2026) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
+      "note": "ERC-8537 ViewModule deployed by the upstream repository on 2026-12-05 (block 12274977, tx 0x46644e58…) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
       "lock": "2026-12-07"
     },
     "8537/AgentCoevolutionRegistry": {
       "address": "0x616AfB07a28Ff29923d25Ddc07F9621B98be4DDF",
       "bundleKey": "agent-coevolution:AgentCoevolutionRegistry",
       "deployedRevision": "v0.1.3 (2026-12-05)",
-      "note": "ERC-8537 AgentCoevolutionRegistry deployed by the upstream repository on 2026-12-05 (block 12274978, tx 0xed8441e9\u2026) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
+      "note": "ERC-8537 AgentCoevolutionRegistry deployed by the upstream repository on 2026-12-05 (block 12274978, tx 0xed8441e9…) from v0.1.3 (commit 73e7988); Sourcify exact match, creation and runtime, as agent-coevolution deployments/sepolia.json records it. The locked commit 7b35de0 is v0.2.0, which changes only CandidateModule; this runtime code is identical to the locked build.",
       "lock": "2026-12-07"
     },
     "8548/ATBRegistryLogic": {
       "address": "0xFdf6B1084e5CA784df3119B1B47f3e0E5Bbf62ec",
       "bundleKey": "agent-trial-balance:ATBRegistryLogic",
-      "note": "ERC-8548 ATBRegistryLogic deployed by the upstream repository on 2026-12-06 (block 12283059, tx 0xcae70007\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
+      "note": "ERC-8548 ATBRegistryLogic deployed by the upstream repository on 2026-12-06 (block 12283059, tx 0xcae70007…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
       "lock": "2026-12-07"
     },
     "8548/ATBJournalPosting": {
       "address": "0x6Bd0189EF0a5DAdb9ee27e1f89d38C104aAc79b1",
       "bundleKey": "agent-trial-balance:ATBJournalPosting",
-      "note": "ERC-8548 ATBJournalPosting deployed by the upstream repository on 2026-12-06 (block 12283060, tx 0xa99b39f4\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
+      "note": "ERC-8548 ATBJournalPosting deployed by the upstream repository on 2026-12-06 (block 12283060, tx 0xa99b39f4…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
       "lock": "2026-12-07"
     },
     "8548/ATBJournalSealing": {
       "address": "0x093C4bf299A3C1E41A4Ee78C550162dF8058b3dc",
       "bundleKey": "agent-trial-balance:ATBJournalSealing",
-      "note": "ERC-8548 ATBJournalSealing deployed by the upstream repository on 2026-12-06 (block 12283061, tx 0xf4eecad2\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
+      "note": "ERC-8548 ATBJournalSealing deployed by the upstream repository on 2026-12-06 (block 12283061, tx 0xf4eecad2…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
       "lock": "2026-12-07"
     },
     "8548/ATBRegistry": {
       "address": "0xB22f272eB616735b0E3399962c97F4060a52Af5C",
       "bundleKey": "agent-trial-balance:ATBRegistry",
-      "note": "ERC-8548 ATBRegistry deployed by the upstream repository on 2026-12-06 (block 12283062, tx 0x1474db31\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
+      "note": "ERC-8548 ATBRegistry deployed by the upstream repository on 2026-12-06 (block 12283062, tx 0x1474db31…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
       "lock": "2026-12-07"
     },
     "8548/ATBJournal": {
       "address": "0xe601B0263817cFBa4E0011535Ec5C115de9a408F",
       "bundleKey": "agent-trial-balance:ATBJournal",
-      "note": "ERC-8548 ATBJournal deployed by the upstream repository on 2026-12-06 (block 12283063, tx 0x895e3b7d\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
+      "note": "ERC-8548 ATBJournal deployed by the upstream repository on 2026-12-06 (block 12283063, tx 0x895e3b7d…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)",
       "lock": "2026-12-07"
+    },
+    "reputation8004": {
+      "address": "0x8004B663056A597Dffe9eCcC1965A193B7388713",
+      "bundleKey": "erc-8004-contracts:ERC1967Proxy",
+      "implementation": {
+        "address": "0x16e0fa7f7c56b9a767e34b192b51f921be31da34",
+        "bundleKey": "erc-8004-contracts:ReputationRegistryUpgradeable",
+        "verified": "2026-12-13, read-only JSON-RPC on chain 11155111 at block 12328710: the proxy's ERC-1967 implementation slot holds this address, and its code is ReputationRegistryUpgradeable of erc-8004/erc-8004-contracts b9e466c as FOGA builds it (the same bytes apart from the CBOR metadata and the UUPS self-address immutable, which holds this address); the proxy's code is the ERC1967Proxy FOGA builds from the same commit (apart from the metadata); getIdentityRegistry() is identity8004 (0x8004A818BFB912233c491871b3d84c89A494BD9e); getVersion 2.0.0"
+      },
+      "note": "Official ERC-8004 Reputation Registry on Sepolia (3.2.0): the registry ERC-8458's income statements are entries of, bound to this world's identity registry. Verified as recorded in implementation. A public endpoint that keeps state and logs only for its last ~9,800 blocks (the one the verification used) cannot read or check a statement's window further back: ERC-8458 on this chain needs an archive endpoint (docs/income.md, \"Sepolia\").",
+      "lock": "2026-12-13"
     }
   },
   "wiring": {
@@ -915,37 +931,37 @@
     {
       "id": "8489/AIFPParadigmRegistry",
       "status": "attached",
-      "note": "ERC-8489 AIFPParadigmRegistry deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x43e97ba3\u2026"
+      "note": "ERC-8489 AIFPParadigmRegistry deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x43e97ba3…"
     },
     {
       "id": "8489/AIFPChannelRegistry",
       "status": "attached",
-      "note": "ERC-8489 AIFPChannelRegistry deployed by the upstream repository on 2026-11-08 (block 12090719) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x4c6e0b07\u2026"
+      "note": "ERC-8489 AIFPChannelRegistry deployed by the upstream repository on 2026-11-08 (block 12090719) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x4c6e0b07…"
     },
     {
       "id": "8489/AIFPParticipationRegistry",
       "status": "attached",
-      "note": "ERC-8489 AIFPParticipationRegistry deployed by the upstream repository on 2026-11-08 (block 12090731) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x6342befc\u2026"
+      "note": "ERC-8489 AIFPParticipationRegistry deployed by the upstream repository on 2026-11-08 (block 12090731) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x6342befc…"
     },
     {
       "id": "8489/AIFPCompositeVerifier",
       "status": "attached",
-      "note": "ERC-8489 AIFPCompositeVerifier deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x3601a55d\u2026. Known revision seam: the deployed verifier is the v0.1.1 build; the locked source (v0.1.2) changed the leaf calls to bounded staticcall with raw return-data checks, so its runtime code differs from the bundle's; the admission outcomes of a well-formed leaf verifier are the same under both"
+      "note": "ERC-8489 AIFPCompositeVerifier deployed by the upstream repository on 2026-11-08 (block 12090710) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x3601a55d…. Known revision seam: the deployed verifier is the v0.1.1 build; the locked source (v0.1.2) changed the leaf calls to bounded staticcall with raw return-data checks, so its runtime code differs from the bundle's; the admission outcomes of a well-formed leaf verifier are the same under both"
     },
     {
       "id": "8489/AIFPEventAnchor",
       "status": "attached",
-      "note": "ERC-8489 AIFPEventAnchor deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x322fc04c\u2026"
+      "note": "ERC-8489 AIFPEventAnchor deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0x322fc04c…"
     },
     {
       "id": "8489/AIFPObjectionWindow",
       "status": "attached",
-      "note": "ERC-8489 AIFPObjectionWindow deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xc6c4bc30\u2026; companion (objection-window profile), not used by FOGA's paradigms"
+      "note": "ERC-8489 AIFPObjectionWindow deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xc6c4bc30…; companion (objection-window profile), not used by FOGA's paradigms"
     },
     {
       "id": "8489/AIFPSubjectSet",
       "status": "attached",
-      "note": "ERC-8489 AIFPSubjectSet deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D\u2026, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xeeb2b52a\u2026; an allowlist subject set owned by the upstream deployer, not used by FOGA's paradigms"
+      "note": "ERC-8489 AIFPSubjectSet deployed by the upstream repository on 2026-11-08 (block 12090745) (deployer 0xfaf78B3D…, solc 0.8.28; deployments/11155111.json at the locked commit 594c7ee); runtime keccak 0xeeb2b52a…; an allowlist subject set owned by the upstream deployer, not used by FOGA's paradigms"
     },
     {
       "id": "8489/FogaIdentityVerifier",
@@ -1057,77 +1073,82 @@
     {
       "id": "8536/PlacementLib",
       "status": "attached",
-      "note": "ERC-8536 PlacementLib deployed by the upstream repository on 2026-12-04 (block 12271156, tx 0x67e578c3\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
+      "note": "ERC-8536 PlacementLib deployed by the upstream repository on 2026-12-04 (block 12271156, tx 0x67e578c3…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
     },
     {
       "id": "8536/RecruitmentRegistry",
       "status": "attached",
-      "note": "ERC-8536 RecruitmentRegistry deployed by the upstream repository on 2026-12-04 (block 12271157, tx 0xd01f8bf7\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
+      "note": "ERC-8536 RecruitmentRegistry deployed by the upstream repository on 2026-12-04 (block 12271157, tx 0xd01f8bf7…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
     },
     {
       "id": "8536/SwarmPlacementAdapter",
       "status": "attached",
-      "note": "ERC-8536 SwarmPlacementAdapter deployed by the upstream repository on 2026-12-04 (block 12271158, tx 0x39044c80\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
+      "note": "ERC-8536 SwarmPlacementAdapter deployed by the upstream repository on 2026-12-04 (block 12271158, tx 0x39044c80…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
     },
     {
       "id": "8536/TaskTenderSource",
       "status": "attached",
-      "note": "ERC-8536 TaskTenderSource deployed by the upstream repository on 2026-12-04 (block 12271159, tx 0x8d5ad454\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
+      "note": "ERC-8536 TaskTenderSource deployed by the upstream repository on 2026-12-04 (block 12271159, tx 0x8d5ad454…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
     },
     {
       "id": "8536/AscendingBidSelection",
       "status": "attached",
-      "note": "ERC-8536 AscendingBidSelection deployed by the upstream repository on 2026-12-04 (block 12271160, tx 0xfa27d167\u2026) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
+      "note": "ERC-8536 AscendingBidSelection deployed by the upstream repository on 2026-12-04 (block 12271160, tx 0xfa27d167…) for its evidence run against this world's ERC-8414 TaskToken, ERC-8436 ACDFRegistry and ERC-8447 SwarmRegistry (swarm-task-recruitment deployments/sepolia.json at the locked commit c58e6c6)"
     },
     {
       "id": "8537/SessionModule",
       "status": "attached",
-      "note": "ERC-8537 SessionModule deployed by the upstream repository on 2026-12-05 (block 12274974, tx 0x19a070d5\u2026); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
+      "note": "ERC-8537 SessionModule deployed by the upstream repository on 2026-12-05 (block 12274974, tx 0x19a070d5…); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
     },
     {
       "id": "8537/CandidateModule",
       "status": "attached",
-      "note": "ERC-8537 CandidateModule deployed by the upstream repository on 2026-12-05 (block 12274975, tx 0x7db730bc\u2026); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
+      "note": "ERC-8537 CandidateModule deployed by the upstream repository on 2026-12-05 (block 12274975, tx 0x7db730bc…); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
     },
     {
       "id": "8537/StatementModule",
       "status": "attached",
-      "note": "ERC-8537 StatementModule deployed by the upstream repository on 2026-12-05 (block 12274976, tx 0x8c78552f\u2026); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
+      "note": "ERC-8537 StatementModule deployed by the upstream repository on 2026-12-05 (block 12274976, tx 0x8c78552f…); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
     },
     {
       "id": "8537/ViewModule",
       "status": "attached",
-      "note": "ERC-8537 ViewModule deployed by the upstream repository on 2026-12-05 (block 12274977, tx 0x46644e58\u2026); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
+      "note": "ERC-8537 ViewModule deployed by the upstream repository on 2026-12-05 (block 12274977, tx 0x46644e58…); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
     },
     {
       "id": "8537/AgentCoevolutionRegistry",
       "status": "attached",
-      "note": "ERC-8537 AgentCoevolutionRegistry deployed by the upstream repository on 2026-12-05 (block 12274978, tx 0xed8441e9\u2026); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
+      "note": "ERC-8537 AgentCoevolutionRegistry deployed by the upstream repository on 2026-12-05 (block 12274978, tx 0xed8441e9…); Sourcify exact match, creation and runtime (agent-coevolution deployments/sepolia.json at the locked commit 7b35de0)"
     },
     {
       "id": "8548/ATBRegistryLogic",
       "status": "attached",
-      "note": "ERC-8548 ATBRegistryLogic deployed by the upstream repository on 2026-12-06 (block 12283059, tx 0xcae70007\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+      "note": "ERC-8548 ATBRegistryLogic deployed by the upstream repository on 2026-12-06 (block 12283059, tx 0xcae70007…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
     },
     {
       "id": "8548/ATBJournalPosting",
       "status": "attached",
-      "note": "ERC-8548 ATBJournalPosting deployed by the upstream repository on 2026-12-06 (block 12283060, tx 0xa99b39f4\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+      "note": "ERC-8548 ATBJournalPosting deployed by the upstream repository on 2026-12-06 (block 12283060, tx 0xa99b39f4…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
     },
     {
       "id": "8548/ATBJournalSealing",
       "status": "attached",
-      "note": "ERC-8548 ATBJournalSealing deployed by the upstream repository on 2026-12-06 (block 12283061, tx 0xf4eecad2\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+      "note": "ERC-8548 ATBJournalSealing deployed by the upstream repository on 2026-12-06 (block 12283061, tx 0xf4eecad2…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
     },
     {
       "id": "8548/ATBRegistry",
       "status": "attached",
-      "note": "ERC-8548 ATBRegistry deployed by the upstream repository on 2026-12-06 (block 12283062, tx 0x1474db31\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+      "note": "ERC-8548 ATBRegistry deployed by the upstream repository on 2026-12-06 (block 12283062, tx 0x1474db31…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
     },
     {
       "id": "8548/ATBJournal",
       "status": "attached",
-      "note": "ERC-8548 ATBJournal deployed by the upstream repository on 2026-12-06 (block 12283063, tx 0x895e3b7d\u2026) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+      "note": "ERC-8548 ATBJournal deployed by the upstream repository on 2026-12-06 (block 12283063, tx 0x895e3b7d…) for its evidence run against this world's ERC-8454 AUFUnitRegistry; Sourcify exact match, creation and runtime (agent-trial-balance deployments/sepolia.json)"
+    },
+    {
+      "id": "reputation8004",
+      "status": "attached",
+      "note": "Official ERC-8004 Reputation Registry on Sepolia (3.2.0): the registry ERC-8458's income statements are entries of, bound to this world's identity registry. Verified as recorded in implementation. A public endpoint that keeps state and logs only for its last ~9,800 blocks (the one the verification used) cannot read or check a statement's window further back: ERC-8458 on this chain needs an archive endpoint (docs/income.md, \"Sepolia\")."
     }
   ],
   "notes": [
@@ -1140,6 +1161,7 @@
     "ERC-8490 (0.8.0): the Agent Meditation Mechanism registry is attached as an extension; it is not part of the ten-covenant base set and the doctor's layer 5 reports it NotTested until a scenario exercises it.",
     "ERC-8489 (0.9.0): the Agent Information Flow Paradigm stack is attached as an extension; since 0.9.1 FOGA's identity predicate verifier and the chain's `flows` block (the family's paradigms, the default market channel) are recorded here as the OG cell bootstrapped them on 2026-11-09 (foga flow bootstrap, through the account 0xD7155E48f83e1fEa9eAFED0200671638f290ED49); the doctor's layer 5 reports ERC-8489 NotTested until a scenario exercises it.",
     "extended in place on 2026-12-01T02:43:27.522Z by foga 2.0.4: 8501/GEOFRegistry, 8506/AITORecords, 8506/AITOLedger, 8507/AAFRegistry, 8507/AAFGuard, 8507/AAFBoundAnchorRelation, 8507/FogaIdentityEvaluator, 8523/ACCFUnitRegistry, 8523/ACCFProfileRegistry, 8523/ACCFStatementRegistry, 8523/ACCFAdapter8419, 8523/ACCFAdapter8468, 8523/ACCFAdapter8490, 8525/FHEIFRegistry, 8525/FHEIFLedger, 8525/FHEIFGrantAuthorizer added; nothing that was in the file changed",
-    "extended in place for foga 3.0.0: 8536/PlacementLib, 8536/RecruitmentRegistry, 8536/SwarmPlacementAdapter, 8536/TaskTenderSource, 8536/AscendingBidSelection, 8537/SessionModule, 8537/CandidateModule, 8537/StatementModule, 8537/ViewModule, 8537/AgentCoevolutionRegistry, 8548/ATBRegistryLogic, 8548/ATBJournalPosting, 8548/ATBJournalSealing, 8548/ATBRegistry, 8548/ATBJournal added (the upstream instances on this world's ERC-8414, ERC-8436, ERC-8447 and ERC-8454 registries; attached, nothing sent); nothing that was in the file changed"
+    "extended in place for foga 3.0.0: 8536/PlacementLib, 8536/RecruitmentRegistry, 8536/SwarmPlacementAdapter, 8536/TaskTenderSource, 8536/AscendingBidSelection, 8537/SessionModule, 8537/CandidateModule, 8537/StatementModule, 8537/ViewModule, 8537/AgentCoevolutionRegistry, 8548/ATBRegistryLogic, 8548/ATBJournalPosting, 8548/ATBJournalSealing, 8548/ATBRegistry, 8548/ATBJournal added (the upstream instances on this world's ERC-8414, ERC-8436, ERC-8447 and ERC-8454 registries; attached, nothing sent); nothing that was in the file changed",
+    "extended in place on 2026-12-13 by foga 3.2.0: reputation8004 (the official ERC-8004 Reputation Registry, verified on chain; worlds/sepolia.json) attached, and identity8004 gains the record of its verified implementation; no address, worldId or wiring changed. The ERC-8548 entries stay at the revision-1 instance this world's books were opened in."
   ]
 }

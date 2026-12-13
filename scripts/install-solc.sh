@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Download the static solc binaries the ten reference implementations are built with, from the
+# Download the static solc binaries the reference implementations are built with, from the
 # Solidity GitHub releases, into a directory that `foga build` can use through FOGA_SOLC_DIR.
 # Useful on machines that cannot reach binaries.soliditylang.org (Foundry's default mirror).
 #
@@ -7,7 +7,7 @@
 set -euo pipefail
 DIR="${1:-$HOME/.foga/solc}"
 mkdir -p "$DIR"
-for v in 0.8.24 0.8.28 0.8.30; do
+for v in 0.8.24 0.8.26 0.8.28 0.8.30; do
   out="$DIR/solc-$v"
   if [ -x "$out" ]; then
     echo "solc-$v already present"

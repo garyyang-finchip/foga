@@ -1099,6 +1099,10 @@ export interface Journal {
 }
 
 export interface CloseSpec {
+  /** Revision 2: an event between closes that changes whether the issuer holds a kind 1 or 2 authorization; it closes nothing. */
+  authorizationEvent?: "revoke-delegation" | "grant-delegation" | "rotate-issuer" | "controller-changed" | "controller-restored";
+  /** Revision 2: whether the issuer holds the authorization after the event. */
+  authorized?: boolean;
   period: number;
   periodStart?: string | number;
   periodEnd?: string | number;
@@ -1134,6 +1138,11 @@ export interface ResolvedClose {
   /** Revision 1: the lot table of the period and when the close was recorded. */
   lots: LotTable;
   closedAt?: number;
+  /**
+   * Revision 2: what the registry records for this close: for kinds 1 and 2, whether the issuer held the authorization
+   * when it recorded the close (re-checked at every close); false for kinds 3 and 4 and for an Observer stream.
+   */
+  authorizationVerified: boolean;
 }
 
 export interface Resolution {
@@ -1145,7 +1154,10 @@ export interface Resolution {
   closes: ResolvedClose[];
   violations: { posting?: string; close?: unknown; policy?: string; errors: string[] }[];
   ctx: Ctx;
-  /** Revision 1: the reporting authorization as the registry records it (verified on chain for kinds 1 and 2 only). */
+  /**
+   * The reporting authorization as the registry records it at opening (verified on chain for kinds 1 and 2 only).
+   * Revision 2: each close states its own (`ResolvedClose.authorizationVerified`, the document's `authorization`).
+   */
   authorization: { kind: string; verified: boolean; document: unknown; basis: string };
   /** Revision 1: the reader's status of every close visible at a time (ISO or unix seconds). */
   statusesAt: (t: string | number) => Record<string, CloseStatus>;
@@ -1166,13 +1178,18 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
   const violations: Resolution["violations"] = [];
   const missingFlags = REQUIRED_FLAGS.filter((f) => !(policy.flagsApplied ?? []).includes(f));
   if (missingFlags.length) violations.push({ policy: policy.id, errors: [`PolicyFlagsIncomplete:${missingFlags.join(",")}`] });
-  // the reporting authorization as the registry records it (Section 4.2): verified on chain for kinds 1 and 2 only
+  // the reporting authorization as the registry records it (Section 4.2): kinds 1 and 2 are verified at opening and,
+  // since revision 2, re-checked at every close; a close whose issuer no longer holds the authorization is `lapsed`
   const stAuth = st.authorization as { kind: keyof typeof AUTHORIZATION; document?: unknown } | undefined;
   const authKind = stAuth ? AUTHORIZATION[stAuth.kind] : AUTHORIZATION.none;
-  const authorization: Resolution["authorization"] = stAuth
-    ? { kind: stAuth.kind, verified: authKind === AUTHORIZATION["definition-controller"] || authKind === AUTHORIZATION["delegated-by-controller"], document: stAuth.document, basis: "" }
-    : { kind: "none", verified: false, document: null, basis: "" };
-  authorization.basis = authorization.verified ? "verified-onchain" : st.basis === "observer" && !stAuth ? "observer" : "declared";
+  const checkable = authKind === AUTHORIZATION["definition-controller"] || authKind === AUTHORIZATION["delegated-by-controller"];
+  const authorizationAt = (heldNow: boolean): Resolution["authorization"] => {
+    if (!stAuth) return { kind: "none", verified: false, basis: st.basis === "observer" ? "observer" : "declared", document: null };
+    const verified = checkable && heldNow;
+    return { kind: stAuth.kind, verified, basis: verified ? "verified-onchain" : checkable ? "lapsed" : "declared", document: stAuth.document };
+  };
+  const authorization = authorizationAt(true); // as recorded at opening
+  let heldNow = true; // changed by the authorization events of the close sequence (revocation, grant, rotation, change of controller)
   const closes: ResolvedClose[] = [];
   let posted = 0;
   const latest = new Map<number, ResolvedClose>();
@@ -1189,6 +1206,10 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
     }
   };
   for (const spec of journal.closes ?? []) {
+    if (spec.authorizationEvent) {
+      heldNow = !!spec.authorized;
+      continue;
+    }
     if (spec.openRevision) {
       postUpTo(spec.cutoff ?? posted);
       state.revision = spec.openRevision;
@@ -1254,7 +1275,7 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
       notes: { ...notes, coverage: spec.coverage ?? st.coverage ?? null, consolidation: spec.consolidation ? { ...spec.consolidation, reconciliation: statements.consolidation } : statements.consolidation },
       lotTable: { method: lots.method, accounts: lots.accounts, rows: lots.rows, disposals: lots.disposals, tieOut: lots.tieOut },
       indicators: statements.indicators,
-      authorization,
+      authorization: authorizationAt(heldNow),
     };
     if (isRevision && prior) {
       document.openingBridge = t.rows
@@ -1284,7 +1305,7 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
       documentHash,
     };
     const closeHash = closeHashOf(fields);
-    const close: ResolvedClose = { spec, periodIndex, version, periodStart, periodEnd, cutoff, tables: t, lots, statements, document, documentHash, closeHash, fields, prevCloseHash: fields.prevCloseHash, revises: fields.revises, activity, closedAt: spec.closedAt !== undefined ? toUnix(spec.closedAt) : undefined };
+    const close: ResolvedClose = { spec, periodIndex, version, periodStart, periodEnd, cutoff, tables: t, lots, statements, document, documentHash, closeHash, fields, prevCloseHash: fields.prevCloseHash, revises: fields.revises, activity, closedAt: spec.closedAt !== undefined ? toUnix(spec.closedAt) : undefined, authorizationVerified: checkable && heldNow };
     closes.push(close);
     latest.set(periodIndex, close);
     if (!isRevision) state.periodCount = periodIndex;

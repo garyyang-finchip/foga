@@ -80,6 +80,12 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   { test: tok("swarm12"), ercs: ["8447"] },
   { test: /^str\.members\.active$/, ercs: ["8447"] },
   { test: /^tender\.policy\./, ercs: ["8414"] },
+  // 3.2.0: an agent's income stated and read (T13) — ERC-8458 on the ERC-8004 registries; the books' named assets and the
+  // statements they cite are ERC-8548's; the wallet and the permissions are ERC-8004's
+  { test: tok("income"), ercs: ["8458"] },
+  { test: /^income\.(self|operator)\.refused$|^income\.wallet\./, ercs: ["8004"] },
+  { test: /^atb\.assets\.cited$/, ercs: ["8458"] },
+  { test: /^income\.economic\./, ercs: ["8523"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */
@@ -97,6 +103,7 @@ const STEP_ERCS: Record<string, string[]> = {
   T10: ["8523"],
   T11: ["8525"],
   T12: ["8536", "8537", "8548", "8414", "8447"],
+  T13: ["8458", "8004", "8548"],
 };
 
 export function ercsOf(check: GenesisCheck): string[] {
@@ -112,7 +119,7 @@ export function loadGenesisEvidence(path: string): GenesisEvidenceFile {
   return e;
 }
 
-const REFUSAL_TOKEN = /(refused|denied)$|^stranger$|^wrong|^early$|^outside$|^otherRole$|^swarmOnly$|^ineligible|^enforced$|^cannot/i;
+const REFUSAL_TOKEN = /(refused|denied)$|^stranger$|^wrong|^early$|^outside$|^otherRole$|^swarmOnly$|^ineligible|^enforced$|^cannot|^planted$/i;
 
 /**
  * A refusal case: the check establishes that something is refused (a revert, a policy saying no, a key that no longer

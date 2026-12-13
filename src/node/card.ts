@@ -9,6 +9,7 @@ import { anchors, cellChannelId, marketFact, marketOf } from "./flows.js";
 import { readPolicy, readState } from "./meditation.js";
 import { FOGA_COVENANTS } from "./propagation.js";
 import { latestCloseReference, streamFact } from "./ledger.js";
+import { namedFact, writtenChains } from "./income.js";
 import type { Node } from "./node.js";
 import { PACKAGE_NAME } from "../util/version.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
@@ -82,8 +83,15 @@ export interface CellCard {
    */
   confidential: { ledger: string; profileId: string | null; evaluationClass: string | null; confidentialityClaimed: false; acts: { executed: number; reexecuted: number; attested: number; refused: number }; status: string } | null;
   /**
+   * ERC-8458 income statements (3.2.0), a conditional capability, three things apart: whether the world carries
+   * statements (an ERC-8004 Reputation Registry), which of the cell's roles are on, and what the cell did — the writer its
+   * account last named and the chains it wrote. Whether statements about the cell exist, and what they say, is a read
+   * (income_status, income_read); none is no data, never zero income. Null on a world without an ERC-8004 identity registry.
+   */
+  income: { world: boolean; roles: { reader: boolean; writer: boolean }; namedWriter: string | null; written: number; status: string } | null;
+  /**
    * Three facts, each judged by its own authority and none derived from another (2.1.0): the specification the cell
-   * operates under (the ERC-8468 binding registry), the program's integration of the twenty covenants (its genesis and
+   * operates under (the ERC-8468 binding registry), the program's integration of the twenty-one covenants (its genesis and
    * the doctor's layer 5, not this cell), and the cell's completeness (computed by the ERC-8523 registry under a policy:
    * the cell's own, or any consumer's).
    */
@@ -136,6 +144,7 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     geo: geoOf(node),
     inference: inferenceOf(node),
     confidential: confidentialOf(node),
+    income: incomeOf(node),
     facts: factsOf(node, o.version),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
   };
@@ -147,10 +156,25 @@ function factsOf(node: Node, version: string): CellCard["facts"] {
   const c = completenessOf(node);
   return {
     specification: `FOGA-Cell-v${under}${id.adopted && id.adopted.version > id.safety.version ? ` adopted by the runtime (binding ${id.adopted.bindingId.slice(0, 10)}…; the account enforces v${id.safety.version})` : " bound by the account"} — the ERC-8468 binding registry judges it (spec_status)${under < FOGA_CELL_SPEC_VERSION ? `; this program is v${FOGA_CELL_SPEC_VERSION} (foga cell adopt)` : ""}`,
-    integration: `the program's integration of the twenty covenants is judged by its genesis (T0-T12) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
+    integration: `the program's integration of the twenty-one covenants is judged by its genesis (T0-T13) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
     completeness: c?.self ? `the cell's own view: ${formatEvaluation(c.self)}; an independent view is any consumer's policy (accf_status --policy <id>) — adopting a specification does not make a cell complete` : "not assessed yet: the ERC-8523 registry computes it under a policy (accf_status)",
     books: booksFact(node),
   };
+}
+
+function incomeOf(node: Node): CellCard["income"] {
+  if (!node.world.has("identity8004")) return null;
+  const world = node.kernel.income.available;
+  const roles = { reader: node.config.income.reader.enabled, writer: node.config.income.writer.enabled };
+  const named = namedFact(node);
+  const written = writtenChains(node);
+  const parts = [world ? "the world carries statements (its ERC-8004 Reputation Registry)" : "the world carries no statements (no ERC-8004 Reputation Registry): the capability does not apply, and the cell is no less complete for it"];
+  if (world) {
+    parts.push(`reader ${roles.reader ? "on" : "off"}, writer ${roles.writer ? "on" : "off"}`);
+    parts.push(named?.writer ? `my owner names ${named.writer} as my preferred writer (a preference, not a certification)` : "my owner names no writer");
+    if (written.length) parts.push(`I wrote statements about ${written.length} agent(s)`);
+  }
+  return { world, roles, namedWriter: named?.writer ?? null, written: written.length, status: `${parts.join("; ")}; whether statements about me exist is a read (income_status) — none is no data, never zero income` };
 }
 
 function confidentialOf(node: Node): CellCard["confidential"] {
@@ -294,6 +318,7 @@ export function formatCard(c: CellCard): string {
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
   if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"}${s.authorization?.revoked ? ", authorization revoked" : ""})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
   if (c.confidential) lines.push(`  confidential ERC-8525: ${c.confidential.profileId ? `the test-only profile ${c.confidential.profileId.slice(0, 12)}… (it protects nothing; nothing is claimed confidential); ${c.confidential.acts.executed} operation(s) carried out, ${c.confidential.acts.attested} release(s) attested` : "no profile declared"} — confidential_status says what it did`);
+  if (c.income?.world) lines.push(`  income    ERC-8458: ${c.income.namedWriter ? `my preferred writer is ${c.income.namedWriter} (not a certification)` : "no writer named"}${c.income.written ? `; I wrote statements about ${c.income.written} agent(s)` : ""} — read me light or full (income_read); no statement is no data, never zero`);
   if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
   // the completeness fact up to its pointer at other views (the evaluation itself may hold a "; open: n" in its parentheses)
   lines.push(`  facts     specification: ${c.facts.specification.split(" — ")[0]} · integration: judged by the program's genesis and doctor · completeness: ${c.facts.completeness.split("; an independent view")[0]}`);

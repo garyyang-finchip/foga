@@ -6,9 +6,9 @@ import { canonicalHash, DEFAULT_POLICY, jcsOfDocument, loadChart, merkleProof, m
 
 /**
  * ERC-8548 offline: src/core/atb-resolve.ts, FOGA's port of the reference resolver, against the ERC's acceptance vectors
- * (test/fixtures/atb/SOURCE.md): for each of the fourteen cases of revision 1, every posting's struct and hash, every
- * close's roots, totals, lot table, period-close document, documentHash and close hash, byte for byte, and the reader's
- * status of the closes at the times the vectors name.
+ * (test/fixtures/atb/SOURCE.md): for each of the fifteen cases of revision 2, every posting's struct and hash, every
+ * close's roots, totals, lot table, period-close document, documentHash and close hash, byte for byte, the authorization
+ * the registry records for each close, and the reader's status of the closes at the times the vectors name.
  */
 const FIX = join("test", "fixtures", "atb");
 const rd = <T = any>(p: string): T => JSON.parse(readFileSync(join(FIX, p), "utf8")) as T;
@@ -48,7 +48,7 @@ test("the ATB Merkle root and proofs of the vectors", () => {
 
 const cases = readdirSync(join(FIX, "vectors", "cases")).filter((f) => f.endsWith(".journal.json")).sort();
 
-test("fourteen acceptance cases", () => assert.equal(cases.length, 14));
+test("fifteen acceptance cases", () => assert.equal(cases.length, 15));
 
 for (const file of cases) {
   const name = file.replace(/\.journal\.json$/, "");
@@ -85,6 +85,7 @@ for (const file of cases) {
       assert.equal(c.closeHash, e.closeHash, `${at}: closeHash`);
       assert.equal(c.lots.root, e.lotTableRoot, `${at}: lotTableRoot`);
       assert.equal(c.closedAt ?? null, e.closedAt ?? null, `${at}: closedAt`);
+      assert.equal(c.authorizationVerified, e.authorizationVerified, `${at}: authorizationVerified`);
     });
     for (const snap of expected.statusTimeline ?? []) assert.deepEqual(res.statusesAt(snap.at), snap.statuses, `${name}: statuses at ${snap.at}`);
   });

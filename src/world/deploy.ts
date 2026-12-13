@@ -91,7 +91,7 @@ export function attachWorld(cfg: WorldConfig, bundle: Bundle | null): WorldFile 
     world.contracts[id] = attachedEntry(c, id, bundle);
     world.steps.push({ id, status: "attached", note: c.note });
   }
-  world.contracts["identity8004"] = { address: normalizeAddress(cfg.identity8004.address, "identity8004"), note: cfg.identity8004.note ?? "official ERC-8004 Identity Registry" };
+  world.contracts["identity8004"] = { address: normalizeAddress(cfg.identity8004.address, "identity8004"), ...(cfg.identity8004.implementation ? { implementation: cfg.identity8004.implementation } : {}), note: cfg.identity8004.note ?? "official ERC-8004 Identity Registry" };
   world.identity8004.address = world.contracts["identity8004"].address;
   if (cfg.expectations) {
     world.wiring.expectations = Object.fromEntries(
@@ -242,7 +242,7 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
     const skip = step.skip?.(ctx);
     if (skip) {
       if (step.id === "identity8004" && cfg.identity8004.mode === "address") {
-        world.contracts[step.id] = { address: cfg.identity8004.address, note: cfg.identity8004.note ?? "existing ERC-8004 Identity Registry" };
+        world.contracts[step.id] = { address: cfg.identity8004.address, ...(cfg.identity8004.implementation ? { implementation: cfg.identity8004.implementation } : {}), note: cfg.identity8004.note ?? "existing ERC-8004 Identity Registry" };
         world.identity8004 = { mode: "address", address: cfg.identity8004.address, note: cfg.identity8004.note };
       }
       // a resumed file already carries the skip from the run that recorded it
@@ -302,8 +302,9 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
       const target = world.contracts[call.stepId];
       const step = stepById.get(call.stepId);
       if (!target || !step) throw new Error(`wiring ${wire.id}: unknown step ${call.stepId}`);
-      // the target as the world reads it: a contract an earlier build attached keeps the ABI of its generation
-      const art = artifactAt(bundle, target.bundleKey ?? step.bundleKey, target.lock) ?? getContract(bundle, step.bundleKey);
+      // the target as the world reads it: a contract an earlier build attached keeps the ABI of its generation; a proxy is
+      // called with the ABI the call names
+      const art = call.as ? getContract(bundle, call.as) : (artifactAt(bundle, target.bundleKey ?? step.bundleKey, target.lock) ?? getContract(bundle, step.bundleKey));
       const c = new Contract(target.address, art.abi, wallet);
       const tx = await c.getFunction(call.fn)(...call.args);
       const receipt = await tx.wait();
@@ -312,6 +313,11 @@ export async function deployWorld(opts: DeployOptions): Promise<{ world: WorldFi
     }
     world.wiring[wire.id] = { txHashes: hashes };
     world.steps.push({ id: wire.id, status: "wired", txHash: hashes[hashes.length - 1] });
+    // 3.2.0: the proxy names the implementation it now delegates to
+    if (wire.id === "8004/upgradeReputation") {
+      const impl = world.contracts["8004/ReputationRegistryUpgradeable"];
+      world.contracts["reputation8004"].implementation = { address: impl.address, bundleKey: impl.bundleKey! };
+    }
     writeJson(outPath, world);
   }
 

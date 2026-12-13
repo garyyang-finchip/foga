@@ -11,6 +11,11 @@ import type { Bundle, BundleContract, BundleSource, CompilerSettings, ContractKi
 interface StageCopy {
   from: string;
   to: string;
+  /**
+   * A library the staged contracts import (3.2.0: OpenZeppelin for the ERC-8004 registries, at the paths Hardhat
+   * names its npm packages): compiled with them, never kept in the bundle.
+   */
+  lib?: boolean;
 }
 interface RepoProfile {
   repo: string;
@@ -18,8 +23,16 @@ interface RepoProfile {
   mode: "native" | "staged";
   solc: string;
   contractsRoot: string;
+  /**
+   * Native mode: the Foundry project's folder inside the repository when it is not the root (3.2.0: ERC-8458's
+   * reference implementation, a project of its own in ethereum/ERCs under assets/erc-8458); `contractsRoot` is then
+   * relative to it.
+   */
+  project?: string;
   stage?: {
     copy: StageCopy[];
+    /** The staged project's `src` (default `.`): only the files under it are compilation roots, the rest are reached by import. */
+    src?: string;
     settings: { optimizer: boolean; runs: number; viaIr: boolean; evmVersion: string; bytecodeHash: string };
     mirrors: string;
   };
@@ -96,7 +109,7 @@ function writeStagedProject(profile: RepoProfile, repoDir: string, stageDir: str
   const s = profile.stage.settings;
   const toml = [
     "[profile.default]",
-    'src = "."',
+    `src = "${profile.stage.src ?? "."}"`,
     'out = "out"',
     "libs = []",
     'test = "__no_tests__"',
@@ -171,6 +184,8 @@ function extractArtifacts(opts: {
   mode: "native" | "staged" | "local";
   contractsRoot: string;
   stageCopies?: StageCopy[];
+  /** Native mode: the project's folder in the repository, prefixed to the recorded upstream paths. */
+  project?: string;
 }): Extracted {
   const contracts: BundleContract[] = [];
   const solcVersions = new Set<string>();
@@ -190,7 +205,9 @@ function extractArtifacts(opts: {
     let upstreamPath = norm;
     if (opts.mode === "native" || opts.mode === "local") {
       if (!norm.startsWith(opts.contractsRoot.replace(/\/$/, "") + "/")) continue;
+      if (opts.project) upstreamPath = `${opts.project.replace(/\/$/, "")}/${norm}`;
     } else {
+      if ((opts.stageCopies ?? []).some((c) => c.lib && norm.startsWith(c.to.replace(/\/$/, "") + "/"))) continue;
       const copy = (opts.stageCopies ?? []).find((c) => c.to !== "." && norm.startsWith(c.to.replace(/\/$/, "")));
       upstreamPath = copy ? join(copy.from, norm.slice(copy.to.length)).replace(/\\/g, "/") : `${opts.contractsRoot}/${norm}`;
     }
@@ -335,6 +352,7 @@ export async function buildBundle(opts: BuildOptions = {}): Promise<{ bundle: Bu
       writeStagedProject(profile, repoDir, projectDir);
       forgeBuild(projectDir, outDir, [], solcPath);
     } else {
+      if (profile.project) projectDir = join(repoDir, profile.project);
       forgeBuild(projectDir, outDir, [...profiles.foundry.skip, ...(profile.skip ?? [])], solcPath);
     }
     const ex = extractArtifacts({
@@ -344,6 +362,7 @@ export async function buildBundle(opts: BuildOptions = {}): Promise<{ bundle: Bu
       mode: profile.mode,
       contractsRoot: profile.contractsRoot,
       stageCopies: profile.stage?.copy,
+      project: profile.project,
     });
     for (const v of ex.solcVersions) solcUsed[v.split("+")[0]] = v;
     for (const c of ex.contracts) contracts[c.key] = c;
@@ -354,7 +373,7 @@ export async function buildBundle(opts: BuildOptions = {}): Promise<{ bundle: Bu
       repo: profile.repo,
       url: lockEntry.url,
       commit: lockEntry.commit,
-      contractsRoot: profile.contractsRoot,
+      contractsRoot: profile.project ? `${profile.project.replace(/\/$/, "")}/${profile.contractsRoot}` : profile.contractsRoot,
       mode: profile.mode,
       upstreamToolchain: lockEntry.upstreamToolchain,
       solc: profile.solc,

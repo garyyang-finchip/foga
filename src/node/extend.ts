@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
-import { getAddress } from "ethers";
+import { getAddress, id as id_ } from "ethers";
 import { AAF, AAF_INTERFACE_IDS } from "../core/aaf.js";
 import { ACCF, ACCF_INTERFACE_IDS } from "../core/accf.js";
 import { AIFP, AIFP_INTERFACE_IDS } from "../core/aifp.js";
@@ -33,6 +33,13 @@ export interface ExtensionContract {
   interfaceId: string | null;
   /** A contract the packaged world may lack and the extension still works without (deployed later by the maintainer). */
   optional?: boolean;
+  /**
+   * An address given by hand (`--registry`) is written without a bundle key or lock: an instance the maintainer did not
+   * verify is read through the ERC's own interface and its code is not compared with the bundle's (3.2.0, ERC-8004).
+   */
+  abiOnly?: boolean;
+  /** A view whose answer, checked over an RPC when one is at hand, must be the address of another world contract (the registry it is bound to). */
+  boundTo?: { signature: string; ref: string };
 }
 
 export interface Extension {
@@ -42,6 +49,8 @@ export interface Extension {
   single: string | null;
   /** Whether the chain's bootstrapped flows (paradigms, market) are copied from the packaged world. */
   flows: boolean;
+  /** World contracts the extension needs before it applies. */
+  requires?: string[];
 }
 
 export const EXTENSIONS: Record<string, Extension> = {
@@ -140,6 +149,19 @@ export const EXTENSIONS: Record<string, Extension> = {
       { id: COEV.view, bundleKey: "agent-coevolution:ViewModule", interfaceId: null },
     ],
   },
+  // 3.2.0: ERC-8458 has no registry of its own — its statements are entries of the ERC-8004 Reputation Registry bound to
+  // the world's identity registry; the verifier is an optional, stateless helper. Nothing is sent: the roles are the
+  // configuration's (income.reader, income.writer) and the owner's naming of a writer is an act of its own
+  "8458": {
+    title: "ERC-8458 Agent Income Statements",
+    single: "reputation8004",
+    flows: false,
+    requires: ["identity8004"],
+    contracts: [
+      { id: "reputation8004", bundleKey: "erc-8004-contracts:ERC1967Proxy", interfaceId: null, abiOnly: true, boundTo: { signature: "getIdentityRegistry()", ref: "identity8004" } },
+      { id: "8458/IncomeStatementVerifier", bundleKey: "agent-income-statements:IncomeStatementVerifier", interfaceId: "0xcc3df75f", optional: true },
+    ],
+  },
   "8548": {
     title: "ERC-8548 Agent Trial Balance",
     single: null,
@@ -190,6 +212,7 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
   const world = readJson<WorldFile>(o.worldPath);
   if (world.schema !== "foga.world/1") throw new Error(`${o.worldPath} is not a world file (foga.world/1)`);
   if (o.address && !ext.single) throw new Error(`${ext.title} is several contracts; --registry names one. Extend from the packaged world of the chain, or add the entries to ${o.worldPath} by hand.`);
+  for (const r of ext.requires ?? []) if (!world.contracts[r]) throw new Error(`${ext.title} needs the world's ${r}; ${o.worldPath} has none, and nothing was changed`);
 
   // the address book: given (one registry), a world file given (--from), or the packaged world of the same chain
   const chain = chainById(world.chainId);
@@ -206,6 +229,10 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
       continue;
     }
     if (o.address && c.id === ext.single) {
+      if (c.abiOnly) {
+        entries[c.id] = { address: normalizeAddress(o.address, c.id), note: `${ext.title}; attached by foga cell extend from the address given, read through the ERC's interface (its code is not compared with the bundle's)` };
+        continue;
+      }
       // an address given is read as the bundle's revision unless the RPC check below finds an earlier one
       const lock = loadBundle().lockedAt;
       entries[c.id] = { address: normalizeAddress(o.address, c.id), bundleKey: c.bundleKey, ...(lock ? { lock } : {}), note: `${ext.title}; attached by foga cell extend from the address given` };
@@ -238,6 +265,13 @@ export async function extendWorld(o: ExtendWorldOptions): Promise<ExtendWorldRes
         const code = await provider.getCode(e.address);
         if (code === "0x") throw new Error(`no contract at ${e.address} (${id}) on chain ${world.chainId}`);
         const spec = ext.contracts.find((c) => c.id === id);
+        if (spec?.boundTo) {
+          const want = entries[spec.boundTo.ref]?.address ?? world.contracts[spec.boundTo.ref]?.address;
+          const answer = await provider.call({ to: e.address, data: id_(spec.boundTo.signature).slice(0, 10) }).catch(() => "0x");
+          const got = answer.length >= 66 ? getAddress("0x" + answer.slice(26, 66)) : null;
+          if (!want || !got || getAddress(want) !== got) throw new Error(`${e.address} (${id}) answers ${spec.boundTo.signature} with ${got ?? "nothing"}; the world's ${spec.boundTo.ref} is ${want ?? "absent"}: not the ${id} of this world`);
+          log(`  extend: ${id} at ${e.address} is bound to the world's ${spec.boundTo.ref} (${got})`);
+        }
         if (!spec?.interfaceId) continue;
         const repo = spec.bundleKey.split(":")[0];
         const iid = interfaceIdAt(bundle, repo, spec.interfaceId, e.lock);

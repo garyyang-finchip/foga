@@ -50,7 +50,7 @@ export async function t12(g: Genesis): Promise<void> {
     "str.pool.ranked", "str.placement.delivered", "str.members.active", "str.coverage.met", "str.authorizedFor", "str.authorizedFor.outside", "str.lapse.cured", "coev.session.bound",
     "coev.seed.early", "coev.seed.wrongSalt", "coev.seed.revealed", "coev.seed.forfeited", "coev.intake.early", "coev.closure.open", "coev.crossover", "coev.mutation", "coev.intake.filed", "coev.closure.satisfied",
     "coev.selection.standing", "coev.gate.refused", "coev.gate.passed", "tender.policy.swarmOnly", "tender.accepted", "coev.outcome.reported", "swarm12.distributed", "tender.policy.member",
-    "tender.policy.stranger", "tender.policy.otherRole", "atb.reconciled", "atb.close.hash", "atb.close.stranger", "atb.recompute.consistent", "atb.reference", "atb.rotation.oldRefused", "atb.rotation.newCloses", "atb.rotation.restored",
+    "tender.policy.stranger", "tender.policy.otherRole", "atb.reconciled", "atb.close.hash", "atb.close.stranger", "atb.recompute.consistent", "atb.authorization.recorded", "atb.reference", "atb.rotation.oldRefused", "atb.rotation.newCloses", "atb.rotation.restored",
   ];
   if (!k.str.available || !k.coev.available || !k.books.available) {
     for (const n of names) g.skipped("T12", n, "the world has no ERC-8536 recruitment, ERC-8537 coevolution or ERC-8548 registry");
@@ -500,11 +500,17 @@ export async function t12(g: Genesis): Promise<void> {
   const replayed = resolveCellJournal(published);
   const recomputed = replayed.closes.find((x) => x.periodIndex === 1)!;
   const onchainLatest = await books.latestClose(streamId, 1);
-  const report = recomputationReport({ chainId, reviewer: C.address, close: recomputed, onchainCloseHash: onchainLatest, journalURI: "A-prime's published journal (genesis: carried in the evidence)" });
+  // ERC-8548 revision 2 (3.2.0): the authorization the registry recorded for the close, taken from the close itself
+  const recorded = await books.closeOf(onchainLatest);
+  const report = recomputationReport({ chainId, reviewer: C.address, close: recomputed, onchainCloseHash: onchainLatest, journalURI: "A-prime's published journal (genesis: carried in the evidence)", recordedAuthorization: recorded.authorizationVerified });
   await C.execute("T12.C.atb.review", books.registryAddress, books.encodeReview(reviewInputOf(report, dataUriJcs(report))));
   const reviews = await books.reviews(onchainLatest);
   g.check("T12", "atb.recompute.consistent", recomputed.closeHash === onchainLatest && reviews.some((r) => getAddress(r.reviewer) === getAddress(C.address) && r.kind === 2 && r.conclusion === 1), `C replayed A-prime's published journal under stream ${streamId} (the posting hashes include it): close hash ${recomputed.closeHash.slice(0, 10)}… = the registry's; C's account recorded a Recomputation review, Consistent`);
-  const reference = closeReference({ chainId, registry: books.registryAddress, ctx, close: { closeHash: onchainLatest, periodIndex: 1, version: 1, periodStart: p1.start, periodEnd: p1.end } });
+  if (books.checksAuthorizationAtClose) {
+    const basis = (recomputed.document.authorization as { basis?: string }).basis;
+    g.check("T12", "atb.authorization.recorded", recorded.authorizationVerified === true && basis === "verified-onchain", `revision 2: the registry re-checked the account as the unit's Definition Controller when it recorded the close (authorizationVerified ${recorded.authorizationVerified}), and the document states ${basis}`);
+  } else g.skipped("T12", "atb.authorization.recorded", "the world's ATB registry is of a revision before 2: it checks the authorization at opening only");
+  const reference = closeReference({ chainId, registry: books.registryAddress, ctx, close: { closeHash: onchainLatest, periodIndex: 1, version: 1, periodStart: p1.start, periodEnd: p1.end }, registryRevision2: books.checksAuthorizationAtClose });
   k.setFact("T12.atb.reference", reference);
   g.check("T12", "atb.reference", reference.closeHash === onchainLatest && (reference.policy as { policyId: string }).policyId === FOGA_POLICY_ID, `the close as the cell's economics report cites it (D5): chain ${chainId}, registry, unit ${unitId} v${unitVersion}, stream ${streamId}, period 1 v1, FOGA's policy, ERC-8548 at the locked revision`);
 

@@ -34,5 +34,11 @@
       "IAIFPSubjectSet": "0x1d1a696d",
       "IAIFPEventAnchor": "0x62b24396"
     }
+  },
+  "agent-income-statements": {
+    "source": "ERCS/erc-8458.md (Test Cases, \"The verifier\": supportsInterface returns true for 0xcc3df75f, the interface identifier of IIncomeStatementVerifier)",
+    "ids": {
+      "IIncomeStatementVerifier": "0xcc3df75f"
+    }
   }
 }

@@ -18,6 +18,7 @@ import { Swarms } from "../core/swarm.js";
 import { Recruitment } from "../core/str.js";
 import { Coevolution, COEV_INTERFACE_KEY } from "../core/coevolution.js";
 import { Books } from "../core/ledger.js";
+import { Income } from "../core/income-world.js";
 import { Tenders } from "../core/tenders.js";
 import { Units } from "../core/units.js";
 import { World } from "../core/world.js";
@@ -80,6 +81,8 @@ export class Kernel {
   readonly coev: Coevolution;
   /** ERC-8548 books (the registry and the journal); `books.available` says whether this world has the registry (3.0.0). */
   readonly books: Books;
+  /** ERC-8458 income statements (the ERC-8004 Reputation Registry, the optional verifier); `income.available` says whether this world has the registry (3.2.0). */
+  readonly income: Income;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -118,6 +121,7 @@ export class Kernel {
     this.str = new Recruitment(world);
     this.coev = new Coevolution(world);
     this.books = new Books(world);
+    this.income = new Income(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;
       try {
@@ -135,6 +139,12 @@ export class Kernel {
       }
     }
     this.tx.decoder.add(new Interface(ERC8004_ABI), "erc8004");
+    try {
+      // 3.2.0: the stub's ERC-721 errors (ERC721NonexistentToken, ERC721InsufficientApproval, …), the official registry's too
+      this.tx.decoder.add(world.ifaceOf("foga:Identity8004Stub"), "foga:Identity8004Stub");
+    } catch {
+      /* not in this bundle */
+    }
   }
 
   static async open(opts: KernelOptions): Promise<Kernel> {

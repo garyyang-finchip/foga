@@ -21,6 +21,8 @@ export interface WiringCheck {
   expectRef?: string;
   expectParam?: (world: WorldFile) => unknown;
   label?: string;
+  /** The bundle key whose ABI encodes the call when the subject is a proxy (3.2.0: the official Reputation Registry). */
+  as?: string;
 }
 
 function kind(world: WorldFile, name: string): unknown[] | null {
@@ -107,10 +109,21 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: COEV.registry, fn: "statementModule", expectRef: COEV.statement },
   { subject: COEV.registry, fn: "viewModule", expectRef: COEV.view },
   { subject: ATB.journal, fn: "registry", expectRef: ATB.registry },
+  // 3.2.0: the ERC-8004 Reputation Registry (a proxy) is bound to the world's identity registry: the registry ERC-8458's
+  // statements are about and the one it asks to refuse self-feedback
+  { subject: "reputation8004", fn: "getIdentityRegistry", expectRef: "identity8004", as: "erc-8004-contracts:ReputationRegistryUpgradeable" },
 ];
 
+/** 3.2.0: the ABI a check or readout of `subject` is encoded with: the one it names, else the entry's own. */
+export const REPUTATION_ABI_KEY = "erc-8004-contracts:ReputationRegistryUpgradeable";
+
+/** The ERC-1967 implementation slot: bytes32(uint256(keccak256("eip1967.proxy.implementation")) - 1). */
+export const IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+
 /** Layer-4 readouts: authority slots worth seeing even when nothing is expected of them. */
-export const READOUTS: { subject: string; fn: string }[] = [
+export const READOUTS: { subject: string; fn: string; as?: string }[] = [
+  { subject: "reputation8004", fn: "getVersion", as: REPUTATION_ABI_KEY },
+  { subject: "reputation8004", fn: "owner", as: REPUTATION_ABI_KEY },
   { subject: "8444/ARDOnchainRegistry", fn: "owner" },
   { subject: "8419/KYABridge8004", fn: "owner" },
   { subject: "8447/AllowlistEligibility", fn: "owner" },

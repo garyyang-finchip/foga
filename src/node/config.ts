@@ -501,6 +501,46 @@ export const LedgerSchema = z.object({
   periodSeconds: z.number().int().min(60).default(30 * 86_400),
   /** Where the books' documents live (the descriptor, the authorization, the journal, the close documents, the reviews made), relative to the configuration's directory. */
   dir: z.string().default("ledger"),
+  /**
+   * ERC-20 assets the stream names when it opens (3.2.0, policy @4): their transfers into and out of the account are kept
+   * as quantities (no price is read, never income), reconciled to the account's balance of each and cited against the
+   * ERC-8458 statements about the cell's agent. Fixed when the stream opens; a stream opened earlier keeps none.
+   */
+  assets: z.array(z.string().regex(/^0x[0-9a-fA-F]{40}$/)).default([]),
+});
+
+/**
+ * ERC-8458 income statements (3.2.0, docs/income.md): three roles, configured and enabled apart (as 3.2.0's review asked).
+ * The writer writes statements about other agents through the account (off until the owner enables it here and opens
+ * the operator's pair: `scope_complete --groups income-writer`); the reader reads statements about any agent, the cell's
+ * own included; naming the writer readers read first, and the agent's wallet, are the owner's acts (no setting: an act).
+ */
+export const IncomeSchema = z.object({
+  writer: z
+    .object({
+      /** Write statements at all: off by default, whatever the operator's allow-list holds. */
+      enabled: z.boolean().default(false),
+      /** The window's last block is this many blocks before the head on a public chain (a statement's window should end at final blocks); a local chain writes to the head. */
+      confirmations: z.number().int().min(0).default(64),
+      /** The leaves a statement carries in full (the ERC's RECOMMENDED 5; at most 16, dropped oldest first to keep the file within 4 KB). */
+      anchors: z.number().int().min(0).max(16).default(5),
+    })
+    .prefault({}),
+  reader: z
+    .object({
+      /** Read statements (public reads; a node that does not read answers no income read). */
+      enabled: z.boolean().default(true),
+      /** The ERC-20 assets this reader counts (a reader MUST decide which; any other asset is reported as not counted). Empty: the asset a read names is counted for that read. */
+      assets: z.array(address).default([]),
+      /** Writers read besides the one the agent names, when it names none. */
+      writers: z.array(address).default([]),
+      /** The bounds of one read (a reader SHOULD bound what it reads): writers per read, entries per writer. */
+      maxWriters: z.number().int().min(1).max(64).default(8),
+      maxEntries: z.number().int().min(1).max(4096).default(256),
+      /** The first block a read searches for entries (the Reputation Registry's deployment, when known); default 0. */
+      fromBlock: z.number().int().min(0).optional(),
+    })
+    .prefault({}),
 });
 
 /**
@@ -547,6 +587,8 @@ export const CellConfigSchema = z.object({
   ledger: LedgerSchema.prefault({}),
   /** ERC-8536 and ERC-8537 (3.0.0): the cell's part in recruitments and coevolution sessions, and its published material. */
   coevolution: CoevolutionSchema.prefault({}),
+  /** ERC-8458 (3.2.0): the writer, reader and owner roles of income statements. */
+  income: IncomeSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

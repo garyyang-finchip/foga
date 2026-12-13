@@ -55,13 +55,16 @@ export class World {
    * The covenants this world has contracts for, as ERC ids ("ERC-8414"), read off the contract keys ("8414/TaskToken";
    * "identity8004/…" is the ERC-8004 registry). Data, not a constant: a world that attaches an eleventh covenant under
    * a new key advertises it here with no code change (docs/extending.md), and a world that lacks one does not claim it.
+   * ERC-8458 has no registry of its own: its statements are entries of the ERC-8004 Reputation Registry, so a world with
+   * one carries it (its verifier is optional; 3.2.0).
    */
   covenants(): string[] {
     const ids = new Set<string>();
     for (const key of [...Object.keys(this.file.contracts), ...this.dynamic.keys()]) {
-      const m = /^(?:identity)?(\d{4,5})$/.exec(key.split("/")[0]);
+      const m = /^(?:identity|reputation)?(\d{4,5})$/.exec(key.split("/")[0]);
       if (m) ids.add(`ERC-${m[1]}`);
     }
+    if (this.has("reputation8004")) ids.add("ERC-8458");
     return [...ids].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
   }
 

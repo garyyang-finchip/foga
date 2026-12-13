@@ -3,8 +3,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BASE_CHART_V1 } from "../src/core/atb-chart.js";
-import { canonicalHash, loadChart, merkleRoot } from "../src/core/atb-resolve.js";
-import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1, FOGA_POLICY_V1_ID, FOGA_POLICY_V2, FOGA_POLICY_V2_ID, authorizationDocument, carryOverPosting, closeReference, fogaPolicyOf, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, policyIdOfJournal, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
+import { canonicalHash, loadChart, merkleRoot, seriesIdOf } from "../src/core/atb-resolve.js";
+import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1, FOGA_POLICY_V1_ID, FOGA_POLICY_V2, FOGA_POLICY_V2_ID, FOGA_POLICY_V3, FOGA_POLICY_V3_ID, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, authorizationDocument, carryOverPosting, citationFor, closeReference, fogaPolicyOf, gasPosting, incomePosting, journalOf, keepsNamedAssets, namedAsset, nativeDenomination, ownerPosting, periodBounds, periodOf, policyIdOfJournal, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
+import type { IncomeStatement } from "../src/core/income.js";
 import { registerSchema, validate } from "./helpers/json-schema.js";
 
 /**
@@ -109,19 +110,24 @@ function fivePostings() {
 }
 const onePeriod = [{ period: 1, periodEnd: ctx.openedFrom + 86_400, activity: "active" as const }];
 
-test("three policies: a stream keeps the policy it was opened under — 3.0.x's @1 (revision 0's rules), 3.1.0's @2, and @3 from 3.1.1 — each close the hash its release computes", () => {
+test("four policies: a stream keeps the policy it was opened under — 3.0.x's @1 (revision 0's rules), 3.1.0's @2, 3.1.1's @3 and @4 from 3.2.0 — each close the hash its release computes", () => {
   const t = ctx.openedFrom;
   const postings = fivePostings();
   const cite = (c: StreamContext, closeHash: string) => closeReference({ chainId: 31337, registry: "0x0000000000000000000000000000000000008548", ctx: c, close: { closeHash, periodIndex: 1, version: 1, periodStart: t, periodEnd: t + 86_400 } }) as any;
-  // the three documents, content-addressed: the two earlier ones byte for byte as their releases shipped them
-  assert.deepEqual([FOGA_POLICY_V1.id, FOGA_POLICY_V2.id, FOGA_POLICY.id], ["foga:policy:native-accrual@1", "foga:policy:native-accrual@2", "x:foga:policy:native-accrual@3"]);
+  // the four documents, content-addressed: the three earlier ones byte for byte as their releases shipped them
+  assert.deepEqual([FOGA_POLICY_V1.id, FOGA_POLICY_V2.id, FOGA_POLICY_V3.id, FOGA_POLICY.id], ["foga:policy:native-accrual@1", "foga:policy:native-accrual@2", "x:foga:policy:native-accrual@3", "x:foga:policy:native-accrual@4"]);
   assert.equal(FOGA_POLICY_V1_ID, canonicalHash(FOGA_POLICY_V1));
   assert.equal(FOGA_POLICY_V1_ID, "0xe27ffbb43daae9f06e0f5ed3bbc6044d07a0b67d63d6435772234297091792ab", "the policy id of FOGA 3.0.x");
   assert.equal(FOGA_POLICY_V2_ID, "0x1e47ed26811fb577532ab25c09d2ca8ed7dfca507f5e455d7028c56a8cd7d5df", "the policy id of FOGA 3.1.0");
-  assert.equal(FOGA_POLICY_ID, "0x82dec5bc423f8f2b63f81def3b900ef2b7c783b9fa3c377ca24076a547df2a0f");
-  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_ID, "0x" + "00".repeat(32)].map((id) => fogaPolicyOf(id)?.revision), [0, 1, 1, undefined]);
-  assert.equal((FOGA_POLICY.measurement as Record<string, string>).reconciliation, FOGA_POLICY_V1.reconciliation, "@3 states the reconciliation among the measurement statements");
-  assert.ok(!("reconciliation" in FOGA_POLICY));
+  assert.equal(FOGA_POLICY_V3_ID, "0x82dec5bc423f8f2b63f81def3b900ef2b7c783b9fa3c377ca24076a547df2a0f", "the policy id of FOGA 3.1.1");
+  assert.equal(FOGA_POLICY_ID, canonicalHash(FOGA_POLICY));
+  assert.equal(FOGA_POLICY_ID, "0xbf41abb99173e16046fa07d7430324168499f6061d5dab6231ca9f2f5a9adc84", "the policy id of FOGA 3.2.0");
+  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_ID, "0x" + "00".repeat(32)].map((id) => fogaPolicyOf(id)?.revision), [0, 1, 1, 1, undefined]);
+  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_ID].map(keepsNamedAssets), [false, false, false, true], "only @4 keeps named ERC-20 assets");
+  assert.equal((FOGA_POLICY_V3.measurement as Record<string, string>).reconciliation, FOGA_POLICY_V1.reconciliation, "@3 states the reconciliation among the measurement statements");
+  assert.ok((FOGA_POLICY.measurement as Record<string, string>).reconciliation.startsWith(FOGA_POLICY_V1.reconciliation), "@4 keeps @3's reconciliation and adds the named assets'");
+  assert.ok(!("reconciliation" in FOGA_POLICY_V3) && !("reconciliation" in FOGA_POLICY));
+  assert.match((FOGA_POLICY.recognition as Record<string, string>).incomeStatements, /evidence, not income/);
 
   // 3.0.x: the journal names no policy, and the close is the one the published 3.0.2 resolver computes for these postings
   const v1 = { ...ctx, policyId: FOGA_POLICY_V1_ID };
@@ -143,16 +149,28 @@ test("three policies: a stream keeps the policy it was opened under — 3.0.x's 
   assert.equal(r2.closes[0].closeHash, "0xb94401f4c581428dbe7e261b222af4415d0877213dd4cd0e50f7635725fdae06", "the close hash of FOGA 3.1.0");
   assert.deepEqual([cite(v2, "0x01").revision, cite(v2, "0x01").policy.id], ["agent-trial-balance de0c4d1 (revision 1)", FOGA_POLICY_V2.id]);
 
-  // 3.1.1: the journal in the form of the ERC's journal schema (atb, kind, the stream id an integer), @3, revision 1
+  // 3.1.1: the journal in the form of the ERC's journal schema (atb, kind, the stream id an integer), @3, revision 1 — the
+  // close 3.1.1 computed, recomputed to the same hash by 3.2.0's resolver (ERC-8548 revision 2)
+  const v3 = { ...ctx, policyId: FOGA_POLICY_V3_ID };
+  const at3 = journalOf(v3, postings, onePeriod);
+  assert.deepEqual([(at3 as any).atb, (at3 as any).kind, at3.stream.streamId, at3.stream.policy], ["1.0", "journal", 7, FOGA_POLICY_V3.id]);
+  assert.equal(policyIdOfJournal(at3), FOGA_POLICY_V3_ID);
+  const r3 = resolveCellJournal(at3);
+  assert.deepEqual(r3.violations, []);
+  assert.equal(r3.closes[0].closeHash, "0x3da52166083b4a4d0fa0fda390bb59e69394d41eccf544b6fd5c627d0b0b76c5", "the close hash of FOGA 3.1.1");
+  assert.deepEqual(Object.keys(at3.series), ["native"], "a stream under @3 names no asset");
+
+  // 3.2.0: @4, the same form; with no asset named, the native books alone, under their own policy id
   const cur = journalOf(ctx, postings, onePeriod);
   assert.deepEqual([(cur as any).atb, (cur as any).kind, cur.stream.streamId, cur.stream.policy], ["1.0", "journal", 7, FOGA_POLICY.id]);
   assert.equal(policyIdOfJournal(cur), FOGA_POLICY_ID);
-  const r3 = resolveCellJournal(cur);
-  assert.deepEqual(r3.violations, []);
-  assert.equal((r3.closes[0].document.stream as any).policyId, FOGA_POLICY_ID);
-  assert.equal((r3.closes[0].document.roots as any).lotTableRoot, merkleRoot([]), "no account is measured by lots");
-  assert.equal(new Set([r0, r2, r3].map((r) => r.closes[0].closeHash)).size, 3, "each policy gives its own close");
-  assert.equal(resolveCellJournal(JSON.parse(JSON.stringify(cur))).closes[0].closeHash, r3.closes[0].closeHash, "the published journal rebuilds it");
+  const r4 = resolveCellJournal(cur);
+  assert.deepEqual(r4.violations, []);
+  assert.equal(r4.closes[0].closeHash, "0xa0def0f1d3320242673a36b32dc7ba872ce6d1c0e4eaca915c8062f86db86889", "the close hash of FOGA 3.2.0");
+  assert.equal((r4.closes[0].document.stream as any).policyId, FOGA_POLICY_ID);
+  assert.equal((r4.closes[0].document.roots as any).lotTableRoot, merkleRoot([]), "no account is measured by lots");
+  assert.equal(new Set([r0, r2, r3, r4].map((r) => r.closes[0].closeHash)).size, 4, "each policy gives its own close");
+  assert.equal(resolveCellJournal(JSON.parse(JSON.stringify(cur))).closes[0].closeHash, r4.closes[0].closeHash, "the published journal rebuilds it");
   assert.deepEqual([cite(ctx, "0x01").revision, cite(ctx, "0x01").policy.id, cite(ctx, "0x01").policy.policyId], ["agent-trial-balance de0c4d1 (revision 1)", FOGA_POLICY.id, FOGA_POLICY_ID]);
   // a stream id beyond what a JSON integer carries exactly is refused, never rounded
   assert.throws(() => journalOf({ ...ctx, streamId: 2n ** 53n }, postings, onePeriod), /JSON integer/);
@@ -164,6 +182,7 @@ test("three policies: a stream keeps the policy it was opened under — 3.0.x's 
   assert.throws(() => streamInput({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, authorizationURI: "data:,a", descriptorURI: "data:,d", policyId: "0x" + "11".repeat(32) }), /not one of FOGA's/);
   assert.equal((streamInput({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, authorizationURI: "data:,a", descriptorURI: "data:,d", policyId: FOGA_POLICY_V1_ID }) as unknown[])[4], FOGA_POLICY_V1_ID, "an opening planned under an earlier policy is sent under it");
   assert.deepEqual([streamDescriptor({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400 }).policyId, streamDescriptor({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, policyId: FOGA_POLICY_V1_ID }).policy], [FOGA_POLICY_ID, FOGA_POLICY_V1.id]);
+  assert.equal("assets" in streamDescriptor({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, policyId: FOGA_POLICY_V3_ID }), false, "a descriptor under @3 names no asset, as 3.1.1 wrote it");
 });
 
 test("FOGA's ledger documents under the ERC's schemas (3.1.1): the policy, the journal, the close, the authorization, the review", () => {
@@ -188,4 +207,67 @@ test("FOGA's ledger documents under the ERC's schemas (3.1.1): the policy, the j
     '$.id: "foga:policy:native-accrual@2" does not match ^(atb|x:[^:]+):policy:[a-z0-9-]+@[0-9]+$',
     "$.reconciliation: not allowed",
   ]);
+});
+
+test("@4: the ERC-20 assets a stream names — quantities in 1400 with no amount, carried in, every transfer once, a receipt cites the named writer's statement, reconciled; never income", () => {
+  const t = ctx.openedFrom;
+  const asset = namedAsset(31337, "0x00000000000000000000000000000000000000F7", 6);
+  assert.deepEqual(asset, { address: "0x00000000000000000000000000000000000000f7", alias: "erc20:0x00000000000000000000000000000000000000f7", identifier: "eip155:31337/erc20:0x00000000000000000000000000000000000000f7", decimals: 6 });
+  const c4: StreamContext = { ...ctx, assets: [asset] };
+  // the descriptor names the asset, fixed at the opening; a policy before @4 names none
+  const d = streamDescriptor({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, assets: [asset] });
+  assert.deepEqual(d.assets, [{ asset: asset.identifier, series: asset.alias, decimals: 6 }]);
+  assert.throws(() => streamDescriptor({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: t, periodSeconds: 86_400, policyId: FOGA_POLICY_V3_ID, assets: [asset] }), /keeps no named asset/);
+  // a statement of the named writer counting the account's receipts in blocks 20-30 (the reader's rule: the window, the
+  // payTo, and from none of zero, payTo and the owner)
+  const st = { asset: asset.address, payTo: account, owner: account, seq: 1n, root: "0x" + "77".repeat(32), window: { fromBlock: 20n, fromLog: 0, toBlock: 30n, toLog: null, toTime: 0n } } as unknown as IncomeStatement;
+  const named = { reputation: "0x0000000000000000000000000000000000008004", agentId: 9n, writer: "0x00000000000000000000000000000000000000e1", statements: [{ s: st, feedbackIndex: 1n }] };
+  const tx = (n: number) => "0x" + n.toString(16).padStart(2, "0").repeat(32);
+  const transfer = (block: number, from: string, value: bigint) => ({ block: BigInt(block), log: 0, tx: tx(block), from, to: account, value });
+  const payer = "0x00000000000000000000000000000000000000c3";
+  const cited = citationFor(named, asset, account, transfer(25, payer, 400n));
+  assert.deepEqual(cited, { reputation: named.reputation, agentId: 9n, writer: named.writer, feedbackIndex: 1n, seq: 1n, root: st.root });
+  assert.equal(citationFor(named, asset, account, transfer(31, payer, 400n)), undefined, "outside the window");
+  assert.equal(citationFor(named, asset, account, transfer(25, "0x0000000000000000000000000000000000000000", 400n)), undefined, "a mint is no payment");
+  assert.equal(citationFor(named, namedAsset(31337, "0x00000000000000000000000000000000000000f8", 6), account, transfer(25, payer, 400n)), undefined, "another asset");
+  const postings = [
+    carryOverPosting({ chainId: 31337, at: t, period: 1, amountWei: 1_000n, block: 10, account }),
+    assetCarryOverPosting({ chainId: 31337, asset, at: t, period: 1, quantity: 1_000_000n, block: 10, account })!,
+    assetTransferPosting({ chainId: 31337, asset, at: t + 50, period: 1, direction: "in", quantity: 400n, tx: tx(25), log: 0, counterparty: `eip155:31337:${payer}`, statement: cited }),
+    assetTransferPosting({ chainId: 31337, asset, at: t + 60, period: 1, direction: "in", quantity: 500n, tx: tx(26), log: 0, counterparty: "eip155:31337:0x0000000000000000000000000000000000000000", settlement: "settle-7-aaaaaaaa" }),
+    assetTransferPosting({ chainId: 31337, asset, at: t + 70, period: 1, direction: "out", quantity: 150n, tx: tx(27), log: 1, counterparty: `eip155:31337:${payer}` }),
+    assetAdjustPosting({ chainId: 31337, asset, ref: "unattributed-asset-1", at: t + 86_399, period: 1, difference: -50n, account, block: 40 })!,
+  ];
+  assert.equal(assetCarryOverPosting({ chainId: 31337, asset, at: t, period: 1, quantity: 0n, block: 10, account }), null, "nothing held, nothing carried in");
+  assert.equal(assetAdjustPosting({ chainId: 31337, asset, ref: "x", at: t, period: 1, difference: 0n, account, block: 1 }), null, "a reconciled asset needs no adjustment");
+  assert.equal(assetQuantityOf(postings, asset), 1_000_000n + 400n + 500n - 150n - 50n);
+  for (const p of postings.slice(1)) {
+    assert.equal((p.amounts ?? []).length, 0, `${p.ref}: no amount`);
+    assert.equal((p.measurement as { status: string }).status, "gap", `${p.ref}: a measurement gap disclosed`);
+  }
+  assert.match(JSON.stringify(postings[2].evidence), /ERC-8458 statement of agent 9 by 0x00000000000000000000000000000000000000e1 \(feedback 1, seq 1, root 0x7777/);
+  assert.match(postings[3].memo!, /task settlement settle-7-aaaaaaaa, which the books record as task income already/);
+  assert.equal((postings[2].dimensions as { transfer: string }).transfer, `${tx(25)}:0`, "recorded once by its transaction and log");
+  const journal = journalOf(c4, postings, onePeriod);
+  assert.deepEqual(journal.series, { native: nativeDenomination(31337), [asset.alias]: asset.identifier });
+  const res = resolveCellJournal(journal);
+  assert.deepEqual(res.violations, []);
+  const close = res.closes[0];
+  const row = close.tables.qrows.find((r) => r.seriesId === seriesIdOf(asset.identifier))!;
+  assert.deepEqual([row.opening, row.inQty, row.outQty, row.adjustQty, row.closing], [0n, 1_000_000n + 400n + 500n, 150n, -50n, 1_000_000n + 400n + 500n - 150n - 50n]);
+  const statements = close.document.statements as any;
+  assert.equal(statements.result.totals.income, "0", "a receipt of a named asset is no income");
+  assert.equal(close.tables.debitTotal, 1_000n, "the only amount is the native carry-in");
+  // the journal, the descriptor's policy and the close under the ERC's schemas
+  const dir = join("test", "fixtures", "atb", "schemas");
+  const schemas: Record<string, unknown> = {};
+  for (const f of readdirSync(dir)) {
+    schemas[f] = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    registerSchema(f, schemas[f]);
+  }
+  const check = (name: string, doc: unknown) => validate(schemas[`${name}.schema.json`], JSON.parse(JSON.stringify(doc)));
+  assert.deepEqual(check("journal", journal), []);
+  assert.deepEqual(check("period-close", close.document), []);
+  assert.deepEqual(check("accounting-policy", FOGA_POLICY), []);
+  assert.deepEqual(check("accounting-policy", FOGA_POLICY_V3), []);
 });
