@@ -133,6 +133,21 @@ export class World {
     return new Interface(this.artifact(bundleKey).abi);
   }
 
+  /**
+   * A bundle contract's ABI as of the generation the world entry `id` was written under (3.1.0): the interface a router
+   * answers through its fallback (ERC-8537's registry) changes with the router's revision, so a world written before
+   * reads and writes it with the interface it deployed.
+   */
+  ifaceAs(bundleKey: string, id: string): Interface {
+    const a = artifactAt(this.bundle, bundleKey, this.lockOf(id)) ?? this.artifact(bundleKey);
+    return new Interface(a.abi);
+  }
+
+  /** Open an address with a bundle contract's ABI as of the generation of the world entry `id` (see ifaceAs). */
+  atAs(bundleKey: string, id: string, address: string, runner?: ContractRunner): Contract {
+    return new Contract(address, this.ifaceAs(bundleKey, id), runner ?? this.provider);
+  }
+
   /** Open a world contract; pass a signer to send transactions. */
   contract(id: string, runner?: ContractRunner): Contract {
     return new Contract(this.address(id), this.abi(id), runner ?? this.provider);

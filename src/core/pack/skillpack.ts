@@ -42,6 +42,24 @@ function validatePath(p: string): void {
   for (const seg of p.split("/")) if (seg === "" || seg === "." || seg === "..") throw new Error(`invalid package path: ${p}`);
 }
 
+/**
+ * The manifest's own rules, checked before anything is built or verified (3.1.0, as skill-token-standard's verifier does
+ * since f359e76, after schemas/manifest.schema.json): an object; schemaVersion, name, skillVersion, summary and entrypoint
+ * present and strings, all but schemaVersion non-empty; skillType and standard strings when present; scopes an array of
+ * strings when present. Other fields, namespaced extensions among them, are allowed.
+ */
+export function checkManifest(manifest: unknown): asserts manifest is SkillManifest {
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) throw new Error("manifest.json must be an object");
+  const m = manifest as Record<string, unknown>;
+  for (const k of ["schemaVersion", "name", "skillVersion", "summary", "entrypoint"]) {
+    if (!(k in m)) throw new Error(`manifest.json lacks required field ${k}`);
+    if (typeof m[k] !== "string") throw new Error(`manifest.${k} must be a string`);
+    if (k !== "schemaVersion" && !m[k]) throw new Error(`manifest.${k} must not be empty`);
+  }
+  for (const k of ["skillType", "standard"]) if (k in m && typeof m[k] !== "string") throw new Error(`manifest.${k} must be a string`);
+  if ("scopes" in m && (!Array.isArray(m.scopes) || m.scopes.some((x) => typeof x !== "string"))) throw new Error("manifest.scopes must be an array of strings");
+}
+
 /** Read a directory into a path -> bytes map (POSIX relative paths, sorted). */
 export function readSkillDir(dir: string): Record<string, Uint8Array> {
   const files: Record<string, Uint8Array> = {};
@@ -81,14 +99,20 @@ export function buildSkillPackage(files: Record<string, Uint8Array>, opts: Build
   let manifestBytes = files["manifest.json"];
   let manifest: SkillManifest;
   if (manifestBytes) {
-    manifest = JSON.parse(Buffer.from(manifestBytes).toString("utf8"));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(Buffer.from(manifestBytes).toString("utf8"));
+    } catch {
+      throw new Error("manifest.json is not valid JSON");
+    }
+    checkManifest(parsed);
+    manifest = parsed as SkillManifest;
   } else {
-    const firstLine = Buffer.from(md).toString("utf8").split("\n")[0].replace(/^#+\s*/, "").trim();
-    manifest = { schemaVersion: "1.0", name: "skill", skillVersion: "0.0.1", summary: firstLine, entrypoint: primaryPath };
+    // the first line of the primary document, or its first non-empty one, so the manifest written passes checkManifest too
+    const lines = Buffer.from(md).toString("utf8").split("\n").map((l) => l.replace(/^#+\s*/, "").trim());
+    const summary = lines[0] || lines.find((l) => l) || primaryPath;
+    manifest = { schemaVersion: "1.0", name: "skill", skillVersion: "0.0.1", summary, entrypoint: primaryPath };
     manifestBytes = new Uint8Array(Buffer.from(JSON.stringify(manifest, null, 2)));
-  }
-  for (const k of ["schemaVersion", "name", "skillVersion", "summary", "entrypoint"]) {
-    if (!(k in manifest)) throw new Error(`manifest.json lacks required field ${k}`);
   }
   const entryPath = manifest.entrypoint;
   validatePath(entryPath);

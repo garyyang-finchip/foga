@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { getAddress } from "ethers";
 import type { CloseSpec, Journal, JournalPosting, ResolvedClose } from "../core/atb-resolve.js";
 import { accountRef, dataUriJcs, keccakJcs } from "../core/canonical.js";
-import { FOGA_POLICY, FOGA_POLICY_ID, authorizationDocument, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext, type UnitBinding } from "../core/ledger.js";
+import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, fogaPolicyOf, policyIdOfJournal, authorizationDocument, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext, type UnitBinding } from "../core/ledger.js";
 import type { Confirmed } from "../kernel/tx.js";
 import type { OpRecord } from "../kernel/store.js";
 import { ensureDir, readJson, writeJson } from "../util/fs.js";
@@ -35,6 +35,8 @@ export interface LedgerStream {
   authorizationHash: string;
   authorizationURI: string;
   descriptorURI: string;
+  /** The policy the stream names (3.1.0); a record without it was opened by 3.0.x, under FOGA_POLICY_V1_ID. */
+  policyId?: string;
   txHash: string | null;
   block: number | null;
   /** The account's native balance at the opening block, carried in by the first period. */
@@ -115,7 +117,7 @@ export function unitBindingOf(s: LedgerStream): UnitBinding {
 }
 
 export function streamContext(node: Node, s: LedgerStream): StreamContext {
-  return { chainId: node.chainId, issuer: getAddress(node.body.address), streamId: BigInt(s.streamId), unit: unitBindingOf(s), openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, authorizationHash: s.authorizationHash };
+  return { chainId: node.chainId, issuer: getAddress(node.body.address), streamId: BigInt(s.streamId), unit: unitBindingOf(s), openedFrom: s.openedFrom, periodSeconds: s.periodSeconds, authorizationHash: s.authorizationHash, policyId: s.policyId ?? FOGA_POLICY_V1_ID };
 }
 
 /** The close specs of every closed period and, when given, of the period about to close: consecutive periods, each with its cutoff. */
@@ -191,6 +193,7 @@ export async function recordStream(node: Node, plan: OpenPlan, uris: { descripto
     authorizationHash: keccakJcs(plan.authorization),
     authorizationURI: uris.authorizationURI,
     descriptorURI: uris.descriptorURI,
+    policyId: FOGA_POLICY_ID,
     txHash: confirmed.txHash,
     block,
     openingBalanceWei: opening === null ? null : opening.toString(),
@@ -462,7 +465,8 @@ export async function reviewPlan(node: Node, o: { journal: Journal; journalURI: 
   const stream = await k.books.stream(streamId).catch(() => null);
   if (!stream || stream.issuer === "0x0000000000000000000000000000000000000000") return none(`stream ${streamId} does not exist in the world's registry`);
   if (getAddress(stream.issuer) === getAddress(node.body.address)) return none(`stream ${streamId} is this cell's own: a cell does not review its own close — a review is a third party's`);
-  if (stream.policyId.toLowerCase() !== FOGA_POLICY_ID.toLowerCase()) return none(`stream ${streamId} is kept under policy ${stream.policyId}, not FOGA's ${FOGA_POLICY_ID}: this node recomputes FOGA's policy alone`);
+  if (!fogaPolicyOf(stream.policyId)) return none(`stream ${streamId} is kept under policy ${stream.policyId}, not one of FOGA's (${FOGA_POLICY_ID}, or ${FOGA_POLICY_V1_ID} of 3.0.x): this node recomputes FOGA's policies alone`);
+  if (policyIdOfJournal(o.journal).toLowerCase() !== stream.policyId.toLowerCase()) return none(`the journal at ${o.journalURI} is resolved under policy ${policyIdOfJournal(o.journal)}, while stream ${streamId} names ${stream.policyId}`);
   const onchain = await k.books.latestClose(streamId, o.period);
   if (/^0x0+$/.test(onchain)) return none(`period ${o.period} of stream ${streamId} has no close`);
   const res = resolveCellJournal(o.journal);
@@ -478,4 +482,4 @@ export function reviewInput(node: Node, report: Record<string, unknown>): { inpu
   return { input: reviewInputOf(report, uri), uri };
 }
 
-export { FOGA_POLICY, FOGA_POLICY_ID, nativeDenomination };
+export { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, nativeDenomination };

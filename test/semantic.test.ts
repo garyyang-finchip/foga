@@ -44,9 +44,9 @@ test("3.0.0: the three covenants of T12 are attributed, and each standard's chec
   assert.deepEqual(ercsOf({ step: "T12", name: "str.members.active", pass: true, detail: "" }).sort(), ["8447", "8536"]);
   assert.deepEqual(ercsOf({ step: "T12", name: "tender.policy.otherRole", pass: true, detail: "" }), ["8414"]);
   assert.deepEqual(ercsOf({ step: "T12", name: "swarm12.distributed", pass: true, detail: "" }), ["8447"]);
-  for (const n of ["str.mandate.stranger", "str.assent.wrongTerms", "coev.seed.early", "str.authorizedFor.outside", "tender.policy.swarmOnly", "tender.policy.otherRole", "atb.rotation.oldRefused", "gov.coordinator.cannotVote", "represent.enforced", "join.ineligible.refused", "A.aaf.denied"]) assert.ok(isRefusalCase({ step: "T12", name: n, pass: true, detail: "" }), n);
+  for (const n of ["str.mandate.stranger", "str.assent.wrongTerms", "coev.seed.early", "coev.intake.early", "str.authorizedFor.outside", "tender.policy.swarmOnly", "tender.policy.otherRole", "atb.rotation.oldRefused", "gov.coordinator.cannotVote", "represent.enforced", "join.ineligible.refused", "A.aaf.denied"]) assert.ok(isRefusalCase({ step: "T12", name: n, pass: true, detail: "" }), n);
   assert.ok(isRefusalCase({ step: "T6", name: "expiry.no.refund", pass: true, detail: "no refund can be enacted on the expired case: CallFailed(Escrow_NotEnactable(0x94)) [execution reverted]" }));
-  for (const n of ["atb.close.hash", "str.placement.delivered", "coev.crossover", "tender.accepted"]) assert.ok(!isRefusalCase({ step: "T12", name: n, pass: true, detail: "ok" }), n);
+  for (const n of ["atb.close.hash", "str.placement.delivered", "coev.crossover", "coev.intake.filed", "tender.accepted"]) assert.ok(!isRefusalCase({ step: "T12", name: n, pass: true, detail: "ok" }), n);
   const v = semanticVerdicts(evidence([
     { step: "T12", name: "atb.close.hash", pass: true, detail: "ok" },
     { step: "T12", name: "atb.close.stranger", pass: true, detail: "C's account closing reverts: NotIssuer" },

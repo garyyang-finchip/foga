@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildSkillPackage, verifySkillPackage } from "../src/core/pack/skillpack.js";
+import { buildSkillPackage, checkManifest, verifySkillPackage } from "../src/core/pack/skillpack.js";
 import { cidString, encode, leafLink } from "../src/core/pack/cbor.js";
 import { jcs } from "../src/core/canonical.js";
 import { repoRoot } from "../src/util/fs.js";
@@ -68,4 +68,38 @@ test("jcs sorts keys, skips undefined and serializes like JSON.stringify", () =>
   assert.equal(jcs({ b: 1, a: [true, null, "x"], c: undefined }), '{"a":[true,null,"x"],"b":1}');
   assert.equal(jcs({ "é": 1, "z": 2, "A": 3 }), '{"A":3,"z":2,"é":1}');
   assert.throws(() => jcs({ n: Number.NaN }));
+});
+
+test("the manifest is checked before a package is built or verified (skill-token-standard f359e76)", () => {
+  const md = new Uint8Array(Buffer.from("# A probe\n\nReads one address.\n"));
+  const good = { schemaVersion: "1.0", name: "probe", skillVersion: "1.0.0", summary: "Reads one address.", entrypoint: "SKILL.md", skillType: "tool", standard: "ERC-8338", scopes: ["read"], "x-extension": { any: 1 } };
+  const files = (m: unknown): Record<string, Uint8Array> => ({ "SKILL.md": md, "manifest.json": new Uint8Array(Buffer.from(typeof m === "string" ? m : JSON.stringify(m))) });
+  const pkg = buildSkillPackage(files(good));
+  assert.deepEqual(verifySkillPackage(files(good), { mdHash: pkg.mdHash, packageHash: pkg.packageHash }), [], "a good manifest, extension fields allowed");
+  const refused = (m: unknown, why: RegExp): void => {
+    assert.throws(() => buildSkillPackage(files(m)), why);
+    const problems = verifySkillPackage(files(m), { mdHash: pkg.mdHash, packageHash: pkg.packageHash });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], why);
+  };
+  for (const k of ["schemaVersion", "name", "skillVersion", "summary", "entrypoint"]) {
+    const { [k]: _, ...missing } = good as Record<string, unknown>;
+    refused(missing, new RegExp(`lacks required field ${k}`));
+    refused({ ...good, [k]: 1 }, new RegExp(`manifest.${k} must be a string`));
+  }
+  for (const k of ["name", "skillVersion", "summary", "entrypoint"]) refused({ ...good, [k]: "" }, new RegExp(`manifest.${k} must not be empty`));
+  assert.doesNotThrow(() => buildSkillPackage(files({ ...good, schemaVersion: "" })), "schemaVersion may be empty");
+  refused({ ...good, skillType: 2 }, /manifest.skillType must be a string/);
+  refused({ ...good, standard: null }, /manifest.standard must be a string/);
+  refused({ ...good, scopes: "read" }, /manifest.scopes must be an array of strings/);
+  refused({ ...good, scopes: ["read", 3] }, /manifest.scopes must be an array of strings/);
+  refused([good], /must be an object/);
+  refused("not json", /not valid JSON/);
+  refused({ ...good, entrypoint: "OTHER.md" }, /entrypoint OTHER.md is not a file of the package/);
+  // a package without a manifest gets one that passes the same check, even when the document opens with an empty line
+  const plain = buildSkillPackage({ "SKILL.md": new Uint8Array(Buffer.from("\n# Probe\nReads one address.\n")) });
+  assert.equal(plain.manifest.summary, "Probe");
+  assert.doesNotThrow(() => checkManifest(plain.manifest));
+  const titled = buildSkillPackage({ "SKILL.md": md });
+  assert.equal(titled.manifest.summary, "A probe", "a document that opens with its title: the manifest 3.0.x wrote");
 });

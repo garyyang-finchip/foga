@@ -20,14 +20,16 @@ import { attachedEntry } from "../src/world/deploy.js";
  * entry 2.1.3 or 2.1.4 wrote carries the lock of 2026-12-03 and is read with that generation's artifact wherever its
  * contract changed under 3.0.0 (ERC-8414, ERC-8468, ERC-8471); an entry 3.0.0 or 3.0.1 wrote carries the lock of
  * 2026-12-07 and is read with that generation's artifact where its contract changed under 3.0.2 (ERC-8444's task adapter);
- * an entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
+ * an entry 3.0.2 wrote carries 2026-12-08 and is read with that generation's artifact where its contract changed under
+ * 3.1.0 (ERC-8536 revision 2, ERC-8537 0.3.1); an entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
  * doctor's interface ids follow the revision the entry is read with.
  */
 const bundle = loadBundle();
 const LEGACY = "2026-11-30";
 const PREVIOUS = "2026-12-03";
 const V3 = "2026-12-07";
-const NOW = "2026-12-08";
+const V302 = "2026-12-08";
+const NOW = "2026-12-12";
 const addr = (n: number) => "0x" + n.toString(16).padStart(40, "0");
 
 function worldOf(lock: string | undefined): World {
@@ -48,17 +50,34 @@ function worldOf(lock: string | undefined): World {
   return new World(file, bundle, {} as never);
 }
 
-test("the legacy file: three generations in a chain, the 2.1.2 bundle's, the 2.1.4 one's and the 3.0.1 one's, each with what changed after it", () => {
+test("the legacy file: four generations in a chain, the 2.1.2, 2.1.4, 3.0.1 and 3.0.2 bundles, each with what changed after it", () => {
   assert.equal(bundle.lockedAt, NOW);
   const gens = bundle.legacy?.generations ?? [];
-  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"], [V3, "3.0.1"]]);
-  const [g, h, v] = gens;
+  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"], [V3, "3.0.1"], [V302, "3.0.2"]]);
+  const [g, h, v, w] = gens;
   assert.equal(g.bundleHash, "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a");
   assert.equal(h.bundleHash, "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea", "the bundle 2.1.3 built and 2.1.4 published");
   assert.equal(g.nextBundleHash, h.bundleHash, "each generation is measured against the next one");
   assert.equal(h.nextBundleHash, v.bundleHash);
   assert.equal(v.bundleHash, "0xea370dfc794827c4378b7fc4e178fbc8d69beade21ae914d84e25227979a82f1", "the bundle 3.0.0 built and 3.0.1 published");
-  assert.equal(v.nextBundleHash, bundle.hash, "the last one against this bundle");
+  assert.equal(v.nextBundleHash, w.bundleHash);
+  assert.equal(w.bundleHash, "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace", "the bundle 3.0.2 built and published");
+  assert.equal(w.nextBundleHash, bundle.hash, "the last one against this bundle");
+  // 3.1.0: ERC-8536 revision 2 (the bond deposit, the signed assent) and ERC-8537 0.3.1 (the minimum intake, the close statement)
+  assert.deepEqual(Object.keys(w.contracts).sort(), [
+    "agent-coevolution:AgentCoevolutionRegistry",
+    "agent-coevolution:CandidateModule",
+    "agent-coevolution:CoevolutionStorage",
+    "agent-coevolution:IAgentCoevolution",
+    "agent-coevolution:ICoevolutionErrors",
+    "agent-coevolution:SessionModule",
+    "agent-coevolution:StatementModule",
+    "agent-coevolution:ViewModule",
+    "swarm-task-recruitment:NativeBondModule",
+    "swarm-task-recruitment:RecruitmentRegistry",
+  ]);
+  assert.deepEqual(w.changed["swarm-task-recruitment:RecruitmentRegistry"], ["runtimeIdentity", "linkReferences"], "the assent digest moved (and with the code, the library's link offsets); the ABI did not");
+  assert.deepEqual(w.interfaceIds, { "agent-coevolution": { IAgentCoevolution: { computed: "0xeab0a16a", upstream: "0xeab0a16a", match: true, source: "assets/erc-8537/vectors/vectors.json" } } });
   for (const gen of gens) for (const c of Object.values(gen.contracts)) assert.equal((c as { bytecode?: string }).bytecode, undefined, `${c.key}: no code is carried`);
   // the contracts that changed their ABI are all there; one that did not is not
   for (const k of ["agent-meditation-mechanism:AgentMeditationRegistry", "ai-cell-completeness:ACCFStatementRegistry", "aif-paradigm:AIFPEventAnchor", "swarm-ai-framework:ERC8004Eligibility", "ai-dispute-resolution:ADRFBindingModule"]) assert.ok(g.contracts[k], k);
@@ -95,7 +114,9 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   assert.equal(generationIndex(bundle, PREVIOUS), 1);
   assert.equal(generationIndex(bundle, "2026-12-05"), 2);
   assert.equal(generationIndex(bundle, V3), 2);
-  assert.equal(generationIndex(bundle, NOW), -1, "the bundle's lock (or one after the last generation) reads as the bundle");
+  assert.equal(generationIndex(bundle, V302), 3);
+  assert.equal(generationIndex(bundle, "2026-12-10"), -1, "a lock after the last generation reads as the bundle");
+  assert.equal(generationIndex(bundle, NOW), -1, "the bundle's lock reads as the bundle");
   assert.equal(generationIndex(bundle, "2027-01-01"), -1);
   assert.equal(generationIndex(bundle, "2026-11-01"), 0);
   const key = "agent-meditation-mechanism:AgentMeditationRegistry";
@@ -113,7 +134,14 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   // the task adapter changed only under 3.0.2: every entry written before reads it through the 3.0.1 generation
   const ta = "ard-onchain-framework:TaskAdapter";
   for (const lock of [undefined, LEGACY, PREVIOUS, V3]) assert.equal(artifactAt(bundle, ta, lock), bundle.legacy!.generations[2].contracts[ta], String(lock));
+  assert.equal(artifactAt(bundle, ta, V302), bundle.contracts[ta], "3.0.2 wrote the adapter of this lock");
   assert.equal(artifactAt(bundle, ta, NOW), bundle.contracts[ta]);
+  // ERC-8537's interface changed under 3.1.0: a world 3.0.x wrote reads it as 0.2.0 (no intakeClosedAt), this one as 0.3.1
+  const ac = "agent-coevolution:IAgentCoevolution";
+  for (const lock of [V3, V302]) assert.equal(artifactAt(bundle, ac, lock), bundle.legacy!.generations[3].contracts[ac], lock);
+  assert.ok(!new Interface(artifactAt(bundle, ac, V302)!.abi).getFunction("intakeClosedAt"));
+  assert.ok(new Interface(artifactAt(bundle, ac, NOW)!.abi).getFunction("intakeClosedAt"));
+  assert.notEqual(new Interface(artifactAt(bundle, ac, V302)!.abi).getFunction("openSession")!.selector, new Interface(bundle.contracts[ac].abi).getFunction("openSession")!.selector, "the session config gained minIntake");
   assert.ok(!new Interface(artifactAt(bundle, ta, V3)!.abi).getFunction("TENDER_INTERFACE_ID_ADMISSION"), "the earlier adapter has one id");
   assert.ok(new Interface(bundle.contracts[ta].abi).getFunction("TENDER_INTERFACE_ID_ADMISSION"), "this one recognizes the second");
   // an unchanged contract is the bundle's whatever the lock

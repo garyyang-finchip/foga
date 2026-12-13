@@ -27,14 +27,15 @@ test("the action root, its leaves and proofs as the vectors: keccak256 of the re
   assert.equal(actionRoot([v.actionRefs[0]]), v.leaves[0], "a single action's root is its leaf");
 });
 
-test("the assent digest of the vectors (EIP-712, domain STR 1)", () => {
+test("the assent digest of the vectors (EIP-712, domain STR 1; revision 2 signs the charter deadline and signature too)", () => {
   const v = rd("assent-digest.json");
   const types = { Assent: [
     { name: "roundId", type: "bytes32" }, { name: "account", type: "address" }, { name: "roleId", type: "bytes32" }, { name: "termsHash", type: "bytes32" },
     { name: "dataHash", type: "bytes32" }, { name: "actionRoot", type: "bytes32" }, { name: "bid", type: "uint256" }, { name: "groupId", type: "bytes32" },
     { name: "groupSize", type: "uint16" }, { name: "expiresAt", type: "uint64" }, { name: "revocable", type: "bool" }, { name: "charterHash", type: "bytes32" },
-    { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" },
+    { name: "charterDeadline", type: "uint256" }, { name: "charterSig", type: "bytes" }, { name: "nonce", type: "uint256" }, { name: "deadline", type: "uint256" },
   ] };
+  assert.equal(TypedDataEncoder.from(types).encodeType("Assent"), v.typeString);
   assert.equal(TypedDataEncoder.hash(v.domain, types, v.value), v.digest);
 });
 

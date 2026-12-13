@@ -10,6 +10,28 @@ FOGA locks five things separately, because they drift separately:
 | Deployment | `deployments/<world>.json` → `worldId`, `chainId`, `bundleHash`, `batch`, per-contract tx/block/args/libraries | which world instance a run talks to |
 | Evidence | doctor reports (`*.doctor.json`) and genesis evidence files (`*.genesis.json`), each naming the world they were produced against | what has actually been verified on that instance |
 
+## The 3.1.0 lock (2026-12-12)
+
+3.1.0 moves nine locks to their heads of 2026-12-12; every other lock is the 3.0.2 one below. Two change contracts, one changes the documents a contract commits to, six change text, tools or tests only.
+
+| ERC | Repository | Commit | Upstream toolchain | Bundle profile |
+|---|---|---|---|---|
+| 8536 | swarm-task-recruitment | `5cdf36d84c16cc608b415016ca2bbbf99962dc7e` (revision 2, v0.2.0: `NativeBondModule.deposit(roundId)` returns the placement its bond belongs to; the EIP-712 assent signs the charter's deadline and the hash of the charter signature; the interface ids unchanged) | as before | native |
+| 8537 | agent-coevolution | `7f94193633b416f0c823d76c114ed84414c6b4a7` (v0.3.1, the contracts of 0.3.0: an objection kept across sessions; `SessionConfig.minIntake`; `closeIntake` files an INTAKE statement with the code CLOSE and returns its id; `intakeClosedAt`; `AC_IntakeTooEarly`; `IAgentCoevolution` `0x60892142`, was `0xeab0a16a`) | as before | native |
+| 8548 | agent-trial-balance | `de0c4d1d19c35b53ae0472b4716d01644e805847` (revision 1: lot tables and disposals, the restricted and custody flags, three base policy profiles, a policy's re-issue grace, the reporting authorization's kind and basis, the disclosure gaps, the close statuses; fourteen acceptance cases; the contracts and the close hash formula unchanged) | as before | native |
+| 8338 | skill-token-standard | `f359e76968f3fa445b89b3070d91f56bdcf934e3` (the package verifier checks the manifest's shape before it reports success) | as before | native |
+| 8436 | acd-framework | `19194cea01be7ad2f972104d9db2ceff5ea89708` (the text moves to Last Call, deadline 2027-01-19, and states the clock without the ERC-6372 cross-reference) | as before | native |
+| 8444 | ard-onchain-framework | `e0eaa6db8aab0806f9bab6750f568947d39c78dc` (ethereum/ERCs#2333 merged; the README) | as before | native |
+| 8468 | agent-safety-framework | `a0ef41c19608421a00f73d7013f5ef0136c8bfbb` (revision 15: `liftStop` and `resume` end an intervener's stop differently, stated in the text; a test; the contracts unchanged) | as before | native |
+| 8489 | aif-paradigm | `b8d6177a41a6b934cea114c4437338b72d4ae56e` (the README and the discussion notes) | as before | native |
+| 8501 | geo-framework | `fcf5564b30ff9c31df08cc04cdaafcd1bfb8ea38` (the clock interface described without a cross-reference) | as before | native |
+
+ERC-8507 is merged into ethereum/ERCs (from PR #2192) at the commit locked since 2.0.0; ERC-8458 (Agent Income Statements) is merged as a Draft and is not part of this release. The bundle is `0x2a9d38be…b074`, 303 contracts: ten of ERC-8537 (the router, the four modules, the interface, the errors, the codes, the roles, the storage) and two of ERC-8536 (`NativeBondModule`, and `RecruitmentRegistry`, whose runtime and link references changed) differ from 3.0.2's.
+
+**The generations.** `artifacts/legacy.json` carries four generations since 3.1.0: to the three of 3.0.2 it adds the 3.0.2 bundle (lock 2026-12-08) measured against this one, carrying ten of those twelve (eight of ERC-8537 and both of ERC-8536; the codes and roles libraries are compiled into the modules) and the 0.2.0 interface id. An entry 3.0.x wrote for ERC-8536 or ERC-8537 is read with them, and the operator's allow-list of such a world takes that revision's selectors (`World.ifaceAs`). CI rebuilds all four from the published 2.1.2, 2.1.4, 3.0.1 and 3.0.2 packages.
+
+**What follows the revision.** A world 3.0.x wrote keeps its ERC-8536 and ERC-8537 contracts; the doctor judges them against the artifacts they were written with, and the node reads them with those (a session without a minimum intake, no intake statement). The packaged Ethereum Sepolia world is such a world and is unchanged. `worlds/sepolia.json` attaches the upstream deployments of the new revisions (ERC-8536 revision 2, registry `0x51592Eba5fdb535B50DaBd59Ff9FD957c9FF8292`; ERC-8537 0.3.0, router `0xE42794EdD1E30497f98d803fCb55Ae3CEc0726B1`, verified on Sourcify with exact matches; both bound to the same swarm registry and task token as before), so a world attached from it at 3.1.0 has them. The genesis refuses a world holding contracts of an earlier revision than the build's, as since 2.1.3. ERC-8548's contracts are the same, so its revision 1 is a matter of the policy a stream names: a stream opened by 3.0.x keeps `foga:policy:native-accrual@1` and is resolved by revision 0's rules, a stream opened from 3.1.0 on names `foga:policy:native-accrual@2` and is resolved by revision 1's (docs/ledger.md, "Two revisions of the ERC").
+
 ## The 3.0.2 lock (2026-12-08)
 
 3.0.2 moves one lock; every other lock is the 3.0.0 one below.

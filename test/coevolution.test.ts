@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { COEV_ROLES, OutcomeResult, Response, ReviewVerdict, SelectionStatus, Severity, candidateEnvelope, charterEnvelope, derivationNote, materialHash, normalizedText, purposeOf, seedCommitment } from "../src/core/coevolution.js";
+import { Interface } from "ethers";
+import { COEV_INTERFACE_IDS, COEV_INTERFACE_KEY, COEV_ROLES, IntakeCode, KindName, OutcomeResult, Response, ReviewVerdict, SelectionStatus, Severity, candidateEnvelope, charterEnvelope, derivationNote, materialHash, normalizedText, purposeOf, seedCommitment } from "../src/core/coevolution.js";
 import { jcs } from "../src/core/canonical.js";
+import { loadBundle } from "../src/bundle/load.js";
 
 /**
  * ERC-8537 offline: src/core/coevolution.ts against the ERC's vectors (test/fixtures/coev/SOURCE.md) — the roles and codes,
@@ -19,6 +21,19 @@ test("roles and codes as the vectors", () => {
   assert.deepEqual(ReviewVerdict, v.codes.REVIEW);
   assert.deepEqual(SelectionStatus, v.codes.SELECTION);
   assert.deepEqual(OutcomeResult, v.codes.OUTCOME);
+  assert.deepEqual(IntakeCode, v.codes.INTAKE);
+  assert.deepEqual([...KindName], v.enums.Kind);
+});
+
+test("the interface as the vectors (0.3.0): its id, every selector and event topic in the bundle's ABI, every error selector in its errors'", () => {
+  const bundle = loadBundle();
+  assert.equal(COEV_INTERFACE_IDS.IAgentCoevolution, v.interfaceIds.IAgentCoevolution);
+  assert.equal(bundle.contracts[COEV_INTERFACE_KEY].interfaceId, v.interfaceIds.IAgentCoevolution);
+  const iface = new Interface(bundle.contracts[COEV_INTERFACE_KEY].abi);
+  for (const [sig, sel] of Object.entries<string>(v.selectors)) assert.equal(iface.getFunction(sig)?.selector, sel, sig);
+  for (const [sig, topic] of Object.entries<string>(v.eventTopics)) assert.equal(iface.getEvent(sig)?.topicHash, topic, sig);
+  const errors = new Interface(bundle.contracts["agent-coevolution:ICoevolutionErrors"].abi);
+  for (const [sig, sel] of Object.entries<string>(v.errorSelectors)) assert.equal(errors.getError(sig)?.selector, sel, sig);
 });
 
 test("seed commitments: keccak256(abi.encode(sessionId, participant, contentHash, salt))", () => {

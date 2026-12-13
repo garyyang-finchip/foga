@@ -48,7 +48,7 @@ function envelopeOf(input: { material: string; title?: string; mediaType?: strin
 export const coev_status: ReadCapability = {
   name: "coev_status",
   title: "The cell's coevolution sessions (ERC-8537)",
-  description: "The sessions the cell takes part in (or the one named): the session's state, round and host, the cell's roles and its blind-round commitment, the placement the session is bound to and what it authorizes, and every record the cell made — commitments, seeds, versions, feedback, responses — with the material's hash and where it is served.",
+  description: "The sessions the cell takes part in (or the one named): the session's state, round and host, its minimum intake (null on a registry before 0.3.0), the cell's roles and its blind-round commitment, the placement the session is bound to and what it authorizes, and every record the cell made — commitments, seeds, versions, feedback, responses — with the material's hash and where it is served.",
   action: "read",
   visibility: "public",
   principal: "none",
@@ -69,7 +69,7 @@ export const coev_status: ReadCapability = {
       const [roles, commitment] = await Promise.all([k.coev.rolesOf(sid, node.body.address), k.coev.commitmentOf(sid, node.body.address)]);
       const placementId = known[id]?.placementId ?? null;
       const seat = placementId ? Object.fromEntries(await Promise.all([FOGA_ACTIONS.candidate, FOGA_ACTIONS.feedback].map(async (a) => [a, await k.str.authorizedFor(placementId, a)] as const))) : null;
-      sessions.push({ sessionId: id, state: s.state, round: s.round, host: s.host, objectiveVersion: s.objectiveVersion, blind: s.config.blindFirstRound ? { commitDeadline: s.config.commitDeadline, revealDeadline: s.config.revealDeadline } : null, roles: Object.entries(COEV_ROLES).filter(([n, v]) => n !== "ALL" && (roles & v) !== 0).map(([n]) => n), commitment: commitment.state, placementId, seat, records: recordsOf(node, id).map((r) => ({ ...r, uri: r.uri?.startsWith("data:") ? "kept by the node" : r.uri })) });
+      sessions.push({ sessionId: id, state: s.state, round: s.round, host: s.host, objectiveVersion: s.objectiveVersion, blind: s.config.blindFirstRound ? { commitDeadline: s.config.commitDeadline, revealDeadline: s.config.revealDeadline } : null, minIntake: s.config.minIntake ?? null, roles: Object.entries(COEV_ROLES).filter(([n, v]) => n !== "ALL" && (roles & v) !== 0).map(([n]) => n), commitment: commitment.state, placementId, seat, records: recordsOf(node, id).map((r) => ({ ...r, uri: r.uri?.startsWith("data:") ? "kept by the node" : r.uri })) });
     }
     return { available: true, meaning, sessions };
   },

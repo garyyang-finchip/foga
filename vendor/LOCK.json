@@ -1,18 +1,18 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-12-08",
-  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-12-12",
+  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` \u2014 a library its contracts import that upstream fetches at build time \u2014 under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. 3.1.0 moved nine locks to their heads of 2026-12-12: ERC-8536 revision 2 and ERC-8537 0.3.1 change contracts, ERC-8548 revision 1 changes the documents (its contracts unchanged), and ERC-8338, ERC-8436, ERC-8444, ERC-8468, ERC-8489 and ERC-8501 change text, tools or tests only; the contracts of the 3.0.2 lock that changed are kept in artifacts/legacy.json as the fourth generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
   "sources": [
     {
       "erc": 8338,
       "title": "Token-Bound Executable Skills",
       "repo": "skill-token-standard",
       "url": "https://github.com/garyyang-finchip/skill-token-standard.git",
-      "commit": "359ad64aa698c7c206bee9329a9a5ec05f12a685",
+      "commit": "f359e76968f3fa445b89b3070d91f56bdcf934e3",
       "contractsRoot": "contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, optimizer on, default runs)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-25; text update 2026-12-01: burned token ids)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-25; text update 2026-12-01: burned token ids; the package verifier checks the manifest before it reports success, 2026-12-12)",
         "where": "https://eips.ethereum.org/EIPS/eip-8338 (ethereum/ERCs ERCS/erc-8338.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8338-token-bound-executable-skills/29005"
       }
@@ -64,11 +64,11 @@
       "title": "Agent Collective Decision Framework (ACDF)",
       "repo": "acd-framework",
       "url": "https://github.com/garyyang-finchip/acd-framework.git",
-      "commit": "f8204fb9c38d47d619b9d8bc81441dfe9e8e7f91",
+      "commit": "19194cea01be7ad2f972104d9db2ceff5ea89708",
       "contractsRoot": "assets/erc-acdf/contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, optimizer runs 1, via-IR)",
       "spec": {
-        "status": "Review (merged into ethereum/ERCs as a Draft 2026-10-14; moved to Review 2026-12-02)",
+        "status": "Review (merged into ethereum/ERCs as a Draft 2026-10-14; moved to Review 2026-12-02; the repository text of 2026-12-12 moves it to Last Call, deadline 2027-01-19, and states the clock without the ERC-6372 cross-reference)",
         "where": "https://eips.ethereum.org/EIPS/eip-8436 (ethereum/ERCs ERCS/erc-8436.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8436-agent-collective-decision-framework/29850"
       }
@@ -78,11 +78,11 @@
       "title": "Agentic Resource Discovery (ARD) Onchain",
       "repo": "ard-onchain-framework",
       "url": "https://github.com/garyyang-finchip/ard-onchain-framework.git",
-      "commit": "a2aa17eb353716176ddc35e09547342dc40cc47c",
+      "commit": "e0eaa6db8aab0806f9bab6750f568947d39c78dc",
       "contractsRoot": "assets/erc-8444/contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, optimizer runs 200)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-10-15; descriptor adoption 2026-10-16; both tender kernel interface ids through ethereum/ERCs#2333, open)",
+        "status": "Draft (merged into ethereum/ERCs 2026-10-15; descriptor adoption 2026-10-16; both tender kernel interface ids through ethereum/ERCs#2333)",
         "where": "https://eips.ethereum.org/EIPS/eip-8444 (ethereum/ERCs ERCS/erc-8444.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8444-agentic-resource-discovery-ard-onchain/29963"
       }
@@ -120,11 +120,11 @@
       "title": "Agent Safety Framework (ASF)",
       "repo": "agent-safety-framework",
       "url": "https://github.com/garyyang-finchip/agent-safety-framework.git",
-      "commit": "e48c53ee09f7530b11d7acaca3c27ece6f19c5cc",
+      "commit": "a0ef41c19608421a00f73d7013f5ef0136c8bfbb",
       "contractsRoot": "assets/erc-asf/contracts",
       "upstreamToolchain": "foundry (solc 0.8.30, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, external libraries)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 10; revisions 11, 12, 13 and 14 through ethereum/ERCs#2249, #2265, #2301 and #2321)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-25 with revision 10; revisions 11, 12, 13 and 14 through ethereum/ERCs#2249, #2265, #2301 and #2321; revision 15, lifting a stop and resuming a record, 2026-12-09)",
         "where": "https://eips.ethereum.org/EIPS/eip-8468 (ethereum/ERCs ERCS/erc-8468.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8468-agent-safety-framework-asf/30073"
       }
@@ -162,7 +162,7 @@
       "title": "Agent Information Flow Paradigm",
       "repo": "aif-paradigm",
       "url": "https://github.com/garyyang-finchip/aif-paradigm.git",
-      "commit": "68a53c3411e76db168700ad8aaf0f288c9d892bd",
+      "commit": "b8d6177a41a6b934cea114c4437338b72d4ae56e",
       "contractsRoot": "assets/erc-aifp/contracts",
       "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, evm cancun)",
       "spec": {
@@ -176,11 +176,11 @@
       "title": "Generative Engine Optimization Framework (GEOF)",
       "repo": "geo-framework",
       "url": "https://github.com/garyyang-finchip/geo-framework.git",
-      "commit": "de76636f52154bb2df242ae5841232aff5dceca0",
+      "commit": "fcf5564b30ff9c31df08cc04cdaafcd1bfb8ea38",
       "contractsRoot": "contracts",
       "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, evm cancun)",
       "spec": {
-        "status": "Draft (merged into ethereum/ERCs 2026-11-17)",
+        "status": "Draft (merged into ethereum/ERCs 2026-11-17; the clock interface described without a cross-reference, 2026-12-10)",
         "where": "https://eips.ethereum.org/EIPS/eip-8501 (ethereum/ERCs ERCS/erc-8501.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8501-generative-engine-optimization-framework/30396"
       }
@@ -216,8 +216,8 @@
       "contractsRoot": "assets/erc-8507/contracts",
       "upstreamToolchain": "foundry (solc 0.8.28, optimizer runs 200, via-IR, evm cancun, bytecode_hash none, cbor_metadata off)",
       "spec": {
-        "status": "Draft (ethereum/ERCs PR #2192, not yet merged)",
-        "where": "ERCS/erc-8507.md in this repository; ethereum/ERCs PR #2192",
+        "status": "Draft (merged into ethereum/ERCs from PR #2192)",
+        "where": "https://eips.ethereum.org/EIPS/eip-8507 (ethereum/ERCs ERCS/erc-8507.md)",
         "discussion": "https://ethereum-magicians.org/t/30456"
       }
     },
@@ -254,11 +254,11 @@
       "title": "Swarm Task Recruitment (STR)",
       "repo": "swarm-task-recruitment",
       "url": "https://github.com/garyyang-finchip/swarm-task-recruitment.git",
-      "commit": "c58e6c6dc31ca9a72173c305def3e5ca18277908",
+      "commit": "5cdf36d84c16cc608b415016ca2bbbf99962dc7e",
       "contractsRoot": "assets/erc-8536/contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, via-IR, optimizer runs 1; lib/forge-std is vendored and used by the tests only)",
       "spec": {
-        "status": "Draft (ethereum/ERCs#2305, open)",
+        "status": "Draft (ethereum/ERCs#2305, open; revision 2, v0.2.0, 2026-12-08: the bond deposit bound to its placement, the charter data inside the signed assent)",
         "where": "ethereum/ERCs#2305 (ERCS/erc-8536.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8536-swarm-task-recruitment/30609"
       }
@@ -268,11 +268,11 @@
       "title": "Agent Coevolution",
       "repo": "agent-coevolution",
       "url": "https://github.com/garyyang-finchip/agent-coevolution.git",
-      "commit": "7b35de0e0bcf10de0f575b1857c45ab37750e739",
+      "commit": "7f94193633b416f0c823d76c114ed84414c6b4a7",
       "contractsRoot": "contracts",
       "upstreamToolchain": "foundry and Hardhat 3 (solc 0.8.28, via-IR, optimizer runs 200, evm cancun)",
       "spec": {
-        "status": "Draft (ethereum/ERCs#2307, open)",
+        "status": "Draft (ethereum/ERCs#2307, open; v0.3.1, 2026-12-08: objections kept across sessions, a minimum intake, the intake close filed as a statement; interface id 0x60892142)",
         "where": "ethereum/ERCs#2307 (ERCS/erc-8537.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8537-agent-coevolution/30619"
       }
@@ -282,11 +282,11 @@
       "title": "Agent Trial Balance (ATB)",
       "repo": "agent-trial-balance",
       "url": "https://github.com/garyyang-finchip/agent-trial-balance.git",
-      "commit": "1c21fca6e3d3b405671e1a744da6852fc3b0369b",
+      "commit": "de0c4d1d19c35b53ae0472b4716d01644e805847",
       "contractsRoot": "assets/erc-8548/contracts",
       "upstreamToolchain": "Hardhat 3 with solc-js (solc 0.8.28, optimizer runs 200, evm cancun, no via-IR); forge builds the same tree",
       "spec": {
-        "status": "Draft (ethereum/ERCs#2323, open)",
+        "status": "Draft (ethereum/ERCs#2323, open; revision 1, 2026-12-12: lots and disposals, restricted and custody flags, base policy profiles; the contracts unchanged)",
         "where": "ethereum/ERCs#2323 (ERCS/erc-8548.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8548-agent-trial-balance-atb-trial-balances-ledgers-and-reproducible-financial-statements-for-ai-economic-units/30650"
       }

@@ -15,12 +15,19 @@ export const COEV = {
   registry: "8537/AgentCoevolutionRegistry",
 } as const;
 
-/** As published in assets/erc-8537/vectors/vectors.json. */
+/**
+ * As published in assets/erc-8537/vectors/vectors.json: 0.3.0 changed the interface (the session's minimum intake,
+ * the intake close filed as a statement, `intakeClosedAt`), so a registry deployed by 3.0.x answers the earlier id,
+ * `0xeab0a16a`, which artifacts/legacy.json records with the 0.2.0 artifacts (generation 2026-12-08).
+ */
 export const COEV_INTERFACE_IDS = {
-  IAgentCoevolution: "0xeab0a16a",
+  IAgentCoevolution: "0x60892142",
 } as const;
 
-/** The router answers the interface through its fallback: FOGA reads and writes it with the interface's ABI. */
+/**
+ * The router answers the interface through its fallback: FOGA reads and writes it with the interface's ABI, as of the
+ * generation the world's registry entry was written under (3.1.0: a world written by 3.0.x keeps 0.2.0).
+ */
 export const COEV_INTERFACE_KEY = "agent-coevolution:IAgentCoevolution";
 
 export const COEV_ROLES = { HOST: 1, PROPOSE: 2, REVIEW: 4, SELECT: 8, INTAKE: 16, OBJECTIVE: 32, RELAY: 64, ALL: 127 } as const;
@@ -37,6 +44,8 @@ export const Severity = { MATERIAL: 1, MINOR: 2, SUGGESTION: 3 } as const;
 export const Response = { ADOPTED: 1, PARTIAL: 2, REJECTED: 3, DEFERRED: 4 } as const;
 export const ReviewVerdict = { CLOSED: 1, OPEN: 2, UNDETERMINABLE: 3, CARRIED: 4 } as const;
 export const SelectionStatus = { SELECTED: 1, CONDITIONAL: 2, DEFERRED: 3, NOT_SELECTED: 4, WITHDRAWN: 5 } as const;
+/** The codes of an INTAKE statement: a digest filed by the intake role, the close `closeIntake` files (0.3.0). */
+export const IntakeCode = { DIGEST: 1, CLOSE: 2 } as const;
 export const OutcomeResult = { SUCCESS: 1, FAILURE: 2, INCONCLUSIVE: 3 } as const;
 
 const abi = AbiCoder.defaultAbiCoder();
@@ -113,6 +122,8 @@ export interface SessionConfig {
   carryMode: number;
   maxRounds: number;
   intakeWindow: number;
+  /** 0.3.0: seconds after a candidate's submission before which its intake cannot be closed (0 = none; ignored by 0.2.0). */
+  minIntake?: number;
   openProposals: boolean;
   openFeedback: boolean;
   authorMaySelect: boolean;
@@ -169,7 +180,7 @@ export class Coevolution {
   }
 
   contract(runner?: ContractRunner): Contract {
-    return this.world.at(COEV_INTERFACE_KEY, this.address, runner);
+    return this.world.atAs(COEV_INTERFACE_KEY, COEV.registry, this.address, runner);
   }
 
   private enc(fn: string, args: unknown[]): string {
@@ -178,7 +189,7 @@ export class Coevolution {
 
   // ---- calldata
   encodeOpenSession(config: SessionConfig): string {
-    return this.enc("openSession", [config]);
+    return this.enc("openSession", [{ ...config, minIntake: config.minIntake ?? 0 }]);
   }
   encodeGrantRoles(sessionId: bigint, account: string, roles: number): string {
     return this.enc("grantRoles", [sessionId, account, roles]);
@@ -241,7 +252,7 @@ export class Coevolution {
     const s = await this.contract().sessionOf(sessionId);
     const c = s.config;
     return {
-      config: { charterHash: c.charterHash, objectiveHash: c.objectiveHash, intakeMode: Number(c.intakeMode), carryMode: Number(c.carryMode), maxRounds: Number(c.maxRounds), intakeWindow: Number(c.intakeWindow), openProposals: Boolean(c.openProposals), openFeedback: Boolean(c.openFeedback), authorMaySelect: Boolean(c.authorMaySelect), blindFirstRound: Boolean(c.blindFirstRound), commitDeadline: Number(c.commitDeadline), revealDeadline: Number(c.revealDeadline) },
+      config: { charterHash: c.charterHash, objectiveHash: c.objectiveHash, intakeMode: Number(c.intakeMode), carryMode: Number(c.carryMode), maxRounds: Number(c.maxRounds), intakeWindow: Number(c.intakeWindow), ...(this.hasMinIntake() ? { minIntake: Number(c.minIntake) } : {}), openProposals: Boolean(c.openProposals), openFeedback: Boolean(c.openFeedback), authorMaySelect: Boolean(c.authorMaySelect), blindFirstRound: Boolean(c.blindFirstRound), commitDeadline: Number(c.commitDeadline), revealDeadline: Number(c.revealDeadline) },
       state: SessionStateName[Number(s.state)],
       host: s.host,
       round: Number(s.round),
@@ -249,6 +260,15 @@ export class Coevolution {
       openedAt: Number(s.openedAt),
       closedAt: Number(s.closedAt),
     };
+  }
+  /** True when the world's registry is of a revision with a minimum intake and an intake-close statement (0.3.0). */
+  hasMinIntake(): boolean {
+    return this.contract().interface.getFunction("intakeClosedAt") !== null;
+  }
+  /** 0.3.0: when a candidate's intake closed and by which statement (the statement is 0 when its window ran out). */
+  async intakeClosedAt(candidateId: bigint): Promise<{ at: number; statementId: bigint }> {
+    const r = await this.contract().intakeClosedAt(candidateId);
+    return { at: Number(r[0]), statementId: BigInt(r[1]) };
   }
   async candidate(candidateId: bigint): Promise<CandidateView> {
     const c = await this.contract().candidateOf(candidateId);

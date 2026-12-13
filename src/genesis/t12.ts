@@ -1,6 +1,6 @@
 import { getAddress, keccak256, parseEther, toUtf8Bytes, ZeroAddress } from "ethers";
 import { accountRef, dataUriJcs, jcs, keccakJcs, sha256Hex } from "../core/canonical.js";
-import { COEV_ROLES, Derivation, FOGA_SUBMISSION_PURPOSE, IntakeMode, OutcomeResult, ReviewVerdict, Response, SelectionStatus, Severity, CarryMode, candidateEnvelope, charterEnvelope, derivationNote, feedbackEnvelope, materialHash, objectiveEnvelope, outcomeEnvelope, purposeOf, seedCommitment, selectionEnvelope } from "../core/coevolution.js";
+import { COEV_ROLES, Derivation, FOGA_SUBMISSION_PURPOSE, IntakeCode, IntakeMode, OutcomeResult, ReviewVerdict, Response, SelectionStatus, Severity, CarryMode, candidateEnvelope, charterEnvelope, derivationNote, feedbackEnvelope, materialHash, objectiveEnvelope, outcomeEnvelope, purposeOf, seedCommitment, selectionEnvelope } from "../core/coevolution.js";
 import { FOGA_POLICY_ID, authorizationDocument, carryOverPosting, gasPosting, incomePosting, journalOf, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, closeReference, nativeDenomination, type StreamContext, type UnitBinding } from "../core/ledger.js";
 import type { JournalPosting, CloseSpec } from "../core/atb-resolve.js";
 import { FOGA_ACTION_LIST, FOGA_ACTIONS, Intake, Mandate, SelectorKind, actionRefOf, actionRoot, type TaskRef } from "../core/str.js";
@@ -12,6 +12,8 @@ import type { Genesis } from "./scenario.js";
 
 export const ROLE_COORDINATOR12 = roleId("coordinator");
 export const ROLE_AUTHOR = roleId("author");
+/** ERC-8537 0.3.0: the session's minimum intake (s) — a candidate's intake cannot be closed earlier (coev.intake.early). */
+export const COEV_MIN_INTAKE = 60;
 
 /**
  * T12 — one swarm's work across three covenants (3.0.0; D16). The swarm delivers; its members' parts are recruited,
@@ -46,7 +48,7 @@ export async function t12(g: Genesis): Promise<void> {
   const names = [
     "atb.stream.opened", "swarm12.formed", "tender.policy.fixed", "str.mandate.registered", "str.mandate.stranger", "str.call.opened", "str.assent.wrongTerms", "str.assented",
     "str.pool.ranked", "str.placement.delivered", "str.members.active", "str.coverage.met", "str.authorizedFor", "str.authorizedFor.outside", "str.lapse.cured", "coev.session.bound",
-    "coev.seed.early", "coev.seed.wrongSalt", "coev.seed.revealed", "coev.seed.forfeited", "coev.closure.open", "coev.crossover", "coev.mutation", "coev.closure.satisfied",
+    "coev.seed.early", "coev.seed.wrongSalt", "coev.seed.revealed", "coev.seed.forfeited", "coev.intake.early", "coev.closure.open", "coev.crossover", "coev.mutation", "coev.intake.filed", "coev.closure.satisfied",
     "coev.selection.standing", "coev.gate.refused", "coev.gate.passed", "tender.policy.swarmOnly", "tender.accepted", "coev.outcome.reported", "swarm12.distributed", "tender.policy.member",
     "tender.policy.stranger", "tender.policy.otherRole", "atb.reconciled", "atb.close.hash", "atb.close.stranger", "atb.recompute.consistent", "atb.reference", "atb.rotation.oldRefused", "atb.rotation.newCloses", "atb.rotation.restored",
   ];
@@ -262,7 +264,7 @@ export async function t12(g: Genesis): Promise<void> {
   });
   const objective = objectiveEnvelope({ goal: "A one-page operating note for agents that keep their own books", evaluationBasis: "the task's acceptance authority accepts the submission", constraints: ["markdown", "one page"] });
   const sessionStart = await k.memo<number>("T12.coev.start", async () => await k.blockTimestamp());
-  const config = { charterHash: materialHash(charter), objectiveHash: materialHash(objective), intakeMode: IntakeMode.ONCHAIN, carryMode: CarryMode.NONE, maxRounds: 4, intakeWindow: 0, openProposals: false, openFeedback: false, authorMaySelect: false, blindFirstRound: true, commitDeadline: sessionStart + t.commitWindow, revealDeadline: sessionStart + t.commitWindow + t.revealWindow };
+  const config = { charterHash: materialHash(charter), objectiveHash: materialHash(objective), intakeMode: IntakeMode.ONCHAIN, carryMode: CarryMode.NONE, maxRounds: 4, intakeWindow: 0, minIntake: COEV_MIN_INTAKE, openProposals: false, openFeedback: false, authorMaySelect: false, blindFirstRound: true, commitDeadline: sessionStart + t.commitWindow, revealDeadline: sessionStart + t.commitWindow + t.revealWindow };
   const openedSession = await B.execute("T12.B.coev.open", coev.address, coev.encodeOpenSession(config));
   const sessionId = coev.sessionIdFromReceipt(openedSession.receipt);
   k.setFact("T12.coev.sessionId", sessionId.toString());
@@ -301,6 +303,13 @@ export async function t12(g: Genesis): Promise<void> {
   }
   const seedViews = await Promise.all([seeds.Aprime, seeds.C].map((id) => coev.candidate(id)));
   g.check("T12", "coev.seed.revealed", seedViews.every((c, i) => c.derivation === "SEED" && c.contentHash === materialHash(i === 0 ? drafts.Aprime : drafts.C)), `the revealed seeds: candidate ${seeds.Aprime} by A-prime, ${seeds.C} by C, each the content its commitment named (salted keccak256(abi.encode(session, participant, content, salt)))`);
+  // ERC-8537 0.3.0: a candidate's intake cannot be closed before its minimum intake has run (AC_IntakeTooEarly)
+  const intakeClosed = k.store.get(`T12.B.coev.intake.${seeds.Aprime}`)?.status === "confirmed";
+  const sinceSeed = (await k.blockTimestamp()) - seedViews[0].submittedAt;
+  if (!intakeClosed && sinceSeed < COEV_MIN_INTAKE) {
+    const early = await g.wouldRevert(B, coev.address, coev.encodeCloseIntake(sessionId, seeds.Aprime));
+    g.check("T12", "coev.intake.early", early !== null && /IntakeTooEarly/.test(early), `closing the intake of candidate ${seeds.Aprime} ${sinceSeed} s after its submission, under a minimum of ${COEV_MIN_INTAKE} s, reverts: ${early}`);
+  } else g.skipped("T12", "coev.intake.early", intakeClosed ? "replayed run: the intake was already closed" : `the minimum intake had already run (${sinceSeed} s since the seed)`);
   const nowR = await k.blockTimestamp();
   if (nowR < config.revealDeadline) await k.advanceTime(config.revealDeadline - nowR, "the blind round's reveal deadline");
   await k.call("T12.W.coev.forfeit", W, coev.address, coev.contract().interface, "forfeitCommitment", [sessionId, k.address(W)]);
@@ -330,7 +339,13 @@ export async function t12(g: Genesis): Promise<void> {
   const influences = await coev.influences(mergedId);
   g.check("T12", "coev.crossover", mergedView.derivation === "RECOMBINATION" && parents.length === 2 && parents.map((p) => p.candidateId).join(",") === `${seeds.Aprime},${seeds.C}` && mergedView.generation >= 1, `candidate ${mergedId}: RECOMBINATION of ${parents.map((p) => p.candidateId).join(" and ")} (generation ${mergedView.generation}), each parent bound by its content hash`);
   g.check("T12", "coev.mutation", influences.map(String).join(",") === String(feedbackId) && mergedView.noteHash === materialHash(note) && (note.parts as { from: string }[]).some((p) => p.from === "new"), `the derivation note ${materialHash(note).slice(0, 10)}… marks one element new, originated by A-prime and prompted by statement ${feedbackId} (C's feedback), which the candidate also names as its influence`);
+  const intakeDue = mergedView.submittedAt + COEV_MIN_INTAKE;
+  const nowI = await k.blockTimestamp();
+  if (nowI < intakeDue) await k.advanceTime(intakeDue - nowI, `the minimum intake of candidate ${mergedId} (${COEV_MIN_INTAKE} s)`);
   for (const id of [seeds.Aprime, seeds.C, mergedId]) await B.execute(`T12.B.coev.intake.${id}`, coev.address, coev.encodeCloseIntake(sessionId, id));
+  const closes = await Promise.all([seeds.Aprime, seeds.C, mergedId].map(async (id) => ({ id, ...(await coev.intakeClosedAt(id)) })));
+  const closeStatements = await Promise.all(closes.map((c) => (c.statementId > 0n ? coev.statement(c.statementId) : Promise.resolve(null))));
+  g.check("T12", "coev.intake.filed", closes.every((c, i) => c.at > 0 && c.statementId > 0n && closeStatements[i]?.kind === "INTAKE" && closeStatements[i]?.code === IntakeCode.CLOSE && closeStatements[i]?.candidateId === c.id), `each intake close is filed as an INTAKE statement with the code CLOSE: ${closes.map((c) => `candidate ${c.id} at ${c.at} by statement ${c.statementId}`).join(", ")}`);
   await B.execute("T12.B.coev.review", coev.address, coev.encodeReview(sessionId, mergedId, feedbackId, ReviewVerdict.CLOSED, keccakJcs({ verdict: "closed: the merged version carries the reconciliation rule" }), "0x" + "00".repeat(32)));
   const closure = await coev.reviewClosureCheck(mergedId);
   g.check("T12", "coev.closure.satisfied", closure.result === "SATISFIED" && closure.openObjections === 0, `review closure of candidate ${mergedId}: ${closure.result}, ${closure.openObjections} open objection(s) (intake closed on it and its parents; B's review closed C's objection on this version)`);

@@ -327,7 +327,7 @@ function resolveScope(k: Kernel, entries: ScopeEntry[]): ScopeList {
   };
   for (const e of entries) {
     const target = k.world.address(e.contract);
-    const iface: Interface = e.abi ? new Interface(e.abi as string[]) : e.iface ? k.world.ifaceOf(e.iface) : k.world.iface(e.contract);
+    const iface: Interface = e.abi ? new Interface(e.abi as string[]) : e.iface ? k.world.ifaceAs(e.iface, e.contract) : k.world.iface(e.contract);
     // the function as this world's revision of the contract spells it (an entry of an earlier generation: an earlier spelling)
     const fn = [e.fn, ...(e.legacy ?? [])].find((x) => iface.getFunction(x) !== null);
     const f = fn ? iface.getFunction(fn) : null;

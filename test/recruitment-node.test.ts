@@ -147,7 +147,7 @@ test("ERC-8536 and ERC-8537 in the node: assent, delivery, seat, blind draft, re
       const charter = charterEnvelope({ question: `Draft the deliverable of task ${tokenId}`, participants: [{ address: E, roles: ["HOST", "REVIEW", "SELECT"] }, { address: D.account, roles: ["PROPOSE"] }, { address: C, roles: ["PROPOSE"] }], interactionProfile: "island-groups" });
       const objective = objectiveEnvelope({ goal: "one page", evaluationBasis: "the task's acceptance" });
       const s0 = await k.blockTimestamp();
-      const config = { charterHash: materialHash(charter), objectiveHash: materialHash(objective), intakeMode: IntakeMode.ONCHAIN, carryMode: CarryMode.NONE, maxRounds: 4, intakeWindow: 0, openProposals: false, openFeedback: false, authorMaySelect: false, blindFirstRound: true, commitDeadline: s0 + 600, revealDeadline: s0 + 1200 };
+      const config = { charterHash: materialHash(charter), objectiveHash: materialHash(objective), intakeMode: IntakeMode.ONCHAIN, carryMode: CarryMode.NONE, maxRounds: 4, intakeWindow: 0, minIntake: 0, openProposals: false, openFeedback: false, authorMaySelect: false, blindFirstRound: true, commitDeadline: s0 + 600, revealDeadline: s0 + 1200 };
       const opened = await k.call("session", "E", coev.address, coev.contract().interface, "openSession", [config]);
       const sessionId = coev.sessionIdFromReceipt(opened.receipt);
       await k.call("roles.D", "E", coev.address, coev.contract().interface, "grantRoles", [sessionId, D.account, COEV_ROLES.PROPOSE]);

@@ -296,6 +296,10 @@ This is a one-time registration (and a re-publish when the manifest changes), no
 
 Nothing changes on chain for the OG. Its world attaches ERC-8444's Sepolia deployment, whose TaskToken declares the earlier tender interface id, so its tasks were recorded under 3.0.0 and 3.0.1 as before; 3.0.2's adapter matters to worlds deployed from the new lock. A pull, `npm ci && npm run build` and a restart take it (`/healthz` reports 3.0.2), and `foga doctor --world deployments/sepolia.json` reads as before.
 
+## The upstream revisions of 2026-12-12 (3.1.0)
+
+Nothing changes on chain for the OG either. Its world keeps the ERC-8536 and ERC-8537 instances it attached under 3.0.0 (revision 1, and the router and modules of v0.1.3), which 3.1.0 reads with the artifacts of their generation (artifacts/legacy.json, 2026-12-08); its books stream was opened under `foga:policy:native-accrual@1`, so its closes continue under that policy and revision 0's rules, the hashes 3.0.2 would compute (docs/ledger.md, "Two revisions of the ERC"). A pull, `npm ci && npm run build` and a restart take it (`/healthz` reports 3.1.0), and `foga doctor --world deployments/sepolia.json` reads as before. The revision-2 recruitment registry and the 0.3.0 coevolution router are what `worlds/sepolia.json` attaches for a new world; moving the OG onto them would be a new world, with its own sessions and rounds, and is not a step of this release.
+
 ## The documentation site
 
 `docs.foga.finchip.ai` is a static site served by GitHub Pages, not from this box. The `site/` folder is it: `index.html` (a landing page with the covenants, the one-command quickstart and the links), `llms.txt` (the machine-readable index answer engines and agents ingest — llmstxt.org), and `CNAME` (the custom domain). Point GitHub Pages at it in the repository settings (Pages → deploy from the `main` branch, folder `/site`) and add a DNS `CNAME` record for `docs.foga.finchip.ai` at `garyyang-finchip.github.io`. This is the free discovery surface that pairs with the cell's own `/.well-known/foga-cell.json` (docs/propagation.md): being well-described and findable, at no cost, is what gets FOGA adopted.

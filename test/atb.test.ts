@@ -2,23 +2,37 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { canonicalHash, jcsOfDocument, loadChart, merkleProof, merkleRoot, policyIdOf, resolveJournal, type ChartDocument, type Journal } from "../src/core/atb-resolve.js";
+import { canonicalHash, DEFAULT_POLICY, jcsOfDocument, loadChart, merkleProof, merkleRoot, policyIdOf, policyOf, resolveJournal, type AccountingPolicy, type ChartDocument, type Journal } from "../src/core/atb-resolve.js";
 
 /**
  * ERC-8548 offline: src/core/atb-resolve.ts, FOGA's port of the reference resolver, against the ERC's acceptance vectors
- * (test/fixtures/atb/SOURCE.md): for each of the eleven cases, every posting's struct and hash, and every close's
- * roots, totals, period-close document, documentHash and close hash, byte for byte.
+ * (test/fixtures/atb/SOURCE.md): for each of the fourteen cases of revision 1, every posting's struct and hash, every
+ * close's roots, totals, lot table, period-close document, documentHash and close hash, byte for byte, and the reader's
+ * status of the closes at the times the vectors name.
  */
 const FIX = join("test", "fixtures", "atb");
 const rd = <T = any>(p: string): T => JSON.parse(readFileSync(join(FIX, p), "utf8")) as T;
 const chart = rd<ChartDocument>("profiles/base-chart-v1.json");
-const policy = rd<Record<string, unknown> & { id: string }>("profiles/base-policy-usd-accrual.json");
 const ids = rd("vectors/ids.json");
+// the base policies the vectors name, from the profiles the ERC ships (a profile of an earlier revision is not one of them)
+const policies = new Map<string, AccountingPolicy>(
+  readdirSync(join(FIX, "profiles"))
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => rd<AccountingPolicy>(`profiles/${f}`))
+    .filter((d) => d.kind === "accounting-policy" && d.id in ids.policies)
+    .map((d) => [d.id, d]),
+);
 
-test("Base Chart v1 and the base policy: the chart id, the account ids and the policy id of the vectors", () => {
+test("Base Chart v1 and the three base policies: the chart id, the account ids and the policy ids of the vectors", () => {
   const c = loadChart(chart);
   assert.equal(c.chartId, ids.chartId);
-  assert.equal(policyIdOf(policy), ids.policyId);
+  assert.equal(ids.defaultPolicy, DEFAULT_POLICY);
+  assert.deepEqual([...policies.keys()].sort(), Object.keys(ids.policies).sort());
+  for (const [id, v] of Object.entries<any>(ids.policies)) {
+    assert.equal(policyIdOf(policies.get(id)), v.policyId, id);
+    assert.deepEqual([policies.get(id)!.profile?.kind, policies.get(id)!.lots?.method], [v.profile.kind, v.lotMethod], id);
+  }
   for (const [code, a] of Object.entries<any>(ids.accounts)) {
     const mine = c.byCode.get(code)!;
     assert.deepEqual([mine.accountId, mine.nature, mine.class, mine.flags], [a.accountId, a.nature, a.class, a.flags], code);
@@ -34,17 +48,19 @@ test("the ATB Merkle root and proofs of the vectors", () => {
 
 const cases = readdirSync(join(FIX, "vectors", "cases")).filter((f) => f.endsWith(".journal.json")).sort();
 
-test("eleven acceptance cases", () => assert.equal(cases.length, 11));
+test("fourteen acceptance cases", () => assert.equal(cases.length, 14));
 
 for (const file of cases) {
   const name = file.replace(/\.journal\.json$/, "");
   test(`${name}: postings, roots, documents and close hashes as the vectors`, () => {
     const journal = rd<Journal>(`vectors/cases/${file}`);
     const expected = rd(`vectors/${name}.expected.json`);
-    const res = resolveJournal(journal, { chart, policy });
+    const res = resolveJournal(journal, { chart, policy: policyOf(journal, policies) });
     assert.equal(res.streamId.toString(), expected.streamId);
     assert.equal(res.chart.chartId, expected.chartId);
+    assert.equal(res.policy.id, expected.policy);
     assert.equal(res.policyId, expected.policyId);
+    assert.deepEqual(res.authorization, expected.authorization);
     assert.deepEqual(res.violations.map((v) => ({ ...v, close: v.close === undefined ? undefined : v.close })), expected.violations.map((v: any) => ({ ...v, close: v.close === undefined ? undefined : v.close })));
     assert.equal(res.postings.length, expected.postings.length);
     res.postings.forEach((p, i) => {
@@ -67,6 +83,9 @@ for (const file of cases) {
       assert.equal(c.documentHash, e.documentHash, `${at}: documentHash`);
       assert.equal(canonicalHash(e.document), e.documentHash, `${at}: the vector's own document hashes to its documentHash`);
       assert.equal(c.closeHash, e.closeHash, `${at}: closeHash`);
+      assert.equal(c.lots.root, e.lotTableRoot, `${at}: lotTableRoot`);
+      assert.equal(c.closedAt ?? null, e.closedAt ?? null, `${at}: closedAt`);
     });
+    for (const snap of expected.statusTimeline ?? []) assert.deepEqual(res.statusesAt(snap.at), snap.statuses, `${name}: statuses at ${snap.at}`);
   });
 }

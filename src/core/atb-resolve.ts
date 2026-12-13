@@ -26,6 +26,13 @@ export const AUTHORIZATION = { none: 0, "definition-controller": 1, "delegated-b
 export const PERIOD_ACTIVITY = { active: 1, "no-activity": 2, "data-missing": 3 } as const;
 export const REVIEW_KIND = { "commitment-check": 1, recomputation: 2, "source-check": 3, assurance: 4, dissent: 5 } as const;
 export const REVIEW_CONCLUSION = { consistent: 1, "exceptions-noted": 2, inconsistent: 3, "unable-to-conclude": 4 } as const;
+/** Revision 1 (2026-12-12): the lot methods, a lot's status, the flags a policy must apply, the default base profile. */
+export const LOT_METHODS = ["fifo", "average", "specific-id"] as const;
+export const LOT_STATUS = { measured: 1, gap: 2 } as const;
+export const REQUIRED_FLAGS = ["cash-scope", "restricted", "custody"] as const;
+export const DEFAULT_POLICY = "atb:policy:base-usd-accrual-fifo@1";
+export const LOT_LEAF_TYPES = ["bytes32", "bytes32", "bytes32", "uint64", "uint8", "int256", "int256", "int256", "int256", "int256", "int256", "int256", "int256"];
+export const AVERAGE_LOT = keccak256(toUtf8Bytes("atb:lot:average"));
 
 export const POSTING_TUPLE =
   "tuple(bytes32 postingRef,uint32 periodIndex,uint64 occurredAt,uint8 kind,uint8 cashActivity,uint8 support," +
@@ -215,6 +222,26 @@ interface Ctx {
   decimals: number;
   series: Record<string, string>;
   measurement: number;
+  /** Revision 1: the policy the journal is resolved under (its flags and lots). */
+  policy?: AccountingPolicy;
+}
+
+/** An accounting policy document (profiles/*.json): its id, decimals, the flags it applies, its lots and revisions. */
+export type AccountingPolicy = Record<string, unknown> & {
+  id: string;
+  amountDecimals?: number;
+  flagsApplied?: string[];
+  lots?: { method?: string | null; accounts?: string[]; note?: string };
+  profile?: { kind: string; base?: string; basePolicyId?: string; deviations?: unknown[]; name?: string };
+  revisions?: { reissueGraceDays?: number; note?: string };
+};
+
+/** The policy a journal declares (stream.policy), or the default base profile (revision 1). */
+export function policyOf(journal: { stream: { policy?: unknown } }, policies: Map<string, AccountingPolicy>): AccountingPolicy {
+  const id = (journal.stream && (journal.stream.policy as string | undefined)) || DEFAULT_POLICY;
+  const p = policies.get(id);
+  if (!p) throw new Error(`unknown policy ${id}`);
+  return p;
 }
 
 export function normalizePosting(p: JournalPosting, ctx: Ctx): Posting {
@@ -471,6 +498,371 @@ export function closeHashOf(f: CloseFields): string {
 
 type Fmt = Record<string, unknown>;
 
+// ------------------------------------------------------------------------------------------------ lot table (Section 5.6, revision 1)
+
+/** floor(a * b / c) rounded half to even, for a, b >= 0 and c > 0. */
+export function mulDivHalfEven(a: bigint, b: bigint, c: bigint): bigint {
+  const n = a * b;
+  const q = n / c;
+  const r = n % c;
+  if (2n * r > c || (2n * r === c && q % 2n === 1n)) return q + 1n;
+  return q;
+}
+
+type LotStatusName = "measured" | "gap";
+interface LotState {
+  lotId: string;
+  label: string | null;
+  acquiredAt: number;
+  status: LotStatusName;
+  seq: number;
+  qty: bigint;
+  cost: bigint | null;
+  opening: { qty: bigint; cost: bigint | null };
+  inQty: bigint;
+  inCost: bigint | null;
+  reliefQty: bigint;
+  reliefCost: bigint | null;
+}
+interface Holding {
+  accountId: string;
+  seriesId: string;
+  lots: Map<string, LotState>;
+}
+interface Slice {
+  lotId: string;
+  label: string | null;
+  acquiredAt: number;
+  status: LotStatusName;
+  qty: bigint;
+  cost: bigint | null;
+}
+type Violation = { posting?: string; close?: unknown; policy?: string; errors: string[] };
+export interface LotTable {
+  method: string | null | undefined;
+  accounts: string[];
+  rows: Fmt[];
+  leaves: string[];
+  root: string;
+  disposals: Fmt[];
+  tieOut: Fmt[];
+  violations: Violation[];
+}
+type LotEntry = { account?: string; series?: string; lot: string; quantity: string | number; cost?: string | number; acquiredAt?: string | number };
+
+/**
+ * Replays the lots of the lot-measured accounts the policy names and returns the lot table of `period`: one row per lot
+ * (and per unlotted remainder) of every holding on a lot-measured account with a non-zero opening, movement or closing,
+ * the disposals of the period with the cost relieved under the policy's method, the tie-out of each lot-measured account
+ * to the trial balance, and the root of the table. Postings of earlier periods apply first, in journal order; then the
+ * postings of the period, in journal order. (FOGA's port of the reference resolver's lotTableOf, revision 1.)
+ */
+export function lotTableOf(ctx: Ctx, policy: { lots?: { method?: string | null; accounts?: string[] } }, postings: Posting[], cutoff: number, period: number, tables: Tables): LotTable {
+  const { chart, decimals, series } = ctx;
+  const lotsPolicy = policy.lots ?? { method: null, accounts: [] };
+  const method = lotsPolicy.method;
+  const lotAccounts = new Set(
+    (lotsPolicy.accounts ?? []).map((c) => {
+      const a = chart.byCode.get(c);
+      if (!a) throw new Error(`policy lot account ${c} is not in the chart`);
+      return a.accountId;
+    }),
+  );
+  const empty: LotTable = { method, accounts: lotsPolicy.accounts ?? [], rows: [], leaves: [], root: ZERO32, disposals: [], tieOut: [], violations: [] };
+  if (!lotAccounts.size) return empty;
+  if (!(LOT_METHODS as readonly string[]).includes(String(method))) throw new Error(`unknown lot method ${method}`);
+
+  const violations: Violation[] = [];
+  const disposals: Fmt[] = [];
+  const holdings = new Map<string, Holding>();
+  let seq = 0;
+  const codeOf = (acc: string): string => chart.byId.get(acc)!.code;
+  const seriesOfAlias = (alias: string): string => seriesIdOf(series[alias] || alias);
+  const holdingOf = (acc: string, ser: string): Holding => {
+    const k = holdingKey(acc, ser);
+    if (!holdings.has(k)) holdings.set(k, { accountId: acc, seriesId: ser, lots: new Map() });
+    return holdings.get(k)!;
+  };
+  const lotOf = (h: Holding, lotId: string, label: string | null, acquiredAt: number, status: LotStatusName): LotState => {
+    if (!h.lots.has(lotId)) {
+      const gap = status === "gap";
+      h.lots.set(lotId, { lotId, label, acquiredAt, status, seq: seq++, qty: 0n, cost: gap ? null : 0n, opening: { qty: 0n, cost: gap ? null : 0n }, inQty: 0n, inCost: gap ? null : 0n, reliefQty: 0n, reliefCost: gap ? null : 0n });
+    }
+    return h.lots.get(lotId)!;
+  };
+  const addTo = (lot: LotState, qty: bigint, cost: bigint | null, track: boolean): void => {
+    lot.qty += qty;
+    if (lot.cost !== null) lot.cost += cost as bigint;
+    if (track) {
+      lot.inQty += qty;
+      if (lot.inCost !== null) lot.inCost += cost as bigint;
+    }
+  };
+  const take = (lot: LotState, qty: bigint, track: boolean): Slice => {
+    const cost = lot.cost === null ? null : qty === lot.qty ? lot.cost : mulDivHalfEven(lot.cost, qty, lot.qty);
+    lot.qty -= qty;
+    if (cost !== null) lot.cost = (lot.cost as bigint) - cost;
+    if (track) {
+      lot.reliefQty += qty;
+      if (lot.reliefCost !== null && cost !== null) lot.reliefCost += cost;
+    }
+    return { lotId: lot.lotId, label: lot.label, acquiredAt: lot.acquiredAt, status: lot.status, qty, cost };
+  };
+  const matches = (entry: { account?: string; series?: string }, acc: string, ser: string): boolean =>
+    (entry.account === undefined || entry.account === codeOf(acc)) && (entry.series === undefined || seriesOfAlias(entry.series) === ser);
+  const measurementOf = (p: Posting): { relieved?: LotEntry[]; lots?: LotEntry[]; status?: string } => (p.raw.measurement ?? {}) as { relieved?: LotEntry[]; lots?: LotEntry[]; status?: string };
+
+  /** Relieves `need` units of a holding under the policy method; quantity without a lot record goes first. */
+  const relieve = (p: Posting, h: Holding, need: bigint, track: boolean): Slice[] => {
+    const slices: Slice[] = [];
+    const gap = h.lots.get(ZERO32);
+    if (gap && gap.qty > 0n) {
+      const q = gap.qty < need ? gap.qty : need;
+      slices.push(take(gap, q, track));
+      need -= q;
+    }
+    if (need > 0n && method === "specific-id") {
+      const named = (measurementOf(p).relieved ?? []).filter((e) => matches(e, h.accountId, h.seriesId));
+      for (const e of named) {
+        if (need === 0n) break;
+        const lot = h.lots.get(utf8Hash(e.lot));
+        const q = BigInt(e.quantity);
+        if (!lot || lot.qty < q) {
+          violations.push({ posting: p.ref, errors: [`LotNotAvailable:${e.lot}`] });
+          continue;
+        }
+        slices.push(take(lot, q > need ? need : q, track));
+        need -= q > need ? need : q;
+      }
+    } else if (need > 0n) {
+      const open = [...h.lots.values()].filter((l) => l.lotId !== ZERO32 && l.qty > 0n).sort((a, b) => a.acquiredAt - b.acquiredAt || a.seq - b.seq);
+      for (const lot of open) {
+        if (need === 0n) break;
+        const q = lot.qty < need ? lot.qty : need;
+        slices.push(take(lot, q, track));
+        need -= q;
+      }
+    }
+    if (need > 0n) {
+      violations.push({ posting: p.ref, errors: [`LotQuantityInsufficient:${codeOf(h.accountId)}`] });
+      const gapLot = lotOf(h, ZERO32, null, 0, "gap");
+      gapLot.qty += need; // keeps the roll-forward visible; the remainder is unmeasured
+      slices.push(take(gapLot, need, track));
+    }
+    return slices;
+  };
+
+  const crossingName = (c: number): string | undefined => (Object.keys(CROSSING) as (keyof typeof CROSSING)[]).find((k) => CROSSING[k] === c);
+  const apply = (p: Posting, track: boolean): void => {
+    const s = p.struct;
+    const m = measurementOf(p);
+    const legs = s.quantities.filter(([acc]) => lotAccounts.has(acc));
+    if (!legs.length) return;
+    const transfers = new Map<string, Slice[]>(); // seriesId -> slices relieved by internal legs of this posting
+    // reliefs first
+    for (const [acc, ser, q, crossing] of legs) {
+      if (q >= 0n) continue;
+      const h = holdingOf(acc, ser);
+      const slices = relieve(p, h, -q, track);
+      if (crossing === CROSSING.internal) {
+        transfers.set(ser, [...(transfers.get(ser) ?? []), ...slices]);
+        continue;
+      }
+      if (!track) continue;
+      const measured = slices.every((x) => x.cost !== null);
+      const relievedCost = measured ? slices.reduce((a, x) => a + (x.cost as bigint), 0n) : null;
+      const declared = (m.relieved ?? []).filter((e) => matches(e, acc, ser));
+      if (relievedCost === null && m.status !== "gap") violations.push({ posting: p.ref, errors: ["LotGapNotDeclared"] });
+      if (relievedCost !== null && declared.length && declared.every((e) => e.cost !== undefined)) {
+        const declaredCost = declared.reduce((a, e) => a + parseAmount(e.cost as string, decimals), 0n);
+        if (declaredCost !== relievedCost) violations.push({ posting: p.ref, errors: [`LotReliefMismatch:declared ${declaredCost} recomputed ${relievedCost}`] });
+      }
+      const inflowSameAccount = s.quantities.some(([a2, , q2]) => a2 === acc && q2 > 0n);
+      if (relievedCost !== null && !inflowSameAccount && s.amounts.length) {
+        const net = s.amounts.filter(([a2]) => a2 === acc).reduce((a, [, v]) => a + v, 0n);
+        if (net !== -relievedCost) violations.push({ posting: p.ref, errors: [`LotReliefMismatch:posted ${-net} recomputed ${relievedCost}`] });
+      }
+      let result = 0n;
+      for (const [a2, v] of s.amounts) {
+        const cls = chart.byId.get(a2)!.class;
+        if (cls === CLASS.income || cls === CLASS.expense) result -= v;
+      }
+      disposals.push({
+        posting: p.ref,
+        account: codeOf(acc),
+        seriesId: ser,
+        quantity: (-q).toString(),
+        crossing: crossingName(crossing),
+        lots: slices.map((x) => ({ lot: x.label, quantity: x.qty.toString(), cost: x.cost === null ? null : x.cost.toString() })),
+        relievedCost: relievedCost === null ? null : relievedCost.toString(),
+        status: relievedCost === null ? "gap" : "measured",
+        resultOfPosting: relievedCost === null || !s.amounts.length ? null : result.toString(),
+      });
+    }
+    // then inflows
+    const positives = legs.filter(([, , q]) => q > 0n);
+    for (const [acc, ser, q, crossing] of positives) {
+      const h = holdingOf(acc, ser);
+      if (crossing === CROSSING.internal) {
+        let need = q;
+        const pool = transfers.get(ser) ?? [];
+        while (need > 0n && pool.length) {
+          const sl = pool[0];
+          const qty = sl.qty <= need ? sl.qty : need;
+          const cost = sl.cost === null ? null : qty === sl.qty ? sl.cost : mulDivHalfEven(sl.cost, qty, sl.qty);
+          const lot = lotOf(h, sl.lotId, sl.label, sl.acquiredAt, sl.status);
+          addTo(lot, qty, cost, track);
+          sl.qty -= qty;
+          if (sl.cost !== null) sl.cost -= cost as bigint;
+          if (sl.qty === 0n) pool.shift();
+          need -= qty;
+        }
+        if (need > 0n) {
+          violations.push({ posting: p.ref, errors: ["LotTransferUnmatched"] });
+          addTo(lotOf(h, ZERO32, null, 0, "gap"), need, null, track);
+        }
+        continue;
+      }
+      const entries = (m.lots ?? []).filter((e) => matches(e, acc, ser));
+      const positiveOnAccount = positives.filter(([a2]) => a2 === acc).length;
+      const debit = s.amounts.filter(([a2, v]) => a2 === acc && v > 0n).reduce((a, [, v]) => a + v, 0n);
+      if (m.status === "gap" || !entries.length) {
+        if (m.status !== "gap") violations.push({ posting: p.ref, errors: [`LotRecordMissing:${codeOf(acc)}`] });
+        addTo(lotOf(h, ZERO32, null, 0, "gap"), q, null, track);
+        continue;
+      }
+      let qtySum = 0n;
+      let costSum = 0n;
+      for (const e of entries) {
+        const qty = BigInt(e.quantity);
+        const cost = parseAmount(e.cost as string, decimals);
+        const acquiredAt = toUnix((e.acquiredAt ?? p.raw.occurredAt) as string | number);
+        const lot = method === "average" ? lotOf(h, AVERAGE_LOT, "average", 0, "measured") : lotOf(h, utf8Hash(e.lot), e.lot, acquiredAt, "measured");
+        addTo(lot, qty, cost, track);
+        qtySum += qty;
+        costSum += cost;
+      }
+      if (qtySum !== q) violations.push({ posting: p.ref, errors: [`LotRecordMismatch:quantity ${qtySum} vs ${q}`] });
+      if (positiveOnAccount === 1 && s.amounts.length && costSum !== debit) violations.push({ posting: p.ref, errors: [`LotRecordMismatch:cost ${costSum} vs ${debit}`] });
+    }
+  };
+
+  const before: Posting[] = [];
+  const during: Posting[] = [];
+  for (let i = 0; i < cutoff; i++) {
+    const st = postings[i].struct;
+    if (st.periodIndex < period) before.push(postings[i]);
+    else if (st.periodIndex === period) during.push(postings[i]);
+  }
+  for (const p of before) apply(p, false);
+  for (const h of holdings.values()) for (const lot of h.lots.values()) lot.opening = { qty: lot.qty, cost: lot.cost };
+  for (const p of during) apply(p, true);
+
+  const rows: Fmt[] = [];
+  const leaves: string[] = [];
+  const sortedHoldings = [...holdings.values()].sort((a, b) =>
+    a.accountId !== b.accountId ? (BigInt(a.accountId) < BigInt(b.accountId) ? -1 : 1) : BigInt(a.seriesId) < BigInt(b.seriesId) ? -1 : BigInt(a.seriesId) > BigInt(b.seriesId) ? 1 : 0,
+  );
+  for (const h of sortedHoldings) {
+    const lots = [...h.lots.values()].sort((a, b) => (BigInt(a.lotId) < BigInt(b.lotId) ? -1 : 1));
+    for (const lot of lots) {
+      if (lot.opening.qty === 0n && lot.inQty === 0n && lot.reliefQty === 0n && lot.qty === 0n) continue;
+      const gap = lot.status === "gap";
+      const c = (v: bigint | null): string | null => (gap || v === null ? null : v.toString());
+      rows.push({
+        account: codeOf(h.accountId),
+        seriesId: h.seriesId,
+        lot: lot.label,
+        lotId: lot.lotId,
+        acquiredAt: lot.acquiredAt,
+        status: lot.status,
+        opening: { quantity: lot.opening.qty.toString(), cost: c(lot.opening.cost) },
+        in: { quantity: lot.inQty.toString(), cost: c(lot.inCost) },
+        relief: { quantity: lot.reliefQty.toString(), cost: c(lot.reliefCost) },
+        closing: { quantity: lot.qty.toString(), cost: c(lot.cost) },
+      });
+      const z = (v: bigint | null): bigint => (gap || v === null ? 0n : v);
+      leaves.push(
+        keccak256(
+          abi.encode(LOT_LEAF_TYPES, [h.accountId, h.seriesId, lot.lotId, lot.acquiredAt, LOT_STATUS[lot.status], lot.opening.qty, z(lot.opening.cost), lot.inQty, z(lot.inCost), lot.reliefQty, z(lot.reliefCost), lot.qty, z(lot.cost)]),
+        ),
+      );
+    }
+  }
+
+  // tie-out: a lot-measured account's balance equals the closing cost of its lots unless an unlotted quantity remains
+  const tieOut: Fmt[] = [];
+  for (const code of lotsPolicy.accounts ?? []) {
+    const acc = chart.byCode.get(code)!.accountId;
+    const hs = [...holdings.values()].filter((h) => h.accountId === acc);
+    const unmeasured = hs.some((h) => [...h.lots.values()].some((l) => l.status === "gap" && (l.qty !== 0n || l.reliefQty !== 0n || l.inQty !== 0n)));
+    const lotCost = hs.reduce((a, h) => a + [...h.lots.values()].filter((l) => l.status === "measured").reduce((x, l) => x + (l.cost as bigint), 0n), 0n);
+    const row = tables.rows.find((r) => r.code === code);
+    const balance = row ? row.closing : 0n;
+    const ties = unmeasured ? null : lotCost === balance;
+    if (ties === false) violations.push({ close: { period }, errors: [`LotTableDoesNotTie:${code} lots ${lotCost} balance ${balance}`] });
+    tieOut.push({ account: code, lotCost: lotCost.toString(), balance: balance.toString(), ties });
+  }
+  return { method, accounts: lotsPolicy.accounts ?? [], rows, leaves, root: merkleRoot(leaves), disposals, tieOut, violations };
+}
+
+// ------------------------------------------------------------------------------------------------ finality of closes (Section 5.5)
+
+export type CloseStatus = "superseded" | "final" | "provisional" | "overdue";
+interface StatusClose {
+  closedAt?: number;
+  closeHash: string;
+  periodIndex: number;
+  version: number;
+  prevCloseHash: string;
+}
+
+/**
+ * Reader status of every close visible at time `t` (closes recorded at or before `t`): superseded (a later version of the
+ * period exists), final (the latest version, and neither it nor any close it carries from is affected), provisional (the
+ * latest version, carrying from an affected or superseded close, within the grace window) and overdue (as provisional,
+ * after the grace window has elapsed without re-issue). The chain is affected from the time the first stale predecessor
+ * was superseded (its next version's closedAt).
+ */
+export function statusesAt(closes: StatusClose[], t: number, graceSeconds: number): Record<string, CloseStatus> {
+  const visible = closes.filter((c) => c.closedAt !== undefined && c.closedAt !== null && c.closedAt <= t);
+  const byHash = new Map(visible.map((c) => [c.closeHash, c]));
+  const versionsOf = (p: number): StatusClose[] => visible.filter((c) => c.periodIndex === p).sort((a, b) => a.version - b.version);
+  const latestOf = (p: number): StatusClose => {
+    const v = versionsOf(p);
+    return v[v.length - 1];
+  };
+  const supersededAt = (c: StatusClose): number | null => {
+    const next = versionsOf(c.periodIndex).find((x) => x.version === c.version + 1);
+    return next ? (next.closedAt as number) : null;
+  };
+  const memo = new Map<string, number | null>();
+  const affectedSince = (c: StatusClose): number | null => {
+    if (memo.has(c.closeHash)) return memo.get(c.closeHash)!;
+    let since: number | null = null;
+    const pred = c.periodIndex > 1 ? byHash.get(c.prevCloseHash) : undefined;
+    if (pred) {
+      const candidates = [supersededAt(pred), affectedSince(pred)].filter((x): x is number => x !== null);
+      since = candidates.length ? Math.min(...candidates) : null;
+    }
+    memo.set(c.closeHash, since);
+    return since;
+  };
+  const out: Record<string, CloseStatus> = {};
+  for (const c of visible) {
+    const key = `${c.periodIndex}v${c.version}`;
+    if (latestOf(c.periodIndex) !== c) {
+      out[key] = "superseded";
+      continue;
+    }
+    const since = affectedSince(c);
+    out[key] = since === null ? "final" : t < since + graceSeconds ? "provisional" : "overdue";
+  }
+  return out;
+}
+
+export const graceSecondsOf = (policy: AccountingPolicy): number => (policy.revisions?.reissueGraceDays ?? 0) * 86400;
+
 function statementsOf(ctx: Ctx, tables: Tables, postings: Posting[], cutoff: number, period: number): Fmt {
   const { chart, decimals } = ctx;
   const fmt = (v: bigint): string => formatAmount(v, decimals);
@@ -638,12 +1030,25 @@ function statementsOf(ctx: Ctx, tables: Tables, postings: Posting[], cutoff: num
     consolidation = { intraGroupPairs: [...pairs.values()].map((e) => ({ members: e.members, incomeBooked: fmt(e.income), expenseBooked: fmt(e.expense) })), eliminatedIncome: fmt(eliminated), unmatched };
   }
 
+  // flags the policy applies (Section 6.1, revision 1): without restricted and custody the split of rights is not determinable
+  const applied = new Set(ctx.policy?.flagsApplied ?? []);
+  const missingFlags = REQUIRED_FLAGS.filter((f) => !applied.has(f));
+  const rightsDeterminable = !(missingFlags as readonly string[]).includes("restricted") && !(missingFlags as readonly string[]).includes("custody");
+  const disclosureGaps: Fmt[] = [];
+  if (!rightsDeterminable) {
+    disclosureGaps.push({
+      item: "rightsRestrictionsCommitments",
+      reason: `the policy does not apply the ${missingFlags.filter((f) => f !== "cash-scope").join(" and ")} flag${missingFlags.length > 1 ? "s" : ""}`,
+      withheld: ["ownedFree", "ownedRestricted", "heldForOthers", "owedForFundsHeld", "freeLiquidFunds", "runwayPeriods"],
+    });
+  }
+
   const freeLiquidFunds = tables.rows.filter((r) => cashAccounts.has(r.accountId) && !(acct(r.code).flags & FLAG.restricted)).reduce((x, r) => x + r.closing, 0n);
   const burn = flows.operating < 0n ? -flows.operating : 0n;
   const indicators = {
-    freeLiquidFunds: fmt(freeLiquidFunds),
+    freeLiquidFunds: rightsDeterminable ? fmt(freeLiquidFunds) : null,
     operatingNetCash: fmt(flows.operating),
-    runwayPeriods: burn > 0n ? (Number(freeLiquidFunds) / Number(burn)).toFixed(2) : null,
+    runwayPeriods: rightsDeterminable && burn > 0n ? (Number(freeLiquidFunds) / Number(burn)).toFixed(2) : null,
     externalSupport: { cash: fmt(sumOf(support.cashContributions)), nonCash: flowsStatement.nonCashSupport, freeResources: support.freeResources.length },
     coverage: gaps.length || expenses === 0n ? null : (Number(income) / Number(expenses)).toFixed(4),
     note: "Ratios are omitted when a denominator is zero or a measurement gap affects the period.",
@@ -653,14 +1058,20 @@ function statementsOf(ctx: Ctx, tables: Tables, postings: Posting[], cutoff: num
     result,
     flows: flowsStatement,
     netAssetsChange,
-    notes: { rightsRestrictionsCommitments: Object.fromEntries(Object.entries(rights).map(([k, v]) => [k, fmt(v)])), externalSupport: support, capacity, measurementGaps: gaps },
+    notes: {
+      rightsRestrictionsCommitments: { determinable: rightsDeterminable, ...Object.fromEntries(Object.entries(rights).map(([k, v]) => [k, rightsDeterminable || k === "futureDelivery" ? fmt(v) : null])) },
+      externalSupport: support,
+      capacity: applied.has("capacity") ? capacity : null,
+      measurementGaps: gaps,
+      disclosureGaps,
+    },
     consolidation,
     indicators,
   };
 }
 
 function emptyStatements(): Fmt {
-  return { position: { assets: {}, liabilities: {}, netAssets: {}, totals: {} }, result: { income: {}, expenses: {}, totals: {} }, flows: {}, netAssetsChange: {}, notes: { rightsRestrictionsCommitments: {}, externalSupport: {}, capacity: [], measurementGaps: [] }, consolidation: null, indicators: null };
+  return { position: { assets: {}, liabilities: {}, netAssets: {}, totals: {} }, result: { income: {}, expenses: {}, totals: {} }, flows: {}, netAssetsChange: {}, notes: { rightsRestrictionsCommitments: {}, externalSupport: {}, capacity: [], measurementGaps: [], disclosureGaps: [] }, consolidation: null, indicators: null };
 }
 
 // ------------------------------------------------------------------------------------------------ journal resolution
@@ -699,6 +1110,8 @@ export interface CloseSpec {
   boundaryHash?: string;
   coverage?: unknown;
   consolidation?: Record<string, unknown>;
+  /** Revision 1: when the close was recorded (for the reader's status of closes). */
+  closedAt?: string | number;
 }
 
 export interface ResolvedClose {
@@ -718,31 +1131,48 @@ export interface ResolvedClose {
   revises: string;
   activity: number;
   affected?: boolean;
+  /** Revision 1: the lot table of the period and when the close was recorded. */
+  lots: LotTable;
+  closedAt?: number;
 }
 
 export interface Resolution {
   chart: Chart;
+  policy: AccountingPolicy;
   policyId: string;
   streamId: bigint;
   postings: Posting[];
   closes: ResolvedClose[];
-  violations: { posting?: string; close?: unknown; errors: string[] }[];
+  violations: { posting?: string; close?: unknown; policy?: string; errors: string[] }[];
   ctx: Ctx;
+  /** Revision 1: the reporting authorization as the registry records it (verified on chain for kinds 1 and 2 only). */
+  authorization: { kind: string; verified: boolean; document: unknown; basis: string };
+  /** Revision 1: the reader's status of every close visible at a time (ISO or unix seconds). */
+  statusesAt: (t: string | number) => Record<string, CloseStatus>;
 }
 
-export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; policy: Record<string, unknown> & { id: string; amountDecimals?: number } }): Resolution {
+export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; policy: AccountingPolicy }): Resolution {
   const chart = loadChart(opts.chart);
   const policy = opts.policy;
   const st = journal.stream;
   const measurement = MEASUREMENT[st.measurement];
   const decimals = st.amountDecimals ?? policy.amountDecimals ?? 0;
-  const ctx: Ctx = { chart, decimals, series: journal.series ?? {}, measurement };
+  const ctx: Ctx = { chart, decimals, series: journal.series ?? {}, measurement, policy };
   const streamId = BigInt(st.streamId ?? 1);
   const postings = journal.postings.map((p) => normalizePosting(p, ctx));
   for (const p of postings) p.hash = postingHash(streamId, p.struct);
 
   const state: PostState = { periodCount: 0, revision: 0, postingRefs: new Set(), corrections: new Set() };
   const violations: Resolution["violations"] = [];
+  const missingFlags = REQUIRED_FLAGS.filter((f) => !(policy.flagsApplied ?? []).includes(f));
+  if (missingFlags.length) violations.push({ policy: policy.id, errors: [`PolicyFlagsIncomplete:${missingFlags.join(",")}`] });
+  // the reporting authorization as the registry records it (Section 4.2): verified on chain for kinds 1 and 2 only
+  const stAuth = st.authorization as { kind: keyof typeof AUTHORIZATION; document?: unknown } | undefined;
+  const authKind = stAuth ? AUTHORIZATION[stAuth.kind] : AUTHORIZATION.none;
+  const authorization: Resolution["authorization"] = stAuth
+    ? { kind: stAuth.kind, verified: authKind === AUTHORIZATION["definition-controller"] || authKind === AUTHORIZATION["delegated-by-controller"], document: stAuth.document, basis: "" }
+    : { kind: "none", verified: false, document: null, basis: "" };
+  authorization.basis = authorization.verified ? "verified-onchain" : st.basis === "observer" && !stAuth ? "observer" : "declared";
   const closes: ResolvedClose[] = [];
   let posted = 0;
   const latest = new Map<number, ResolvedClose>();
@@ -784,6 +1214,14 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
       violations.push({ close: { period: periodIndex, cutoff }, errors: [`StatementsNotDerivable:${(e as Error).message}`] });
       statements = emptyStatements();
     }
+    let lots: LotTable;
+    try {
+      lots = measurement === MEASUREMENT.financial ? lotTableOf(ctx, policy, postings, cutoff, periodIndex, t) : lotTableOf(ctx, { lots: { method: null, accounts: [] } }, postings, cutoff, periodIndex, t);
+    } catch (e) {
+      violations.push({ close: { period: periodIndex, cutoff }, errors: [`LotTableNotDerivable:${(e as Error).message}`] });
+      lots = { method: null, accounts: [], rows: [], leaves: [], root: ZERO32, disposals: [], tieOut: [], violations: [] };
+    }
+    for (const v of lots.violations) if (!violations.some((x) => JSON.stringify(x) === JSON.stringify(v))) violations.push(v);
     const activityName = spec.activity ?? (t.postingCount ? "active" : "no-activity");
     const activity = PERIOD_ACTIVITY[activityName];
     const notes = statements.notes as Fmt;
@@ -799,6 +1237,7 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
         amountDecimals: decimals,
         policy: policy.id,
         policyId: policyIdOf(policy),
+        policyProfile: policy.profile ?? { kind: "custom" },
         chart: chart.id,
         chartId: chart.chartId,
       },
@@ -807,14 +1246,15 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
       unitVersion: spec.unitVersion ?? st.unit.version,
       boundaryHash: spec.boundaryHash ? asBytes32(spec.boundaryHash) : unitBoundary,
       journalCutoff: cutoff,
-      roots: { journalRoot: t.journalRoot, trialBalanceRoot: t.trialBalanceRoot, quantityRoot: t.quantityRoot },
+      roots: { journalRoot: t.journalRoot, trialBalanceRoot: t.trialBalanceRoot, quantityRoot: t.quantityRoot, lotTableRoot: lots.root },
       totals: { postingCount: t.postingCount, debitTotal: t.debitTotal.toString(), creditTotal: t.creditTotal.toString() },
       trialBalance: t.rows.map((r) => ({ account: r.code, opening: r.opening.toString(), debit: r.debit.toString(), credit: r.credit.toString(), closing: r.closing.toString() })),
       quantityRegister: t.qrows.map((r) => ({ accountId: r.accountId, seriesId: r.seriesId, opening: r.opening.toString(), in: r.inQty.toString(), out: r.outQty.toString(), mint: r.mintQty.toString(), burn: r.burnQty.toString(), adjust: r.adjustQty.toString(), internalNet: r.internalNet.toString(), closing: r.closing.toString() })),
       statements: { position: statements.position, result: statements.result, flows: statements.flows, netAssetsChange: statements.netAssetsChange },
       notes: { ...notes, coverage: spec.coverage ?? st.coverage ?? null, consolidation: spec.consolidation ? { ...spec.consolidation, reconciliation: statements.consolidation } : statements.consolidation },
+      lotTable: { method: lots.method, accounts: lots.accounts, rows: lots.rows, disposals: lots.disposals, tieOut: lots.tieOut },
       indicators: statements.indicators,
-      authorization: st.authorization ?? null,
+      authorization,
     };
     if (isRevision && prior) {
       document.openingBridge = t.rows
@@ -844,14 +1284,14 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
       documentHash,
     };
     const closeHash = closeHashOf(fields);
-    const close: ResolvedClose = { spec, periodIndex, version, periodStart, periodEnd, cutoff, tables: t, statements, document, documentHash, closeHash, fields, prevCloseHash: fields.prevCloseHash, revises: fields.revises, activity };
+    const close: ResolvedClose = { spec, periodIndex, version, periodStart, periodEnd, cutoff, tables: t, lots, statements, document, documentHash, closeHash, fields, prevCloseHash: fields.prevCloseHash, revises: fields.revises, activity, closedAt: spec.closedAt !== undefined ? toUnix(spec.closedAt) : undefined };
     closes.push(close);
     latest.set(periodIndex, close);
     if (!isRevision) state.periodCount = periodIndex;
     else state.revision = 0;
   }
   for (const c of closes) c.affected = c.periodIndex > 1 ? latest.get(c.periodIndex - 1)!.closeHash !== c.prevCloseHash : false;
-  return { chart, policyId: policyIdOf(policy), streamId, postings, closes, violations, ctx };
+  return { chart, policy, policyId: policyIdOf(policy), streamId, postings, closes, violations, ctx, authorization, statusesAt: (t) => statusesAt(closes, toUnix(t), graceSecondsOf(policy)) };
 }
 
 /** The CloseInput of ATBRegistry.closePeriod for a resolved close: what the issuer publishes. */

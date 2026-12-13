@@ -72,7 +72,7 @@ import { geoFact, nodeScopeGroups } from "./geo.js";
 import { inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./inference.js";
 import { profileFact } from "./confidential.js";
 import { placementsOf, sessionsOf } from "./coevolution.js";
-import { FOGA_POLICY_ID, LEDGER_FILES, ledgerUrl, streamFact } from "./ledger.js";
+import { FOGA_POLICY_V1_ID, LEDGER_FILES, ledgerUrl, streamFact } from "./ledger.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
 import { readModelKey } from "./model/adapters.js";
@@ -264,7 +264,7 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
     identity: { agentId: id.agentId ?? null, identityRegistry: node.world.has("identity8004") ? k.identity.address : null, anchorRegistry: k.aid.address, recordId: id.recordId ?? null, economicUnit: id.unitId ?? null },
     inference: series.length ? { ledger: k.aito.ledgerAddress, consumer: getAddress(id.operator), series: series.map((x) => ({ model: seriesName(x), seriesId: x.seriesId, supply: x.supply, acceptance: x.acceptance })) } : null,
     economics: { windowDays: cfg.economics.windowDays, replenishment: rules ? { gas: rules.gas ?? null, inference: rules.inference, hosting: rules.hosting } : null },
-    books: books ? { registry: books.registry, streamId: books.streamId, policyId: FOGA_POLICY_ID, periodSeconds: books.periodSeconds, journal: ledgerUrl(node, LEDGER_FILES.journal) } : null,
+    books: books ? { registry: books.registry, streamId: books.streamId, policyId: books.policyId ?? FOGA_POLICY_V1_ID, periodSeconds: books.periodSeconds, journal: ledgerUrl(node, LEDGER_FILES.journal) } : null,
     endpoints: endpointsOf(node),
   };
 }

@@ -1,27 +1,27 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-07T17:49:33.572Z",
+  "at": "2026-12-12T15:14:32.955Z",
   "world": {
-    "worldId": "anvil-31337-20261207T174735Z",
+    "worldId": "anvil-31337-20261212T151207Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
     "mode": "deployed",
-    "bundleHash": "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace",
+    "bundleHash": "0x2a9d38be4c7b60747884a0a77f5718e266f5dad107e61190704278ceeb74b074",
     "generations": {
-      "2026-12-08": 89
+      "2026-12-12": 89
     }
   },
   "source": {
     "rpc": "http://127.0.0.1:8549",
-    "collectedAt": "2026-12-07T17:49:33.462Z",
+    "collectedAt": "2026-12-12T15:14:32.729Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 530
+    "blockNumber": 531
   },
-  "bundleHash": "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace",
+  "bundleHash": "0x2a9d38be4c7b60747884a0a77f5718e266f5dad107e61190704278ceeb74b074",
   "layers": {
     "1": "chain and code: the address holds code on the expected chain",
     "2": "interfaces: ERC-165 declarations against the interfaces the contract is built from",
@@ -2588,7 +2588,7 @@
       "subject": "8536/RecruitmentRegistry",
       "check": "code",
       "verdict": "Pass",
-      "actual": "21861 bytes"
+      "actual": "21952 bytes"
     },
     {
       "layer": 2,
@@ -2616,9 +2616,9 @@
       "subject": "8536/RecruitmentRegistry",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xd508cf5014aaa6a6d3e0306d6ad39feefdd878b6b9ce2a9901bed871abdfd83d",
-      "actual": "0xd508cf5014aaa6a6d3e0306d6ad39feefdd878b6b9ce2a9901bed871abdfd83d",
-      "detail": "21861 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0x8269c03e04bd534aef1a2d6c741a8bcf22af7bfe5da6a88f0ec5da11b753373b",
+      "actual": "0x8269c03e04bd534aef1a2d6c741a8bcf22af7bfe5da6a88f0ec5da11b753373b",
+      "detail": "21952 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 4,
@@ -2745,7 +2745,7 @@
       "subject": "8537/SessionModule",
       "check": "code",
       "verdict": "Pass",
-      "actual": "4713 bytes"
+      "actual": "4848 bytes"
     },
     {
       "layer": 2,
@@ -2759,9 +2759,9 @@
       "subject": "8537/SessionModule",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xca8423fe80be72aaa85a780ec32fabeb6f8e9d1e6489fae1b4db630b0368f270",
-      "actual": "0xca8423fe80be72aaa85a780ec32fabeb6f8e9d1e6489fae1b4db630b0368f270",
-      "detail": "4713 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x2da95e7d6fa4f496f61ed2a56c60ccf53b80e8e7c1887bbb4c43804a3b558b57",
+      "actual": "0x2da95e7d6fa4f496f61ed2a56c60ccf53b80e8e7c1887bbb4c43804a3b558b57",
+      "detail": "4848 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
@@ -2782,8 +2782,8 @@
       "subject": "8537/CandidateModule",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xb79fa8768393531f9eb4d4704d26872611f08cb0a9800b999f8b7f07eed55cb1",
-      "actual": "0xb79fa8768393531f9eb4d4704d26872611f08cb0a9800b999f8b7f07eed55cb1",
+      "expected": "0xf3e5670cbe4bce4cf81fddcd9e9e63c625525f356504f250e16984a7fc2387a3",
+      "actual": "0xf3e5670cbe4bce4cf81fddcd9e9e63c625525f356504f250e16984a7fc2387a3",
       "detail": "1902 bytes, 0.8.28+commit.7893614a"
     },
     {
@@ -2791,7 +2791,7 @@
       "subject": "8537/StatementModule",
       "check": "code",
       "verdict": "Pass",
-      "actual": "5892 bytes"
+      "actual": "6236 bytes"
     },
     {
       "layer": 2,
@@ -2805,16 +2805,16 @@
       "subject": "8537/StatementModule",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x7e372e113e0f3f54d8463d6e4ece644687dd6563f3fab9d5f248720f1662d5c7",
-      "actual": "0x7e372e113e0f3f54d8463d6e4ece644687dd6563f3fab9d5f248720f1662d5c7",
-      "detail": "5892 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x4cc22ffd155d223e78c46137bd817d05d11cab8341841245f01320e7a72a531d",
+      "actual": "0x4cc22ffd155d223e78c46137bd817d05d11cab8341841245f01320e7a72a531d",
+      "detail": "6236 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
       "subject": "8537/ViewModule",
       "check": "code",
       "verdict": "Pass",
-      "actual": "4965 bytes"
+      "actual": "5237 bytes"
     },
     {
       "layer": 2,
@@ -2828,16 +2828,16 @@
       "subject": "8537/ViewModule",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x439d00afb8b576610120b6f575bbd986b6e99e8d2cd99afa1e79f1a737967af9",
-      "actual": "0x439d00afb8b576610120b6f575bbd986b6e99e8d2cd99afa1e79f1a737967af9",
-      "detail": "4965 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x106516756b422c5120184528584594e0abf5e15ebc46ac8aef63b1aa11723e4a",
+      "actual": "0x106516756b422c5120184528584594e0abf5e15ebc46ac8aef63b1aa11723e4a",
+      "detail": "5237 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
       "subject": "8537/AgentCoevolutionRegistry",
       "check": "code",
       "verdict": "Pass",
-      "actual": "1678 bytes"
+      "actual": "1702 bytes"
     },
     {
       "layer": 2,
@@ -2857,7 +2857,7 @@
       "subject": "8537/AgentCoevolutionRegistry",
       "check": "declared",
       "verdict": "Pass",
-      "actual": "IAgentCoevolution=0xeab0a16a, IERC165=0x01ffc9a7",
+      "actual": "IAgentCoevolution=0x60892142, IERC165=0x01ffc9a7",
       "detail": "interfaces of the same repository the contract reports as supported"
     },
     {
@@ -2865,9 +2865,9 @@
       "subject": "8537/AgentCoevolutionRegistry",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x68ad8c7436aa557904a3474d4cb4cc78344388aafbe8570ce0a2c5d24ee3eb9e",
-      "actual": "0x68ad8c7436aa557904a3474d4cb4cc78344388aafbe8570ce0a2c5d24ee3eb9e",
-      "detail": "1678 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x6cdcb1d96695bf8bfef7dfc9f6469c252191f17c597ba1f6150635328ece1981",
+      "actual": "0x6cdcb1d96695bf8bfef7dfc9f6469c252191f17c597ba1f6150635328ece1981",
+      "detail": "1702 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
@@ -3538,8 +3538,8 @@
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261207T174735Z (chain 31337)",
-      "actual": "anvil-31337-20261207T174735Z (chain 31337), until T12, 312 checks, 0 failed, ran 2026-12-07T17:49:32.414Z"
+      "expected": "anvil-31337-20261212T151207Z (chain 31337)",
+      "actual": "anvil-31337-20261212T151207Z (chain 31337), until T12, 314 checks, 0 failed, ran 2026-12-12T15:14:30.989Z"
     },
     {
       "layer": 5,
@@ -3718,8 +3718,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "13 pass, 0 fail, 0 skipped",
-      "detail": "13/13 checks pass over T12 (10 success, 3 refusal)"
+      "actual": "15 pass, 0 fail, 0 skipped",
+      "detail": "15/15 checks pass over T12 (11 success, 4 refusal)"
     },
     {
       "layer": 5,

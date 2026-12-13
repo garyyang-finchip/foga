@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BASE_CHART_V1 } from "../src/core/atb-chart.js";
 import { canonicalHash, loadChart, merkleRoot } from "../src/core/atb-resolve.js";
-import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, carryOverPosting, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
+import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1, FOGA_POLICY_V1_ID, carryOverPosting, closeReference, fogaPolicyOf, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, policyIdOfJournal, recomputationReport, resolveCellJournal, reviewInputOf, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
 
 /**
  * A FOGA cell's books (ERC-8548, 3.0.0): FOGA's policy and chart, the postings its records give, a journal resolved
@@ -92,4 +92,42 @@ test("the stream input: Self, Financial, the Definition Controller, FOGA's polic
   const input = streamInput({ chainId: 31337, issuer: account, unit: ctx.unit, openedFrom: ctx.openedFrom, periodSeconds: 86_400, authorizationURI: "data:,a", descriptorURI: "data:,d" }) as unknown[];
   assert.deepEqual(input.slice(1, 5), [1, 2, 1, FOGA_POLICY_ID]);
   assert.equal(input[10], "0x0000000000000000000000000000000000000000", "no journal: commit-only");
+});
+
+test("two policies (3.1.0): a stream opened by 3.0.x keeps @1 and revision 0's rules, the close hash 3.0.2 computed; a new stream names @2", () => {
+  const t = ctx.openedFrom;
+  const postings = [
+    carryOverPosting({ chainId: 31337, at: t, period: 1, amountWei: 1_000_000n, block: 10, account }),
+    incomePosting({ chainId: 31337, ref: "task-1", at: t + 100, period: 1, amountWei: 500n, tx: "0x" + "11".repeat(32), taskRef: "erc8414:eip155:31337:0x01:1", counterparty: "eip155:31337:0x02" }),
+    gasPosting({ chainId: 31337, ref: "gas-1", at: t + 86_399, period: 1, txs: [{ tx: "0x" + "33".repeat(32), wei: 70n }], payer: `eip155:31337:${owner}` })!,
+    ownerPosting({ chainId: 31337, ref: "sweep-1", at: t + 300, period: 1, amountWei: 100n, tx: "0x" + "55".repeat(32), owner, direction: "out" }),
+    unattributedPosting({ chainId: 31337, ref: "u-1", at: t + 400, period: 1, differenceWei: 25n, account, block: 12 })!,
+  ];
+  const periods = [{ period: 1, periodEnd: t + 86_400, activity: "active" as const }];
+  assert.equal(FOGA_POLICY_V1.id, "foga:policy:native-accrual@1");
+  assert.equal(FOGA_POLICY.id, "foga:policy:native-accrual@2");
+  assert.equal(FOGA_POLICY_V1_ID, canonicalHash(FOGA_POLICY_V1));
+  assert.deepEqual([fogaPolicyOf(FOGA_POLICY_V1_ID)?.revision, fogaPolicyOf(FOGA_POLICY_ID)?.revision, fogaPolicyOf("0x" + "00".repeat(32))], [0, 1, undefined]);
+  // 3.0.x: the journal names no policy, and the close is the one the published 3.0.2 resolver computes for these postings
+  const old = journalOf({ ...ctx, policyId: FOGA_POLICY_V1_ID }, postings, periods);
+  assert.equal(old.stream.policy, undefined);
+  assert.equal(policyIdOfJournal(old), FOGA_POLICY_V1_ID);
+  const r0 = resolveCellJournal(old);
+  assert.deepEqual(r0.violations, []);
+  assert.equal(r0.closes[0].closeHash, "0xa3101cb0907e13578a791aa6a9dcc8812cb078378b582491c8e16ac7c90b7959", "the close hash of FOGA 3.0.2");
+  const refOld = closeReference({ chainId: 31337, registry: "0x0000000000000000000000000000000000008548", ctx: { ...ctx, policyId: FOGA_POLICY_V1_ID }, close: { closeHash: r0.closes[0].closeHash, periodIndex: 1, version: 1, periodStart: t, periodEnd: t + 86_400 } }) as any;
+  assert.deepEqual([refOld.revision, refOld.policy.id, refOld.policy.policyId], ["agent-trial-balance 1c21fca", FOGA_POLICY_V1.id, FOGA_POLICY_V1_ID]);
+  // 3.1.0: the journal names @2, the close is resolved by revision 1 (an empty lot table, the policy's flags), another hash
+  const cur = journalOf(ctx, postings, periods);
+  assert.equal(cur.stream.policy, FOGA_POLICY.id);
+  assert.equal(policyIdOfJournal(cur), FOGA_POLICY_ID);
+  const r1 = resolveCellJournal(cur);
+  assert.deepEqual(r1.violations, []);
+  assert.equal((r1.closes[0].document.stream as any).policyId, FOGA_POLICY_ID);
+  assert.equal((r1.closes[0].document.roots as any).lotTableRoot, merkleRoot([]), "no account is measured by lots");
+  assert.notEqual(r1.closes[0].closeHash, r0.closes[0].closeHash);
+  const refCur = closeReference({ chainId: 31337, registry: "0x0000000000000000000000000000000000008548", ctx, close: { closeHash: r1.closes[0].closeHash, periodIndex: 1, version: 1, periodStart: t, periodEnd: t + 86_400 } }) as any;
+  assert.deepEqual([refCur.revision, refCur.policy.id], ["agent-trial-balance de0c4d1 (revision 1)", FOGA_POLICY.id]);
+  // a journal naming any other policy is not FOGA's
+  assert.throws(() => resolveCellJournal({ ...cur, stream: { ...cur.stream, policy: "acme:policy@1" } }), /not FOGA's/);
 });
