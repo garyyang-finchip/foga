@@ -10,7 +10,8 @@
 //                                                                     the alias; the CHANGELOG has the entry), `npm pack` into <dest>, the tarball holds
 //                                                                     what a run needs and nothing it must not (outputs tarball=, version=, mode=tree)
 //   node scripts/release-smoke.mjs registry <version>                 the published alias @finchtech.ai/foga@<version> pins @finchip.ai/foga@<version>,
-//                                                                     and both are on the registry (outputs version=, mode=registry)
+//                                                                     and both are on the registry, waiting up to FOGA_REGISTRY_WAIT_S (600 s) for
+//                                                                     them after a publication (outputs version=, mode=registry)
 //   node scripts/release-smoke.mjs where                              the installed package's root (also written to $GITHUB_OUTPUT as root=)
 //   node scripts/release-smoke.mjs genesis [evidence.json]            the demo's T0-T13 evidence: no check failed, the chain-side checks that need no
 //                                                                     proving material passed, the skill worker ran (T3's run receipt)
@@ -118,10 +119,21 @@ if (command === "pack") {
       return "null"; // E404: not on the registry
     }
   };
-  const main = JSON.parse(view(`@finchip.ai/foga@${version}`, "version") || "null");
-  if (main !== version) fail(`@finchip.ai/foga@${version} is not on the registry (npm view says ${JSON.stringify(main)})`);
-  const aliasVersion = JSON.parse(view(`@finchtech.ai/foga@${version}`, "version") || "null");
-  if (aliasVersion !== version) fail(`@finchtech.ai/foga@${version} is not on the registry (npm view says ${JSON.stringify(aliasVersion)})`);
+  // The registry shows a version a little after `npm publish` returns, and the alias is published after the package it
+  // pins: a check dispatched right after a publication waits for both, up to FOGA_REGISTRY_WAIT_S (default 600 s),
+  // asking every 20 s (release check #70 was dispatched a minute before the registry showed them)
+  const deadline = Date.now() + Number(process.env.FOGA_REGISTRY_WAIT_S ?? 600) * 1000;
+  for (;;) {
+    const main = JSON.parse(view(`@finchip.ai/foga@${version}`, "version") || "null");
+    const aliasVersion = JSON.parse(view(`@finchtech.ai/foga@${version}`, "version") || "null");
+    if (main === version && aliasVersion === version) break;
+    if (Date.now() >= deadline) {
+      if (main !== version) fail(`@finchip.ai/foga@${version} is not on the registry (npm view says ${JSON.stringify(main)})`);
+      fail(`@finchtech.ai/foga@${version} is not on the registry (npm view says ${JSON.stringify(aliasVersion)})`);
+    }
+    console.log(`release-smoke: waiting for the registry: @finchip.ai/foga@${version} ${main === version ? "is there" : "not yet"}, @finchtech.ai/foga@${version} ${aliasVersion === version ? "is there" : "not yet"}`);
+    await new Promise((r) => setTimeout(r, 20_000));
+  }
   const deps = JSON.parse(view(`@finchtech.ai/foga@${version}`, "dependencies") || "{}");
   if (deps["@finchip.ai/foga"] !== version) fail(`@finchtech.ai/foga@${version} pins @finchip.ai/foga@${deps["@finchip.ai/foga"]}, not ${version}`);
   ok(`@finchtech.ai/foga@${version} is published and pins @finchip.ai/foga@${version}, which is published`);
