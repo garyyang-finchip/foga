@@ -304,6 +304,63 @@
       ]
     },
     {
+      "repo": "swarm-entropy-framework",
+      "erc": 8568,
+      "mode": "staged",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8568/contracts",
+      "stage": {
+        "copy": [
+          {
+            "from": "assets/erc-8568/contracts",
+            "to": "."
+          }
+        ],
+        "settings": {
+          "optimizer": true,
+          "runs": 200,
+          "viaIr": true,
+          "evmVersion": "cancun",
+          "bytecodeHash": "ipfs"
+        },
+        "mirrors": "hardhat.config.ts (solc 0.8.28, optimizer runs 200, via-IR, evm cancun)"
+      },
+      "vectors": [
+        "assets/erc-8568/vectors/interface-ids.json"
+      ],
+      "extras": {
+        "mathVectors": "assets/erc-8568/vectors/math-vectors.json",
+        "encodingVectors": "assets/erc-8568/vectors/encoding-vectors.json"
+      }
+    },
+    {
+      "repo": "agent-random-walk",
+      "erc": 8584,
+      "mode": "staged",
+      "solc": "0.8.28",
+      "contractsRoot": "assets/erc-8584/contracts",
+      "stage": {
+        "copy": [
+          {
+            "from": "assets/erc-8584/contracts",
+            "to": "."
+          }
+        ],
+        "settings": {
+          "optimizer": true,
+          "runs": 200,
+          "viaIr": false,
+          "evmVersion": "cancun",
+          "bytecodeHash": "ipfs"
+        },
+        "mirrors": "hardhat.config.js (solc 0.8.28, optimizer runs 200; evm version the compiler's default, cancun for 0.8.28)"
+      },
+      "vectors": [
+        "assets/erc-8584/vectors/arw-vectors.json"
+      ],
+      "extras": {}
+    },
+    {
       "repo": "agent-income-statements",
       "erc": 8458,
       "mode": "native",

@@ -4,7 +4,7 @@ import { getAddress } from "ethers";
 import type { CloseSpec, Journal, JournalPosting, ResolvedClose } from "../core/atb-resolve.js";
 import { accountRef, dataUriJcs, keccakJcs } from "../core/canonical.js";
 import { Contract, ZeroAddress } from "ethers";
-import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, fogaPolicyOf, keepsNamedAssets, namedAsset, policyIdOfJournal, authorizationDocument, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, carryOverPosting, citationFor, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type NamedAsset, type StreamContext, type UnitBinding } from "../core/ledger.js";
+import { FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, fogaPolicyOf, keepsNamedAssets, meteredPosting, meteredSettlementPosting, meteredClassAmount, namedAsset, policyIdOfJournal, postsMetered, authorizationDocument, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, carryOverPosting, citationFor, closeReference, gasPosting, incomePosting, journalOf, nativeDenomination, ownerPosting, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, weiPerToken, type MeteredClass, type NamedAsset, type StreamContext, type UnitBinding } from "../core/ledger.js";
 import { ERC20_ABI, RpcChainHistory, entriesOf } from "../core/income-chain.js";
 import { chainOf } from "../core/income.js";
 import { cellAgentId, readFrom } from "./income.js";
@@ -13,6 +13,7 @@ import type { OpRecord } from "../kernel/store.js";
 import { ensureDir, readJson, writeJson } from "../util/fs.js";
 import { configPath } from "./config.js";
 import { replenishments } from "./economics.js";
+import { meteredRequests, priceOf, seriesFacts as inferenceSeries } from "./inference.js";
 import type { Node } from "./node.js";
 import { ROLE } from "./node.js";
 
@@ -404,12 +405,64 @@ export async function periodPostings(node: Node, s: LedgerStream, period: number
     });
   }
 
-  // the replenishment path: a sweep to the owner, or the operator's gas paid from the account — both to the owner's side
+  // metered inference (policy @5, 4.0.0): every request settled in the period with a reported usage, under a declared price
+  // and a declared rate, is an expense owed to the model's supplier, its amount recomputable from the metered entries
+  const metered = postsMetered(s.policyId);
+  let payable = 0n; // what is owed for the metered receipts: carried from earlier periods, grown by this period's postings, settled by the path
+  if (metered) {
+    const series = inferenceSeries(node);
+    const rates = cfg.economics.rates;
+    const ops = node.store.all();
+    const receipts: { at: number; amount: bigint; posting: JournalPosting | null }[] = [];
+    for (const r of meteredRequests(node.store)) {
+      if (r.phase !== "settled" || !r.settlement?.txHash || !r.usage || r.reportedBy === null || r.provider === "stub") continue;
+      const sf = series.find((x) => x.key === r.seriesKey);
+      const price = priceOf(node, r.provider, r.model);
+      const rate = price ? (rates[price.currency] ?? rates[price.currency.toUpperCase()]) : undefined;
+      if (!price || !rate) continue; // no amount can be established: not posted, never zero
+      const op = ops.find((o) => o.txHash === r.settlement!.txHash && o.block !== null);
+      if (!op) continue;
+      const settledAt = await timeOf(op.block!);
+      if (settledAt >= end) continue;
+      const classes: MeteredClass[] = [
+        { class: "input", tokens: BigInt(r.usage[0]), rateWei: weiPerToken(price.perMillion.input, rate.eth) },
+        { class: "output", tokens: BigInt(r.usage[1]), rateWei: weiPerToken(price.perMillion.output, rate.eth) },
+      ];
+      const amount = classes.reduce((a, c) => a + meteredClassAmount(c), 0n);
+      const from = Math.floor(Date.parse(r.openedAt) / 1000);
+      const to = r.closedAt ? Math.floor(Date.parse(r.closedAt) / 1000) : settledAt;
+      const posting = settledAt < start ? null : meteredPosting({ chainId, ref: `metered-${r.requestId.slice(2, 10)}`, at: settledAt, period, from, to, classes, settlementTx: r.settlement.txHash, requestId: r.requestId, seriesId: sf?.seriesId ?? r.seriesId, currency: price.currency, priceSource: price.source, rateSource: rate.source });
+      receipts.push({ at: settledAt, amount, posting });
+    }
+    // the payable carried in: earlier periods' receipts less what the path settled of them before this period
+    const earlier: { at: number; amount: bigint }[] = receipts.filter((x) => x.at < start).map((x) => ({ at: x.at, amount: x.amount }));
+    for (const x of replenishments(node)) {
+      if (x.resource !== "inference") continue;
+      const op = ops.find((o) => o.txHash === x.txHash && o.block !== null);
+      if (!op) continue;
+      const at = await timeOf(op.block!);
+      if (at < start) earlier.push({ at, amount: -BigInt(x.amountWei) });
+    }
+    for (const e of earlier.sort((a, b) => a.at - b.at)) payable = e.amount >= 0n ? payable + e.amount : BigInt(-e.amount) < payable ? payable + e.amount : 0n;
+    for (const x of receipts.filter((r) => r.posting)) {
+      out.push(x.posting!);
+      payable += x.amount;
+    }
+  }
+
+  // the replenishment path: a sweep to the owner, or the operator's gas paid from the account — both to the owner's side;
+  // under @5 a replenishment for inference settles the payable for the metered receipts first
   const oneKey = getAddress(cfg.identity.owner) === getAddress(cfg.identity.operator);
   for (const x of replenishments(node)) {
     const op = node.store.all().find((o) => o.txHash === x.txHash && o.block !== null);
     const at = op ? await inPeriod(op.block) : null;
     if (!op || at === null) continue;
+    if (metered && x.resource === "inference") {
+      const amountWei = BigInt(x.amountWei);
+      out.push(meteredSettlementPosting({ chainId, ref: `replenish-inference-${x.txHash.slice(2, 10)}`, at, period, amountWei, payableWei: payable, tx: x.txHash, operator: accountRef(chainId, oneKey ? cfg.identity.owner : cfg.identity.operator) }));
+      payable = amountWei < payable ? payable - amountWei : 0n;
+      continue;
+    }
     const toOperator = x.resource === "gas" && !oneKey;
     const p = ownerPosting({ chainId, ref: `replenish-${x.resource}-${x.txHash.slice(2, 10)}`, at, period, amountWei: BigInt(x.amountWei), tx: x.txHash, owner: accountRef(chainId, toOperator ? cfg.identity.operator : cfg.identity.owner), direction: "out" });
     out.push({ ...p, memo: toOperator ? "The operator's gas replenished from the account by the declared path: paid to the owner's operator key, a distribution" : `A sweep to the owner by the declared path (${x.resource})` });
@@ -659,7 +712,7 @@ export function latestCloseReference(node: Node): Record<string, unknown> | null
   const closes = closesOf(node);
   if (!s || !closes.length) return null;
   const last = closes.reduce((a, b) => (b.period > a.period ? b : a));
-  return closeReference({ chainId: node.chainId, registry: s.registry, ctx: streamContext(node, s), close: { closeHash: last.closeHash, periodIndex: last.period, version: 1, periodStart: last.periodStart, periodEnd: last.periodEnd }, registryRevision2: node.kernel.books.checksAuthorizationAtClose });
+  return closeReference({ chainId: node.chainId, registry: s.registry, ctx: streamContext(node, s), close: { closeHash: last.closeHash, periodIndex: last.period, version: 1, periodStart: last.periodStart, periodEnd: last.periodEnd }, registryRevision: node.kernel.books.registryRevision });
 }
 
 // ------------------------------------------------------------------------------------------------ reviews

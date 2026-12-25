@@ -10,6 +10,9 @@ import { readPolicy, readState } from "./meditation.js";
 import { baseSetOf, FOGA_COVENANTS } from "./propagation.js";
 import { latestCloseReference, streamFact } from "./ledger.js";
 import { namedFact, writtenChains } from "./income.js";
+import { EntryStatusName, type EnvRef } from "../core/arw.js";
+import { comparisonFacts, observationFacts, recomputationFacts, seriesFacts as seriesFacts8568 } from "./entropy.js";
+import { entryFact, environmentBaseUrl, environmentRef, walkFact } from "./environment.js";
 import type { Node } from "./node.js";
 import { PACKAGE_NAME } from "../util/version.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
@@ -91,8 +94,19 @@ export interface CellCard {
    */
   income: { world: boolean; roles: { reader: boolean; writer: boolean }; namedWriter: string | null; written: number; status: string } | null;
   /**
+   * ERC-8584 (4.0.0): the cell as an environment — the reference of its entry (the chain, the world's resolver, the
+   * identifier derived from the account), what the node last published of it, and where the documents are served; and
+   * as a walker — whether it walks, how often, and what its last wake was. Null on a world without the resolver.
+   */
+  environment: { env: EnvRef; entry: { version: number; status: string; at: string } | null; served: string | null; walker: { enabled: boolean; chance: number; budget: number; lastWake: string | null; walks: number }; status: string } | null;
+  /**
+   * ERC-8568 (4.0.0): what the cell recorded in the entropy registries — its own series over its swarms, its recomputations
+   * and comparisons. Never a reading: a number is read with entropy_read, and none is a score. Null on a world without the registries.
+   */
+  entropy: { series: number; observations: number; recomputations: number; comparisons: number; status: string } | null;
+  /**
    * Three facts, each judged by its own authority and none derived from another (2.1.0): the specification the cell
-   * operates under (the ERC-8468 binding registry), the program's integration of the twenty-one covenants (its genesis and
+   * operates under (the ERC-8468 binding registry), the program's integration of the twenty-three covenants (its genesis and
    * the doctor's layer 5, not this cell), and the cell's completeness (computed by the ERC-8523 registry under a policy:
    * the cell's own, or any consumer's).
    */
@@ -146,6 +160,8 @@ export function cellCard(node: Node, o: { version: string }): CellCard {
     inference: inferenceOf(node),
     confidential: confidentialOf(node),
     income: incomeOf(node),
+    environment: environmentOf(node),
+    entropy: entropyOf(node),
     facts: factsOf(node, o.version),
     program: { package: PACKAGE_NAME, version: o.version, join: joinLine(cfg.worldSource ?? null, world.file.worldId, node.chainId) },
   };
@@ -157,10 +173,32 @@ function factsOf(node: Node, version: string): CellCard["facts"] {
   const c = completenessOf(node);
   return {
     specification: `FOGA-Cell-v${under}${id.adopted && id.adopted.version > id.safety.version ? ` adopted by the runtime (binding ${id.adopted.bindingId.slice(0, 10)}…; the account enforces v${id.safety.version})` : " bound by the account"} — the ERC-8468 binding registry judges it (spec_status)${under < FOGA_CELL_SPEC_VERSION ? `; this program is v${FOGA_CELL_SPEC_VERSION} (foga cell adopt)` : ""}`,
-    integration: `the program's integration of the twenty-one covenants is judged by its genesis (T0-T13) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
+    integration: `the program's integration of the twenty-three covenants is judged by its genesis (T0-T15) and the doctor's layer 5, not by this cell: the evidence of ${PACKAGE_NAME} ${version} is deployments/local.genesis.example.json and local.doctor.example.json in its repository`,
     completeness: c?.self ? `the cell's own view: ${formatEvaluation(c.self)}; an independent view is any consumer's policy (accf_status --policy <id>) — adopting a specification does not make a cell complete` : "not assessed yet: the ERC-8523 registry computes it under a policy (accf_status)",
     books: booksFact(node),
   };
+}
+
+function environmentOf(node: Node): CellCard["environment"] {
+  if (!node.cell || !node.kernel.environments.available) return null;
+  const env = environmentRef(node)!;
+  const e = entryFact(node);
+  const base = environmentBaseUrl(node);
+  const w = walkFact(node);
+  const cfg = node.config.walk;
+  const entry = e ? { version: e.version, status: EntryStatusName[e.status] ?? String(e.status), at: e.at } : null;
+  const parts = [entry ? `my entry is ${entry.status} at v${entry.version} (environment_status reads it live)` : base ? "my entry is not published yet (the watcher publishes it)" : "no public URL: my environment is served on the loopback alone and no entry can point at it"];
+  parts.push(cfg.enabled ? `I walk on a wake with nothing in hand, with a chance of ${cfg.chance}, at most ${cfg.budget} read(s) a walk${w ? `; last wake ${w.lastWake}, ${w.walks} walk(s)` : ""}` : "I do not walk (walk.enabled off)");
+  return { env, entry, served: base ? `${base}/arw/descriptor.json` : null, walker: { enabled: cfg.enabled, chance: cfg.chance, budget: cfg.budget, lastWake: w?.lastWake ?? null, walks: w?.walks ?? 0 }, status: `${parts.join("; ")}; my records are my own` };
+}
+
+function entropyOf(node: Node): CellCard["entropy"] {
+  if (!node.cell || !node.kernel.entropy.available) return null;
+  const series = Object.keys(seriesFacts8568(node)).length;
+  const observations = observationFacts(node).length;
+  const recomputations = recomputationFacts(node).length;
+  const comparisons = comparisonFacts(node).length;
+  return { series, observations, recomputations, comparisons, status: `${series} series over my swarms, ${observations} observation(s) of my own work, ${recomputations} recomputation(s), ${comparisons} comparison(s) recorded; a reading is recomputable (entropy_recompute) and never a score` };
 }
 
 function incomeOf(node: Node): CellCard["income"] {
@@ -320,6 +358,8 @@ export function formatCard(c: CellCard): string {
   if (c.flows) lines.push(`  flows     ERC-8489: ${c.flows.channel ? `my channel ${c.flows.channel.channelId} (${c.flows.channel.paradigm}), ${c.flows.anchors} publication(s) anchored` : "no channel yet"}; ${c.flows.market ? `market ${c.flows.market.channelId}${c.flows.market.admitted.length ? ` — admitted as ${c.flows.market.admitted.join(", ")}` : " — not admitted yet"}` : "no market named"}; ask flow_roles for the registry's own evaluation`);
   if (c.inference) lines.push(`  inference ERC-8506: ${c.inference.series.length ? `${c.inference.series.map((s) => `${s.model} (series ${s.seriesId.slice(0, 12)}…, ${s.supply === "self" ? "own supply" : "relayed"}${s.authorization?.revoked ? ", authorization revoked" : ""})`).join(", ")}; ${c.inference.requests.settled} receipt(s), ${c.inference.requests.released} released` : "not metered"} — every model request held and settled on the ledger (inference_report reconciles them)`);
   if (c.confidential) lines.push(`  confidential ERC-8525: ${c.confidential.profileId ? `the test-only profile ${c.confidential.profileId.slice(0, 12)}… (it protects nothing; nothing is claimed confidential); ${c.confidential.acts.executed} operation(s) carried out, ${c.confidential.acts.attested} release(s) attested` : "no profile declared"} — confidential_status says what it did`);
+  if (c.environment) lines.push(`  walk      ERC-8584: ${c.environment.entry ? `my entry ${c.environment.env.environmentId.slice(0, 12)}… is ${c.environment.entry.status} (v${c.environment.entry.version})` : "no entry published yet"}${c.environment.served ? `, served at ${c.environment.served}` : ""}; ${c.environment.walker.enabled ? `I walk with a chance of ${c.environment.walker.chance}${c.environment.walker.walks ? `, ${c.environment.walker.walks} walk(s) so far` : ""}` : "I do not walk"}; my records are my own`);
+  if (c.entropy) lines.push(`  entropy   ERC-8568: ${c.entropy.series} series, ${c.entropy.observations} observation(s), ${c.entropy.recomputations} recomputation(s), ${c.entropy.comparisons} comparison(s); a reading is never a score`);
   if (c.income?.world) lines.push(`  income    ERC-8458: ${c.income.namedWriter ? `my preferred writer is ${c.income.namedWriter} (not a certification)` : "no writer named"}${c.income.written ? `; I wrote statements about ${c.income.written} agent(s)` : ""} — read me light or full (income_read); no statement is no data, never zero`);
   if (c.completeness) lines.push(`  complete  ERC-8523: ${c.completeness.unitId ? `unit ${c.completeness.unitId} under profile ${c.completeness.profileId} (${c.completeness.profileSource === "world" ? "the world's" : "my owner's"}); ${c.completeness.self ? `my own view ${formatEvaluation(c.completeness.self)}` : "not assessed yet"}` : "no unit yet"} — judge me under your own policy (accf_status --policy <id>)`);
   // the completeness fact up to its pointer at other views (the evaluation itself may hold a "; open: n" in its parentheses)

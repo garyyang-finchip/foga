@@ -1,4 +1,4 @@
-import { getAddress, keccak256, parseEther, toUtf8Bytes, ZeroAddress } from "ethers";
+import { getAddress, keccak256, parseEther, solidityPacked, toUtf8Bytes, ZeroAddress } from "ethers";
 import { accountRef, dataUriJcs, jcs, keccakJcs, sha256Hex } from "../core/canonical.js";
 import { COEV_ROLES, Derivation, FOGA_SUBMISSION_PURPOSE, IntakeCode, IntakeMode, OutcomeResult, ReviewVerdict, Response, SelectionStatus, Severity, CarryMode, candidateEnvelope, charterEnvelope, derivationNote, feedbackEnvelope, materialHash, objectiveEnvelope, outcomeEnvelope, purposeOf, seedCommitment, selectionEnvelope } from "../core/coevolution.js";
 import { FOGA_POLICY_ID, authorizationDocument, carryOverPosting, gasPosting, incomePosting, journalOf, periodBounds, periodOf, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, closeReference, nativeDenomination, type StreamContext, type UnitBinding } from "../core/ledger.js";
@@ -47,7 +47,7 @@ export async function t12(g: Genesis): Promise<void> {
   const W = "W";
   const names = [
     "atb.stream.opened", "swarm12.formed", "tender.policy.fixed", "str.mandate.registered", "str.mandate.stranger", "str.call.opened", "str.assent.wrongTerms", "str.assented",
-    "str.pool.ranked", "str.placement.delivered", "str.members.active", "str.coverage.met", "str.authorizedFor", "str.authorizedFor.outside", "str.lapse.cured", "coev.session.bound",
+    "str.pool.ranked", "str.placement.delivered", "str.members.active", "str.coverage.met", "str.selection.frozen", "str.terms.twoSided", "str.authorizedFor", "str.authorizedFor.outside", "str.lapse.cured", "coev.session.bound",
     "coev.seed.early", "coev.seed.wrongSalt", "coev.seed.revealed", "coev.seed.forfeited", "coev.intake.early", "coev.closure.open", "coev.crossover", "coev.mutation", "coev.intake.filed", "coev.closure.satisfied",
     "coev.selection.standing", "coev.gate.refused", "coev.gate.passed", "tender.policy.swarmOnly", "tender.accepted", "coev.outcome.reported", "swarm12.distributed", "tender.policy.member",
     "tender.policy.stranger", "tender.policy.otherRole", "atb.reconciled", "atb.close.hash", "atb.close.stranger", "atb.recompute.consistent", "atb.authorization.recorded", "atb.reference", "atb.rotation.oldRefused", "atb.rotation.newCloses", "atb.rotation.restored",
@@ -233,6 +233,28 @@ export async function t12(g: Genesis): Promise<void> {
   const coverage = await str.coverageMet(callId);
   const round = await str.round(roundId);
   g.check("T12", "str.coverage.met", coverage.met && round.outcome === "FILLED" && round.deliveredCount === 2, `round ${round.state} ${round.outcome}, ${round.deliveredCount} delivered; the call's composition condition is met (${coverage.missing.length} role(s) missing)`);
+
+  // --- (5b) ERC-8536 revision 3 (4.0.0): a ranking freezes its inputs with the pool, and terms after delivery take both sides
+  if (round.inputsRoot !== null && round.rankRoot !== null) {
+    // the module copied the bids at the freeze (inputsRoot) and the registry recorded the order it applied (rankRoot): both recomputable from the frozen pool alone
+    const pool = await str.poolOf(roundId);
+    const bids = await Promise.all(pool.map(async (p) => ({ id: p, bid: (await str.placement(p)).bid })));
+    const expectedInputs = keccak256(solidityPacked(["uint256[]"], [bids.map((b) => b.bid)]));
+    const ordered = [...bids].sort((x, y) => (x.bid < y.bid ? -1 : x.bid > y.bid ? 1 : 0)).map((b) => b.id); // a stable sort: ties keep assent order, as the module's insertion sort does
+    const expectedRank = keccak256(solidityPacked(["bytes32[]"], [ordered]));
+    g.check("T12", "str.selection.frozen", pool.length === 2 && round.inputsRoot === expectedInputs && round.rankRoot === expectedRank, `the pool frozen at closeIntake (${pool.length} placements) and the bids the module copied then give inputsRoot ${round.inputsRoot.slice(0, 10)}… and, ranked ascending, rankRoot ${round.rankRoot.slice(0, 10)}…: both recomputed from the frozen pool and equal to the round's`);
+  } else g.skipped("T12", "str.selection.frozen", "the world's recruitment registry is of revision 2: no inputs root or rank root is recorded");
+  if (str.termsByOffer) {
+    const before = await str.placement(placements.Aprime);
+    const termsV2 = keccakJcs({ terms: "FOGA swarm terms v2: the round's terms with the response duty stated", roundId, placement: placements.Aprime });
+    const unilateral = await g.wouldRevert(A, str.registryAddress, str.encodeReaffirm(placements.Aprime, before.termsVersion, termsV2, before.actionRoot));
+    await B.execute("T12.B.terms.offer", str.registryAddress, str.encodeOfferTerms(placements.Aprime, 1, termsV2, before.actionRoot));
+    const stale = await g.wouldRevert(A, str.registryAddress, str.encodeReaffirm(placements.Aprime, 7, termsV2, before.actionRoot));
+    await A.execute("T12.Aprime.terms.accept", str.registryAddress, str.encodeReaffirm(placements.Aprime, 1, termsV2, before.actionRoot));
+    const after = await str.placement(placements.Aprime);
+    const offer = await str.termsOfferOf(placements.Aprime);
+    g.check("T12", "str.terms.twoSided", unilateral !== null && /NoTermsOffer/.test(unilateral) && stale !== null && /StaleTermsVersion/.test(stale) && after.termsVersion === 2 && after.termsHash === termsV2 && after.actionRoot === before.actionRoot && offer?.termsHash === "0x" + "00".repeat(32), `terms after delivery change only by agreement: A-prime's own reaffirmation with nothing offered reverts (${unilateral}), an acceptance naming a version that is not the current one reverts (${stale}), and the recruiter's offer against version 1 accepted by A-prime becomes version ${after.termsVersion} with the same action root; the offer is spent`);
+  } else g.skipped("T12", "str.terms.twoSided", "the world's recruitment registry is of revision 2: the account reaffirms its own terms alone");
 
   // --- (6) what each seat authorizes (D9), and the response duty (D10)
   const auth = await Promise.all([FOGA_ACTIONS.candidate, FOGA_ACTIONS.feedback].map((a) => str.authorizedFor(placements.Aprime, a)));
@@ -510,7 +532,7 @@ export async function t12(g: Genesis): Promise<void> {
     const basis = (recomputed.document.authorization as { basis?: string }).basis;
     g.check("T12", "atb.authorization.recorded", recorded.authorizationVerified === true && basis === "verified-onchain", `revision 2: the registry re-checked the account as the unit's Definition Controller when it recorded the close (authorizationVerified ${recorded.authorizationVerified}), and the document states ${basis}`);
   } else g.skipped("T12", "atb.authorization.recorded", "the world's ATB registry is of a revision before 2: it checks the authorization at opening only");
-  const reference = closeReference({ chainId, registry: books.registryAddress, ctx, close: { closeHash: onchainLatest, periodIndex: 1, version: 1, periodStart: p1.start, periodEnd: p1.end }, registryRevision2: books.checksAuthorizationAtClose });
+  const reference = closeReference({ chainId, registry: books.registryAddress, ctx, close: { closeHash: onchainLatest, periodIndex: 1, version: 1, periodStart: p1.start, periodEnd: p1.end }, registryRevision: books.registryRevision });
   k.setFact("T12.atb.reference", reference);
   g.check("T12", "atb.reference", reference.closeHash === onchainLatest && (reference.policy as { policyId: string }).policyId === FOGA_POLICY_ID, `the close as the cell's economics report cites it (D5): chain ${chainId}, registry, unit ${unitId} v${unitVersion}, stream ${streamId}, period 1 v1, FOGA's policy, ERC-8548 at the locked revision`);
 

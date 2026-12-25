@@ -11,6 +11,8 @@ import { FHEIF, FHEIF_INTERFACE_IDS } from "../core/fheif.js";
 import { ATB, ATB_INTERFACE_IDS } from "../core/atb.js";
 import { COEV, COEV_INTERFACE_IDS } from "../core/coevolution.js";
 import { STR, STR_INTERFACE_IDS } from "../core/str.js";
+import { SEF, SEF_INTERFACE_IDS } from "../core/sef.js";
+import { ARW, ARW_INTERFACE_IDS } from "../core/arw.js";
 import { GEOF, GEOF_INTERFACE_IDS } from "../core/geof.js";
 import { chainById, packagedWorld } from "../core/chains.js";
 import { PinnedProvider } from "../kernel/provider.js";
@@ -174,6 +176,25 @@ export const EXTENSIONS: Record<string, Extension> = {
       { id: ATB.posting, bundleKey: "agent-trial-balance:ATBJournalPosting", interfaceId: null, optional: true },
       { id: ATB.sealing, bundleKey: "agent-trial-balance:ATBJournalSealing", interfaceId: null, optional: true },
     ],
+  },
+  // 4.0.0: the observation registry is bound to the measure registry at deployment and verifies native swarm subjects at the
+  // world's ERC-8447 registry; the operator's pairs (`entropy`) are opened by the owner, nothing else is sent
+  "8568": {
+    title: "ERC-8568 Swarm Entropy Framework",
+    single: null,
+    flows: false,
+    requires: ["8447/SwarmRegistry"],
+    contracts: [
+      { id: SEF.measures, bundleKey: "swarm-entropy-framework:SEFMeasureRegistry", interfaceId: SEF_INTERFACE_IDS.ISEFMeasureRegistry },
+      { id: SEF.registry, bundleKey: "swarm-entropy-framework:SwarmEntropyRegistry", interfaceId: SEF_INTERFACE_IDS.ISwarmEntropyRegistry, boundTo: { signature: "measureRegistry()", ref: SEF.measures } },
+    ],
+  },
+  // 4.0.0: one resolver; the cell's entry is published by `environment_publish` once the node has a public URL
+  "8584": {
+    title: "ERC-8584 Agent Random Walk",
+    single: ARW.resolver,
+    flows: false,
+    contracts: [{ id: ARW.resolver, bundleKey: "agent-random-walk:ARWEntryResolver", interfaceId: ARW_INTERFACE_IDS.IARWEntryResolver }],
   },
 };
 

@@ -498,6 +498,85 @@ export function closeHashOf(f: CloseFields): string {
 
 type Fmt = Record<string, unknown>;
 
+// ------------------------------------------------------------------------------------------------ metered amounts (Section 5.3, revision 4)
+
+/** A metered entry of a posting's measurement record: the leg's account, the meter unit (and class), the interval, the quantity, the rate, the rounding and the attestation. */
+export interface MeteredEntry {
+  account: string | number;
+  unit: string;
+  class?: string;
+  from: string | number;
+  to: string | number;
+  quantity: string;
+  rate: string;
+  rounding: "half-even" | "half-up" | "down";
+  attestation: string;
+}
+
+/**
+ * Revision 4: an amount that follows from metered usage equals quantity times rate, rounded to the unit of account's
+ * decimals under the record's rounding rule; in minor units. Quantity and rate are decimal strings.
+ */
+export function meteredAmount(entry: Pick<MeteredEntry, "quantity" | "rate" | "rounding">, decimals: number): bigint {
+  const dec = (str: string): { int: bigint; scale: number } => {
+    const [whole, frac = ""] = String(str).split(".");
+    return { int: BigInt(whole + frac), scale: frac.length };
+  };
+  const q = dec(entry.quantity);
+  const r = dec(entry.rate);
+  const scale = q.scale + r.scale;
+  const product = q.int * r.int * 10n ** BigInt(decimals);
+  const den = 10n ** BigInt(scale);
+  const quot = product / den;
+  const rem = product % den;
+  switch (entry.rounding) {
+    case "down":
+      return quot;
+    case "half-up":
+      return 2n * rem >= den ? quot + 1n : quot;
+    case "half-even":
+      return 2n * rem > den || (2n * rem === den && quot % 2n === 1n) ? quot + 1n : quot;
+    default:
+      throw new Error(`unknown rounding ${String((entry as { rounding: unknown }).rounding)}`);
+  }
+}
+
+/** Revision 4: the metered entries of a posting against its amount legs — the entries of one account add up to the leg's absolute amount; as error names. */
+export function checkMetered(raw: JournalPosting, struct: PostingStruct, ctx: Ctx): string[] {
+  const m = (raw.measurement as { metered?: MeteredEntry | MeteredEntry[] } | undefined)?.metered;
+  if (!m) return [];
+  const entries = Array.isArray(m) ? m : [m];
+  const errors: string[] = [];
+  const byAccount = new Map<string, bigint>();
+  for (const e of entries) {
+    if (toUnix(e.to) <= toUnix(e.from)) errors.push(`MeteredIntervalInvalid:${e.account}`);
+    let amount: bigint;
+    try {
+      amount = meteredAmount(e, ctx.decimals);
+    } catch {
+      errors.push(`MeteredRoundingUnknown:${e.rounding}`);
+      continue;
+    }
+    byAccount.set(String(e.account), (byAccount.get(String(e.account)) ?? 0n) + amount);
+  }
+  for (const [account, recomputed] of byAccount) {
+    const acc = ctx.chart.byCode.get(account);
+    if (!acc) {
+      errors.push(`MeteredAccountMissing:${account}`);
+      continue;
+    }
+    const legs = struct.amounts.filter(([a]) => a === acc.accountId);
+    if (!legs.length) {
+      errors.push(`MeteredAccountMissing:${account}`);
+      continue;
+    }
+    const posted = legs.reduce((sum, [, v]) => sum + v, 0n);
+    const abs = posted < 0n ? -posted : posted;
+    if (abs !== recomputed) errors.push(`MeteredAmountMismatch:${account} posted ${abs} recomputed ${recomputed}`);
+  }
+  return errors;
+}
+
 // ------------------------------------------------------------------------------------------------ lot table (Section 5.6, revision 1)
 
 /** floor(a * b / c) rounded half to even, for a, b >= 0 and c > 0. */
@@ -1199,7 +1278,7 @@ export function resolveJournal(journal: Journal, opts: { chart: ChartDocument; p
   const postUpTo = (n: number): void => {
     for (; posted < n; posted++) {
       const p = postings[posted];
-      const errs = checkPosting(p.struct, ctx, state);
+      const errs = checkPosting(p.struct, ctx, state).concat(checkMetered(journal.postings[posted], p.struct, ctx));
       if (errs.length) violations.push({ posting: p.ref, errors: errs });
       state.postingRefs.add(p.struct.postingRef);
       if (p.struct.correctionRef !== ZERO32) state.corrections.add(p.struct.correctionRef);

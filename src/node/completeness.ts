@@ -73,6 +73,8 @@ import { inferenceAvailable, meteredRequests, seriesFacts, seriesName } from "./
 import { usesIncome } from "./income.js";
 import { profileFact } from "./confidential.js";
 import { placementsOf, sessionsOf } from "./coevolution.js";
+import { comparisonFacts, recomputationFacts, seriesFacts as seriesFacts8568 } from "./entropy.js";
+import { entryFact } from "./environment.js";
 import { FOGA_POLICY_V1_ID, LEDGER_FILES, ledgerUrl, streamFact } from "./ledger.js";
 import { configPath } from "./config.js";
 import { readPolicy, readState } from "./meditation.js";
@@ -236,8 +238,11 @@ export async function cellPictureOf(node: Node): Promise<CellPicture> {
   const books = node.kernel.books.available ? streamFact(node) : null;
   const recruited = node.kernel.str.available && Object.keys(placementsOf(node)).length > 0;
   const coevolves = node.kernel.coev.available && Object.keys(sessionsOf(node)).length > 0;
-  // ERC-8458 once it wrote a statement or its account named its agent's writer (3.2.0; reading uses nothing of the cell's)
-  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(node.kernel.income.available && usesIncome(node) ? ["ERC-8458"] : []), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : []), ...(recruited ? ["ERC-8536"] : []), ...(coevolves ? ["ERC-8537"] : []), ...(books ? ["ERC-8548"] : [])].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+  // ERC-8458 once it wrote a statement or its account named its agent's writer (3.2.0; reading uses nothing of the cell's);
+  // ERC-8568 once it recorded a series, a recomputation or a comparison, ERC-8584 once its entry is published (4.0.0)
+  const entropies = node.kernel.entropy.available && (Object.keys(seriesFacts8568(node)).length > 0 || recomputationFacts(node).length > 0 || comparisonFacts(node).length > 0);
+  const environment = node.kernel.environments.available && Boolean(entryFact(node));
+  const covenants = [...TWELVE_COVENANTS.filter((c) => inWorld.includes(c)), ...(node.kernel.income.available && usesIncome(node) ? ["ERC-8458"] : []), ...(entropies ? ["ERC-8568"] : []), ...(environment ? ["ERC-8584"] : []), ...(geoFact(node) ? ["ERC-8501"] : []), ...(series.length ? ["ERC-8506"] : []), ...(admissionFact(node) ? ["ERC-8507"] : []), "ERC-8523", ...(node.kernel.fheif.available && profileFact(node) ? ["ERC-8525"] : []), ...(recruited ? ["ERC-8536"] : []), ...(coevolves ? ["ERC-8537"] : []), ...(books ? ["ERC-8548"] : [])].sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
   const rules = replenishmentRules(node);
   const registry = k.meditation.available ? k.meditation.address : null;
   const policy = readPolicy(node);

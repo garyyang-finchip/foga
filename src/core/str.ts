@@ -2,7 +2,7 @@ import { concat, keccak256, toUtf8Bytes, type Contract, type ContractRunner } fr
 import { eventArgs, type World } from "./world.js";
 
 /**
- * ERC-8536 Swarm Task Recruitment (STR), as the world layer knows it (3.0.0): the step ids of the reference
+ * ERC-8536 Swarm Task Recruitment (STR), as the world layer knows it (3.0.0; revision 3 since 4.0.0): the step ids of the reference
  * registry, its placement library, the ERC-8447 placement sink, the ERC-8414 task source and the ascending-bid
  * selection module, and the ERC-165 ids the upstream vectors publish. The per-round modules (a screening list, a
  * native bond) are configured by whoever opens a round and are not world contracts.
@@ -15,13 +15,17 @@ export const STR = {
   bidSelection: "8536/AscendingBidSelection",
 } as const;
 
-/** As published in assets/erc-8536/vectors/interface-ids.json. */
+/**
+ * As published in assets/erc-8536/vectors/interface-ids.json. Revision 3 (4.0.0) changed two of them: the registry's,
+ * for `offerTerms`, the two-argument `reaffirm` and `termsOfferOf`, and the selection module's, for `snapshot`. A world
+ * written under revision 2 keeps the earlier ids (0x79300075, 0x3372a1f4) in its legacy generation (docs/version-lock.md).
+ */
 export const STR_INTERFACE_IDS = {
-  IRecruitmentRegistry: "0x79300075",
+  IRecruitmentRegistry: "0x3d678a22",
   IPlacementSink: "0x6840a6e6",
   IObligationSource: "0xd2c2a149",
   IScreeningModule: "0x02a549eb",
-  ISelectionModule: "0x3372a1f4",
+  ISelectionModule: "0x0ab56643",
   IBondModule: "0xfd390f1e",
 } as const;
 
@@ -264,9 +268,29 @@ export class Recruitment {
   async placementIdOf(roundId: string, account: string): Promise<string> {
     return this.registry().placementIdOf(roundId, account);
   }
-  async round(roundId: string): Promise<{ callId: string; state: string; outcome: string; poolRoot: string; assentCount: number; deliveredCount: number; phase: number; assentUntil: number; deliverUntil: number; termsHash: string; policyHash: string; observer: string; cureWindow: number }> {
+  async round(roundId: string): Promise<{ callId: string; state: string; outcome: string; poolRoot: string; inputsRoot: string | null; rankRoot: string | null; assentCount: number; deliveredCount: number; phase: number; assentUntil: number; deliverUntil: number; termsHash: string; policyHash: string; observer: string; cureWindow: number }> {
     const r = await this.registry().getRound(roundId);
-    return { callId: r.callId, state: RoundStateName[Number(r.state)], outcome: RoundOutcomeName[Number(r.outcome)], poolRoot: r.poolRoot, assentCount: Number(r.assentCount), deliveredCount: Number(r.deliveredCount), phase: Number(r.phase), assentUntil: Number(r.assentUntil), deliverUntil: Number(r.deliverUntil), termsHash: r.termsHash, policyHash: r.policyHash, observer: r.observer, cureWindow: Number(r.cureWindow) };
+    // revision 3 (4.0.0): the selection module's inputs root taken at the freeze and the rank root of the order applied; a revision-2 round has neither
+    return { callId: r.callId, state: RoundStateName[Number(r.state)], outcome: RoundOutcomeName[Number(r.outcome)], poolRoot: r.poolRoot, inputsRoot: r.inputsRoot ?? null, rankRoot: r.rankRoot ?? null, assentCount: Number(r.assentCount), deliveredCount: Number(r.deliveredCount), phase: Number(r.phase), assentUntil: Number(r.assentUntil), deliverUntil: Number(r.deliverUntil), termsHash: r.termsHash, policyHash: r.policyHash, observer: r.observer, cureWindow: Number(r.cureWindow) };
+  }
+  /** Revision 3 (4.0.0): whether the world's registry takes terms after delivery by offer and acceptance (`offerTerms`); a revision-2 registry lets the account `reaffirm` alone. */
+  get termsByOffer(): boolean {
+    return this.registry().interface.hasFunction("offerTerms");
+  }
+  async poolOf(roundId: string): Promise<string[]> {
+    return [...(await this.registry().poolOf(roundId))];
+  }
+  async termsOfferOf(placementId: string): Promise<{ baseVersion: number; termsHash: string; actionRoot: string } | null> {
+    if (!this.termsByOffer) return null;
+    const o = await this.registry().termsOfferOf(placementId);
+    return { baseVersion: Number(o.baseVersion), termsHash: o.termsHash, actionRoot: o.actionRoot };
+  }
+  encodeOfferTerms(placementId: string, baseVersion: number, termsHash: string, actionRoot: string): string {
+    return this.registry().interface.encodeFunctionData("offerTerms", [placementId, baseVersion, termsHash, actionRoot]);
+  }
+  /** Revision 3's two-argument form on a revision-3 registry, revision 2's on an earlier one. */
+  encodeReaffirm(placementId: string, baseVersion: number, termsHash: string, actionRoot: string): string {
+    return this.termsByOffer ? this.registry().interface.encodeFunctionData("reaffirm", [placementId, baseVersion, termsHash, actionRoot]) : this.registry().interface.encodeFunctionData("reaffirm", [placementId, termsHash, actionRoot]);
   }
   async call(callId: string): Promise<{ recruiter: string; task: TaskRef; mandate: number; mandateId: string; sink: string; swarmId: string; roundCount: number; liveRound: string }> {
     const c = await this.registry().getCall(callId);

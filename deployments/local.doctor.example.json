@@ -1,27 +1,27 @@
 {
   "schema": "foga.doctor-report/1",
-  "at": "2026-12-13T18:59:41.895Z",
+  "at": "2026-12-25T13:31:20.881Z",
   "world": {
-    "worldId": "anvil-31337-20261213T185749Z",
+    "worldId": "anvil-31337-20261225T132845Z",
     "name": "local",
     "network": "anvil",
     "chainId": 31337,
     "mode": "deployed",
-    "bundleHash": "0x22d1aabc41a3f4ac7aff2b7fdef7ea115dd696f49762c0e5788909f4357d31c5",
+    "bundleHash": "0x9b809b0c5601366656e2aee03fdd38805bfb3f886ed045e9e1ef3ca378a0f067",
     "generations": {
-      "2026-12-13": 94
+      "2026-12-25": 97
     }
   },
   "source": {
-    "rpc": "http://127.0.0.1:8549",
-    "collectedAt": "2026-12-13T18:59:41.775Z",
+    "rpc": "http://127.0.0.1:8545",
+    "collectedAt": "2026-12-25T13:31:20.697Z",
     "mode": "live"
   },
   "chain": {
     "chainId": 31337,
-    "blockNumber": 559
+    "blockNumber": 600
   },
-  "bundleHash": "0x22d1aabc41a3f4ac7aff2b7fdef7ea115dd696f49762c0e5788909f4357d31c5",
+  "bundleHash": "0x9b809b0c5601366656e2aee03fdd38805bfb3f886ed045e9e1ef3ca378a0f067",
   "layers": {
     "1": "chain and code: the address holds code on the expected chain",
     "2": "interfaces: ERC-165 declarations against the interfaces the contract is built from",
@@ -2651,7 +2651,7 @@
       "subject": "8536/PlacementLib",
       "check": "code",
       "verdict": "Pass",
-      "actual": "8545 bytes"
+      "actual": "10320 bytes"
     },
     {
       "layer": 2,
@@ -2665,16 +2665,16 @@
       "subject": "8536/PlacementLib",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xb0c8fd11dafd5ab2428a6e74ff9dab860bdff8666174165b2a4747d91ad7c4ad",
-      "actual": "0xb0c8fd11dafd5ab2428a6e74ff9dab860bdff8666174165b2a4747d91ad7c4ad",
-      "detail": "8545 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0x08accc318484560b9925e2e2958bdfad446363a03b6e24d21b9ab26dac86d323",
+      "actual": "0x08accc318484560b9925e2e2958bdfad446363a03b6e24d21b9ab26dac86d323",
+      "detail": "10320 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 1,
       "subject": "8536/RecruitmentRegistry",
       "check": "code",
       "verdict": "Pass",
-      "actual": "21952 bytes"
+      "actual": "22273 bytes"
     },
     {
       "layer": 2,
@@ -2687,14 +2687,14 @@
       "subject": "8536/RecruitmentRegistry",
       "check": "supportsInterface(IRecruitmentRegistry)",
       "verdict": "Pass",
-      "expected": "0x79300075"
+      "expected": "0x3d678a22"
     },
     {
       "layer": 2,
       "subject": "8536/RecruitmentRegistry",
       "check": "declared",
       "verdict": "Pass",
-      "actual": "IRecruitmentRegistry=0x79300075",
+      "actual": "IRecruitmentRegistry=0x3d678a22",
       "detail": "interfaces of the same repository the contract reports as supported"
     },
     {
@@ -2702,9 +2702,9 @@
       "subject": "8536/RecruitmentRegistry",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x8269c03e04bd534aef1a2d6c741a8bcf22af7bfe5da6a88f0ec5da11b753373b",
-      "actual": "0x8269c03e04bd534aef1a2d6c741a8bcf22af7bfe5da6a88f0ec5da11b753373b",
-      "detail": "21952 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0x3762feeaf255f8e6b5b836bd5205c61b5c886ad52a9547c1a4b9fbd4c0efc7ca",
+      "actual": "0x3762feeaf255f8e6b5b836bd5205c61b5c886ad52a9547c1a4b9fbd4c0efc7ca",
+      "detail": "22273 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 4,
@@ -2713,7 +2713,7 @@
       "verdict": "Pass",
       "expected": "0x0355b7b8cb128fa5692729ab3aaa199c1753f726",
       "actual": "0x0355b7b8cb128fa5692729ab3aaa199c1753f726",
-      "detail": "all 6 link slot(s) hold 8536/PlacementLib"
+      "detail": "all 8 link slot(s) hold 8536/PlacementLib"
     },
     {
       "layer": 1,
@@ -2794,7 +2794,7 @@
       "subject": "8536/AscendingBidSelection",
       "check": "code",
       "verdict": "Pass",
-      "actual": "1503 bytes"
+      "actual": "1860 bytes"
     },
     {
       "layer": 2,
@@ -2807,14 +2807,14 @@
       "subject": "8536/AscendingBidSelection",
       "check": "supportsInterface(ISelectionModule)",
       "verdict": "Pass",
-      "expected": "0x3372a1f4"
+      "expected": "0x0ab56643"
     },
     {
       "layer": 2,
       "subject": "8536/AscendingBidSelection",
       "check": "declared",
       "verdict": "Pass",
-      "actual": "ISelectionModule=0x3372a1f4",
+      "actual": "ISelectionModule=0x0ab56643",
       "detail": "interfaces of the same repository the contract reports as supported"
     },
     {
@@ -2822,9 +2822,9 @@
       "subject": "8536/AscendingBidSelection",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0xd0b166925055f533f3c5f73c658d7f7d7739484536af39b4ddb052f00da6b5a5",
-      "actual": "0xd0b166925055f533f3c5f73c658d7f7d7739484536af39b4ddb052f00da6b5a5",
-      "detail": "1503 bytes, 0.8.24+commit.e11b9ed9"
+      "expected": "0xdf6cd14ffc5cdd2734c889216b518131b09e6fd1acef53831449f676c7025cfd",
+      "actual": "0xdf6cd14ffc5cdd2734c889216b518131b09e6fd1acef53831449f676c7025cfd",
+      "detail": "1860 bytes, 0.8.24+commit.e11b9ed9"
     },
     {
       "layer": 1,
@@ -2960,7 +2960,7 @@
       "subject": "8548/ATBRegistryLogic",
       "check": "code",
       "verdict": "Pass",
-      "actual": "9288 bytes"
+      "actual": "9427 bytes"
     },
     {
       "layer": 2,
@@ -2974,9 +2974,9 @@
       "subject": "8548/ATBRegistryLogic",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x4ac753ae974accb4707b6ebe0e223881b44e2a3e7bbc7386fdeba06e89186fba",
-      "actual": "0x4ac753ae974accb4707b6ebe0e223881b44e2a3e7bbc7386fdeba06e89186fba",
-      "detail": "9288 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x57266c04fd60ffaa30edb53bf996dc7b66516566134dfa45735888530c95d5d0",
+      "actual": "0x57266c04fd60ffaa30edb53bf996dc7b66516566134dfa45735888530c95d5d0",
+      "detail": "9427 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
@@ -3029,7 +3029,7 @@
       "subject": "8548/ATBRegistry",
       "check": "code",
       "verdict": "Pass",
-      "actual": "6364 bytes"
+      "actual": "6538 bytes"
     },
     {
       "layer": 2,
@@ -3064,9 +3064,9 @@
       "subject": "8548/ATBRegistry",
       "check": "runtimeIdentity",
       "verdict": "Pass",
-      "expected": "0x800b7fc3f35261169b077779f8b54ca1aa4daef6dfa5d705e09626fa7e6c4f38",
-      "actual": "0x800b7fc3f35261169b077779f8b54ca1aa4daef6dfa5d705e09626fa7e6c4f38",
-      "detail": "6364 bytes, 0.8.28+commit.7893614a"
+      "expected": "0x0d54279a8a86ed5de2825273daaeda88ba9e5c18e69d59ba9674bd2f57693489",
+      "actual": "0x0d54279a8a86ed5de2825273daaeda88ba9e5c18e69d59ba9674bd2f57693489",
+      "detail": "6538 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 4,
@@ -3138,6 +3138,124 @@
       "expected": "0x367761085bf3c12e5da2df99ac6e1a824612b8fb",
       "actual": "0x367761085bf3c12e5da2df99ac6e1a824612b8fb",
       "detail": "all 2 link slot(s) hold 8548/ATBJournalSealing"
+    },
+    {
+      "layer": 1,
+      "subject": "8568/SEFMeasureRegistry",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "3032 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SEFMeasureRegistry",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SEFMeasureRegistry",
+      "check": "supportsInterface(ISEFMeasureRegistry)",
+      "verdict": "Pass",
+      "expected": "0x2fa64a3d"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SEFMeasureRegistry",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "ISEFMeasureRegistry=0x2fa64a3d",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8568/SEFMeasureRegistry",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xd2b88f4b84420ee0533b59cfe03f2f655b32dad80819089e56c00c53cb4ce90f",
+      "actual": "0xd2b88f4b84420ee0533b59cfe03f2f655b32dad80819089e56c00c53cb4ce90f",
+      "detail": "3032 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "18157 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "supportsInterface(ISwarmEntropyRegistry)",
+      "verdict": "Pass",
+      "expected": "0x1290218a"
+    },
+    {
+      "layer": 2,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "ISwarmEntropyRegistry=0x1290218a",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0x7356e00745a5aaef2b7f849d862b1de4c0a76ccfc9bda8c22366bb00c70f83c5",
+      "actual": "0x7356e00745a5aaef2b7f849d862b1de4c0a76ccfc9bda8c22366bb00c70f83c5",
+      "detail": "18157 bytes, 0.8.28+commit.7893614a"
+    },
+    {
+      "layer": 1,
+      "subject": "8584/ARWEntryResolver",
+      "check": "code",
+      "verdict": "Pass",
+      "actual": "3146 bytes"
+    },
+    {
+      "layer": 2,
+      "subject": "8584/ARWEntryResolver",
+      "check": "supportsInterface(0x01ffc9a7)",
+      "verdict": "Pass"
+    },
+    {
+      "layer": 2,
+      "subject": "8584/ARWEntryResolver",
+      "check": "supportsInterface(IARWEntryManager)",
+      "verdict": "Pass",
+      "expected": "0x02ee7353"
+    },
+    {
+      "layer": 2,
+      "subject": "8584/ARWEntryResolver",
+      "check": "supportsInterface(IARWEntryResolver)",
+      "verdict": "Pass",
+      "expected": "0x8e97da7e"
+    },
+    {
+      "layer": 2,
+      "subject": "8584/ARWEntryResolver",
+      "check": "declared",
+      "verdict": "Pass",
+      "actual": "IARWEntryManager=0x02ee7353, IARWEntryResolver=0x8e97da7e, IERC165=0x01ffc9a7",
+      "detail": "interfaces of the same repository the contract reports as supported"
+    },
+    {
+      "layer": 3,
+      "subject": "8584/ARWEntryResolver",
+      "check": "runtimeIdentity",
+      "verdict": "Pass",
+      "expected": "0xe5a9fbbdfc35b506b83617a1899da917316742566ffacf9899cbd378edbd55a8",
+      "actual": "0xe5a9fbbdfc35b506b83617a1899da917316742566ffacf9899cbd378edbd55a8",
+      "detail": "3146 bytes, 0.8.28+commit.7893614a"
     },
     {
       "layer": 1,
@@ -3696,6 +3814,14 @@
     },
     {
       "layer": 4,
+      "subject": "8568/SwarmEntropyRegistry",
+      "check": "measureRegistry",
+      "verdict": "Pass",
+      "expected": "0x49fd2BE640DB2910c2fAb69bB8531Ab6E76127ff (8568/SEFMeasureRegistry)",
+      "actual": "0x49fd2BE640DB2910c2fAb69bB8531Ab6E76127ff"
+    },
+    {
+      "layer": 4,
       "subject": "reputation8004",
       "check": "getIdentityRegistry",
       "verdict": "Pass",
@@ -3707,8 +3833,8 @@
       "subject": "genesis",
       "check": "evidence",
       "verdict": "Pass",
-      "expected": "anvil-31337-20261213T185749Z (chain 31337)",
-      "actual": "anvil-31337-20261213T185749Z (chain 31337), until T13, 336 checks, 0 failed, ran 2026-12-13T18:59:40.669Z"
+      "expected": "anvil-31337-20261225T132845Z (chain 31337)",
+      "actual": "anvil-31337-20261225T132845Z (chain 31337), until T15, 379 checks, 0 failed, ran 2026-12-25T13:31:19.211Z"
     },
     {
       "layer": 5,
@@ -3752,8 +3878,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "21 pass, 0 fail, 0 skipped",
-      "detail": "21/21 checks pass over T1, T2, T7, T9 (15 success, 6 refusal)"
+      "actual": "24 pass, 0 fail, 0 skipped",
+      "detail": "24/24 checks pass over T1, T2, T7, T9, T14, T15 (17 success, 7 refusal)"
     },
     {
       "layer": 5,
@@ -3779,8 +3905,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "20 pass, 0 fail, 0 skipped",
-      "detail": "20/20 checks pass over T4, T5, T8, T9, T12 (17 success, 3 refusal)"
+      "actual": "24 pass, 0 fail, 0 skipped",
+      "detail": "24/24 checks pass over T4, T5, T8, T9, T12, T14 (20 success, 4 refusal)"
     },
     {
       "layer": 5,
@@ -3806,8 +3932,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "29 pass, 0 fail, 0 skipped",
-      "detail": "29/29 checks pass over T0, T1, T7, T9 (21 success, 8 refusal)"
+      "actual": "30 pass, 0 fail, 0 skipped",
+      "detail": "30/30 checks pass over T0, T1, T7, T9 (22 success, 8 refusal)"
     },
     {
       "layer": 5,
@@ -3824,8 +3950,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "23 pass, 0 fail, 0 skipped",
-      "detail": "23/23 checks pass over T0, T1, T2, T3, T7, T9 (20 success, 3 refusal)"
+      "actual": "27 pass, 0 fail, 0 skipped",
+      "detail": "27/27 checks pass over T0, T1, T2, T3, T7, T9, T15 (23 success, 4 refusal)"
     },
     {
       "layer": 5,
@@ -3887,8 +4013,8 @@
       "check": "semantic validation",
       "verdict": "Pass",
       "expected": "every genesis check that exercises the standard passes",
-      "actual": "12 pass, 0 fail, 0 skipped",
-      "detail": "12/12 checks pass over T12 (9 success, 3 refusal)"
+      "actual": "15 pass, 0 fail, 0 skipped",
+      "detail": "15/15 checks pass over T12, T14 (11 success, 4 refusal)"
     },
     {
       "layer": 5,
@@ -3907,6 +4033,24 @@
       "expected": "every genesis check that exercises the standard passes",
       "actual": "15 pass, 0 fail, 0 skipped",
       "detail": "15/15 checks pass over T12, T13 (13 success, 2 refusal)"
+    },
+    {
+      "layer": 5,
+      "subject": "ERC-8568",
+      "check": "semantic validation",
+      "verdict": "Pass",
+      "expected": "every genesis check that exercises the standard passes",
+      "actual": "21 pass, 0 fail, 0 skipped",
+      "detail": "21/21 checks pass over T14 (14 success, 7 refusal)"
+    },
+    {
+      "layer": 5,
+      "subject": "ERC-8584",
+      "check": "semantic validation",
+      "verdict": "Pass",
+      "expected": "every genesis check that exercises the standard passes",
+      "actual": "19 pass, 0 fail, 0 skipped",
+      "detail": "19/19 checks pass over T15 (16 success, 3 refusal)"
     }
   ],
   "readouts": [
@@ -3989,10 +4133,20 @@
       "subject": "8548/ATBRegistry",
       "fn": "streamCount",
       "value": "2"
+    },
+    {
+      "subject": "8584/ARWEntryResolver",
+      "fn": "STATUS_ACTIVE",
+      "value": "1"
+    },
+    {
+      "subject": "8584/ARWEntryResolver",
+      "fn": "STATUS_RETIRED",
+      "value": "3"
     }
   ],
   "summary": {
-    "Pass": 464,
+    "Pass": 483,
     "Fail": 0,
     "Unknown": 2,
     "NotTested": 0,
@@ -4644,15 +4798,36 @@
       "layer3": "Pass",
       "layer4": "Pass"
     },
-    "8458/IncomeStatementVerifier": {
+    "8568/SEFMeasureRegistry": {
       "address": "0x49fd2BE640DB2910c2fAb69bB8531Ab6E76127ff",
       "layer1": "Pass",
       "layer2": "Pass",
       "layer3": "Pass",
       "layer4": "NotApplicable"
     },
-    "foga/FogaTestAsset": {
+    "8568/SwarmEntropyRegistry": {
       "address": "0x4631BCAbD6dF18D94796344963cB60d44a4136b6",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "Pass"
+    },
+    "8584/ARWEntryResolver": {
+      "address": "0x86A2EE8FAf9A840F7a2c64CA3d51209F9A02081D",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "8458/IncomeStatementVerifier": {
+      "address": "0xA4899D35897033b927acFCf422bc745916139776",
+      "layer1": "Pass",
+      "layer2": "Pass",
+      "layer3": "Pass",
+      "layer4": "NotApplicable"
+    },
+    "foga/FogaTestAsset": {
+      "address": "0xf953b3A269d80e3eB0F2947630Da976B896A8C5b",
       "layer1": "Pass",
       "layer2": "NotApplicable",
       "layer3": "Pass",

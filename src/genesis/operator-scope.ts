@@ -15,7 +15,7 @@ import type { CellName } from "./roles.js";
  * The groups were taken from a recording of every `execute` the genesis makes through the operator (0.5.0) and
  * are kept in step with it by the genesis itself: a call outside the scope reverts with `OperatorNotAllowed`.
  */
-export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential" | "recruitment-member" | "recruitment-coordinator" | "coevolution" | "coevolution-host" | "ledger" | "income-writer";
+export type ScopeGroup = "identity" | "standing" | "skills-provider" | "labour" | "demander" | "organization-member" | "organization-coordinator" | "service-provider" | "service-client" | "maintenance" | "flows" | "completeness" | "discovery" | "inference" | "confidential" | "recruitment-member" | "recruitment-coordinator" | "coevolution" | "coevolution-host" | "ledger" | "income-writer" | "entropy" | "environment";
 
 /** A world contract id (or a bundle key for interfaces the world entry does not expose) and a function name. */
 export interface ScopeEntry {
@@ -31,6 +31,12 @@ export interface ScopeEntry {
    * the account of a cell born on that world already holds.
    */
   legacy?: readonly string[];
+  /**
+   * A function a later revision added (4.0.0: ERC-8536 revision 3's `offerTerms`): on a world whose entry is read with
+   * an earlier generation's ABI the entry is left out rather than refused, so a cell born on that world keeps the scope
+   * its revision has.
+   */
+  optional?: boolean;
 }
 
 export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
@@ -147,6 +153,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
   "recruitment-member": [
     { contract: "8536/RecruitmentRegistry", fn: "assent" },
     { contract: "8536/RecruitmentRegistry", fn: "withdraw(bytes32)" },
+    // revision 3 (4.0.0): the account accepts exactly the terms the recruiter offered for its delivered placement
+    { contract: "8536/RecruitmentRegistry", fn: "reaffirm" },
     { contract: "8447/SwarmRegistry", fn: "applyToJoin" },
     // the bonded declaration a role's eligibility may ask of a candidate before its delivery (ERC-8447 revision 2.5)
     { contract: "8447/ERC8004Eligibility", fn: "declareAgent" },
@@ -161,6 +169,8 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
     { contract: "8536/RecruitmentRegistry", fn: "closeRound(bytes32)" },
     { contract: "8536/RecruitmentRegistry", fn: "reportLapse(bytes32,bytes32,bytes32)" },
     { contract: "8536/RecruitmentRegistry", fn: "cureLapse(bytes32,bytes32)" },
+    // revision 3 (4.0.0): new terms for a delivered placement are the recruiter's offer, against the version they replace
+    { contract: "8536/RecruitmentRegistry", fn: "offerTerms", optional: true },
     { contract: "8536/SwarmPlacementAdapter", fn: "setCallAuthorization" },
   ],
   // ERC-8537 (3.0.0): what a participant records in a coevolution session, through its account — its blind-round
@@ -200,18 +210,43 @@ export const SCOPE_GROUPS: Record<ScopeGroup, ScopeEntry[]> = {
   // (the registry refuses them about an agent the account owns or operates). Not a node's group by default: the owner
   // enables the writer role (income.writer.enabled) and opens this pair (scope_complete --groups income-writer).
   "income-writer": [{ contract: "reputation8004", fn: "giveFeedback(uint256,int128,uint8,string,string,string,string,bytes32)", abi: REPUTATION8004_ABI }],
+  // ERC-8568 (4.0.0): what a cell writes to the entropy registries through its account — a measure it registers, the
+  // series it controls and their observations, corrections and withdrawals, the references it associates, and what any
+  // party may write: a recomputation it attests, an annotation, a comparison (docs/entropy.md)
+  entropy: [
+    { contract: "8568/SEFMeasureRegistry", fn: "registerMeasure" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "openSeries" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "sealSeries" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "record" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "withdraw" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "associate" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "attestRecomputation" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "annotate" },
+    { contract: "8568/SwarmEntropyRegistry", fn: "recordComparison" },
+  ],
+  // ERC-8584 (4.0.0): the cell's environment entry in the world's resolver — published, updated, suspended, resumed,
+  // retired or handed to a successor by the account that controls it (docs/walk.md); a walker sends nothing
+  environment: [
+    { contract: "8584/ARWEntryResolver", fn: "create" },
+    { contract: "8584/ARWEntryResolver", fn: "update" },
+    { contract: "8584/ARWEntryResolver", fn: "suspend" },
+    { contract: "8584/ARWEntryResolver", fn: "resume" },
+    { contract: "8584/ARWEntryResolver", fn: "retire" },
+    { contract: "8584/ARWEntryResolver", fn: "transferControl" },
+  ],
 };
 
 /** The groups whose contracts an attach-mode world may lack (extensions); `operatorScope` skips them on such a world instead of failing. */
-export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger", "recruitment-member": "8536/RecruitmentRegistry", "recruitment-coordinator": "8536/RecruitmentRegistry", coevolution: "8537/AgentCoevolutionRegistry", "coevolution-host": "8537/AgentCoevolutionRegistry", ledger: "8548/ATBRegistry", "income-writer": "reputation8004" };
+export const EXTENSION_GROUPS: Partial<Record<ScopeGroup, string>> = { maintenance: "8490/AgentMeditationRegistry", flows: "8489/AIFPParticipationRegistry", completeness: "8523/ACCFStatementRegistry", discovery: "8501/GEOFRegistry", inference: "8506/AITOLedger", confidential: "8525/FHEIFLedger", "recruitment-member": "8536/RecruitmentRegistry", "recruitment-coordinator": "8536/RecruitmentRegistry", coevolution: "8537/AgentCoevolutionRegistry", "coevolution-host": "8537/AgentCoevolutionRegistry", ledger: "8548/ATBRegistry", "income-writer": "reputation8004", entropy: "8568/SwarmEntropyRegistry", environment: "8584/ARWEntryResolver" };
 
 /**
  * The operator scope a standalone cell (a node) starts with: identity, standing, skills, labour on both sides, services
  * as provider, and its own maintenance where the world has the registry (`operatorScope` leaves the group out otherwise).
  * `discovery` (ERC-8501, 2.0.3) joins a node's groups when the cell declares its object record (node/geo.ts,
- * `nodeScopeGroups`), so a cell that does not declare neither holds nor names the pair.
+ * `nodeScopeGroups`), so a cell that does not declare neither holds nor names the pair. Since 4.0.0 a node holds its
+ * part in the entropy registries (ERC-8568) and the entry resolver (ERC-8584) where the world has them.
  */
-export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-provider", "labour", "demander", "service-provider", "maintenance", "flows", "completeness", "recruitment-member", "coevolution", "ledger"];
+export const NODE_SCOPE_GROUPS: ScopeGroup[] = ["identity", "standing", "skills-provider", "labour", "demander", "service-provider", "maintenance", "flows", "completeness", "recruitment-member", "coevolution", "ledger", "entropy", "environment"];
 
 /**
  * The groups each genesis cell plays. A-prime (T9) takes the successor's groups: identity and what it inherits by
@@ -342,6 +377,7 @@ function resolveScope(k: Kernel, entries: ScopeEntry[]): ScopeList {
     // the function as this world's revision of the contract spells it (an entry of an earlier generation: an earlier spelling)
     const fn = [e.fn, ...(e.legacy ?? [])].find((x) => iface.getFunction(x) !== null);
     const f = fn ? iface.getFunction(fn) : null;
+    if ((!f || !fn) && e.optional) continue;
     if (!f || !fn) throw new Error(`operator scope: ${e.contract} has no function ${e.fn}${e.legacy?.length ? ` (nor ${e.legacy.join(", ")})` : ""}`);
     add(target, f.selector, `${e.contract}.${fn}`);
     if (e.contract === "8434/AIDRegistry" && k.aid.backing) add(k.aid.backing.address, f.selector, `${k.aid.backing.id}.${fn}`);

@@ -120,7 +120,8 @@ export function addRecord(node: { store: Node["store"] }, r: CoevRecord): void {
 /**
  * D9: an act under a seat is asked of the placement first — authorized for that action by its assented root, at its terms
  * version; whether the swarm's charter is still the one assented to decides by action: a contribution (a version, feedback
- * and its answer) continues under the assented terms, a vote or a submission for the swarm waits for a reaffirmation.
+ * and its answer) continues under the assented terms, a vote or a submission for the swarm waits for the recruiter's new
+ * terms offer and the cell's acceptance of it (ERC-8536 revision 3: terms change after delivery by agreement alone).
  */
 export async function seatGate(node: Node, sessionId: string, action: string, placementId?: string | null): Promise<Gate> {
   const s = sessionsOf(node)[sessionId];
@@ -129,7 +130,7 @@ export async function seatGate(node: Node, sessionId: string, action: string, pl
   const r = await node.kernel.str.authorizedFor(pid, action);
   if (!r.authorized) return refused("seat", `placement ${pid.slice(0, 10)}… does not authorize ${action} (terms v${r.termsVersion}): its assented root does not cover it, or the seat is not held`);
   const commits = action === FOGA_ACTIONS.vote || action === FOGA_ACTIONS.submit;
-  if (!r.charterCurrent && commits) return refused("seat", `placement ${pid.slice(0, 10)}… authorizes ${action}, but the swarm's charter changed since the assent: ${action} waits for the cell to reaffirm`);
+  if (!r.charterCurrent && commits) return refused("seat", `placement ${pid.slice(0, 10)}… authorizes ${action}, but the swarm's charter changed since the assent: ${action} waits for the recruiter's new terms offer and the cell's acceptance of it`);
   return ok("seat", `placement ${pid.slice(0, 10)}… authorizes ${action} (terms v${r.termsVersion}${r.charterCurrent ? ", charter current" : "; the charter changed since the assent — a contribution continues under the assented terms"})`);
 }
 

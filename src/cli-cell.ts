@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { newCellConfig, saveCellConfig } from "./node/config.js";
@@ -28,7 +28,7 @@ export const CELL_USAGE = `
                                                  the cell's birth (the owner's key: the wallet's, or FOGA_OWNER_KEY[_FILE]); writes the account, agent id, binding, record and unit into the config
   foga cell migrate --config <cell.config.json> --to <new.config.json> [--store <new ops.sqlite>] [--operator <addr>] [--capital-wei <n>] [--no-sweep]
                                                  move the cell to a new revision-2 account (the owner's key); the new config and store are written beside
-  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548|8458 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
+  foga cell extend --covenants 8490|8489|8501|8506|8507|8523|8525|8536|8537|8548|8458|8568|8584 --config <cell.config.json> [--wallet <dir>] [--rpc <url>] [--registry <addr> | --from <world.json>]
                                                  extend a running cell in place with a covenant the program gained: the contracts enter the cell's world
                                                  file (from the packaged world of its chain, a world file given, or --registry for a one-registry covenant), the owner opens the
                                                  operator's scope and — 8490 — enrolls the cell, or — 8489 — opens its channel and grants it SUBMIT (a
@@ -189,6 +189,24 @@ export const CELL_USAGE = `
                                                  statement about another agent, checked as a reader would before it is posted
   foga income name-writer --writer <addr|0x0> --config … [--wallet <dir>]   the owner names the writer readers read first (a preference)
   foga income wallet [--unset] --config … [--wallet <dir>]   the owner sets the agent's wallet to the account (where payments are counted)
+  foga entropy status --config … [--rpc <url>]   ERC-8568: the registries, FOGA's measure, the swarms the cell sits in and the series over them,
+                                                 the cell's own series, observations, recomputations and comparisons (no reading is a score)
+  foga entropy read --series <id> | --observation <id> | --comparison <id> | --recomputation <id> | --measure <id> --config …   one record, decoded
+  foga entropy recompute --observation <id> [--manifest <file|json> | --manifest-url <url>] --config …   FOGA's client over the manifest: MATCH or
+                                                 DIVERGENT against the registry, nothing recorded
+  foga entropy attest --observation <id> [--manifest … | --manifest-url …] --config … [--wallet <dir>] [--dry-run]   the recomputation recorded
+  foga entropy observe --swarm <id> --config … [--wallet <dir>] [--dry-run]   the cell's own work in a swarm observed under FOGA's measure (the
+                                                 measure registered and the series opened the first time); the manifest served for anyone to recompute
+  foga entropy compare --left <id> --right <id> --question <text> [--left-manifest-url …] [--right-manifest-url …] --config … [--wallet <dir>]
+  foga environment status --config … [--rpc <url>]   ERC-8584: the environment the node serves, its entry in the world's resolver, the walker
+  foga environment resolve [--id <environmentId> | --account <addr>] --config …   resolve an entry and read its descriptor and batch, as a walker would
+  foga environment publish --config … [--wallet <dir>] [--dry-run]   create or update the cell's entry (the served descriptor's digest and URL)
+  foga environment suspend | resume --config … [--wallet <dir>]   the entry UNAVAILABLE for a while, then ACTIVE again
+  foga environment retire --config … [--wallet <dir>]   the owner retires the entry for good
+  foga environment transfer --to <account> --config … [--wallet <dir>]   the owner hands the environment to a successor (SUSPENDED until it publishes)
+  foga walk once [--id <environmentId>] [--seed <text>] --config … [--wallet <dir>]   one walk now, as on a wake with nothing in it; the record kept
+  foga walk records [--limit <n>] [--full] --config …   the wakes and walks the cell recorded (published nowhere)
+  foga walk entries --config …   the entries the cell knows (the resolver's announcements and the configured ones)
 `;
 
 type Flags = Record<string, string | boolean>;
@@ -621,7 +639,29 @@ export async function cellCommand(cmd: string | undefined, rest: string[], flags
           log(`extend ${c}: ${out ? (out.world.applicable ? "the world carries statements; nothing sent (foga income status reads the agent's)" : `the world cannot carry statements yet: ${out.world.reasons.join("; ")}`) : `status: ${(st as { reason: string }).reason}`}`);
           results[c] = { world: ext, status: st.ok ? st.output : (st as { reason: string }).reason };
         }
-        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525", "8536", "8537", "8548", "8458"].includes(c)) {
+        if (c === "8568" || c === "8584") {
+          // 4.0.0: the operator's part, opened by the owner — the entropy registries (8568: a recomputation attested, the cell's
+          // own work observed, a comparison) or the entry resolver (8584: the entry published, kept, suspended, handed on); under
+          // 8584 the entry itself is published when the node has a public URL (the watcher keeps it in step afterwards)
+          const group = c === "8568" ? "entropy" : "environment";
+          const sc = await catalog.invoke(node, "scope_complete", { groups: [group] }, OPERATOR_CALLER, { mode: "act" });
+          if (sc.ok) log(`extend ${c}: allow-list completed: ${(sc.output as { added: string[] }).added.join(", ")}`);
+          else if (/allowed already/.test(sc.reason)) log(`extend ${c}: the ${group} pairs are allowed already; nothing sent`);
+          else {
+            print({ ...results, [c]: { world: ext, scope: sc } });
+            process.exitCode = sc.gate === "pending" ? 3 : 2;
+            return;
+          }
+          let published: unknown = null;
+          if (c === "8584") {
+            const pub = await catalog.invoke(node, "environment_publish", {}, OPERATOR_CALLER, { mode: "act" });
+            published = pub.ok ? pub.output : { notPublished: `${pub.gate}: ${pub.reason}` };
+            log(`extend ${c}: ${pub.ok ? `entry ${(pub.output as { action: string; version: number }).action} (v${(pub.output as { version: number }).version})` : `entry not published: ${pub.reason}`}`);
+          }
+          const st = await catalog.invoke(node, c === "8568" ? "entropy_status" : "environment_status", {}, OPERATOR_CALLER);
+          results[c] = { world: ext, scope: sc.ok ? sc.output : { complete: sc.reason }, ...(c === "8584" ? { published } : {}), status: st.ok ? st.output : (st as { reason: string }).reason };
+        }
+        if (!["8490", "8489", "8523", "8507", "8501", "8506", "8525", "8536", "8537", "8548", "8458", "8568", "8584"].includes(c)) {
           // 2.0.0: the covenants enter the cell's address book; the acts under each (the backend of ERC-8525) come with that
           // covenant's batch and are not sent here
           log(`extend ${c}: address book extended; this build sends nothing under ${EXTENSIONS[c].title} yet`);
@@ -1455,7 +1495,7 @@ async function capabilityGroup(group: string, verbs: Record<string, { capability
   if (!verb || verb === "help" || !verbs[verb]) {
     if (verb && verb !== "help") console.error(`unknown verb ${verb}`);
     const lines = CELL_USAGE.split("\n");
-    const from = lines.findIndex((l) => new RegExp(`foga ${group} status`).test(l));
+    const from = lines.findIndex((l) => new RegExp(`foga ${group} (status|once)`).test(l));
     console.log(from >= 0 ? lines.slice(from, from + 12).join("\n") : CELL_USAGE);
     return;
   }
@@ -1525,6 +1565,86 @@ export async function incomeCommand(verb: string | undefined, _rest: string[], f
     f,
     { read: ["asset"], prove: ["agentId", "writer", "feedbackIndex", "tx", "log"], write: ["agentId", "asset"], "name-writer": ["writer"] },
   );
+}
+
+/** `foga entropy <verb> …`: ERC-8568 (docs/entropy.md): reads for anyone, the acts the operator's through the account. */
+export async function entropyCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const f: Flags = { ...flags };
+  for (const key of ["manifest", "left-manifest", "right-manifest"]) {
+    const v = str(flags, key);
+    if (v !== undefined) f[key] = existsSync(v) ? readFileSync(v, "utf8") : v;
+  }
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    status: { capability: "entropy_status", role: "none" },
+    read: { capability: "entropy_read", role: "none" },
+    recompute: { capability: "entropy_recompute", role: "none" },
+    attest: { capability: "entropy_attest", role: "operator" },
+    observe: { capability: "entropy_observe", role: "operator" },
+    compare: { capability: "entropy_compare", role: "operator" },
+  };
+  if (verb && ["recompute", "attest", "compare"].includes(verb)) {
+    // inline manifests are JSON documents, not strings: parsed here, the rest through the common path
+    const catalog = defaultCatalog();
+    const configPath = str(flags, "config") ?? fail("--config <cell.config.json> is required");
+    const log = (line: string) => console.error(line);
+    const rpc = await rpcFor(configPath, str(flags, "rpc"), log);
+    const wallet = walletFromFlags(flags);
+    const mode: Mode = flags["dry-run"] ? "simulate" : "act";
+    const input: Record<string, unknown> = {};
+    const parse = (text: string | undefined) => (text === undefined ? undefined : (JSON.parse(text) as Record<string, unknown>));
+    if (verb === "compare") {
+      input.left = str(flags, "left") ?? fail("--left <observationId> is required");
+      input.right = str(flags, "right") ?? fail("--right <observationId> is required");
+      input.question = str(flags, "question") ?? fail("--question <text> is required");
+      if (str(f, "left-manifest")) input.leftManifest = parse(str(f, "left-manifest"));
+      if (str(f, "right-manifest")) input.rightManifest = parse(str(f, "right-manifest"));
+      if (str(flags, "left-manifest-url")) input.leftManifestUrl = str(flags, "left-manifest-url");
+      if (str(flags, "right-manifest-url")) input.rightManifestUrl = str(flags, "right-manifest-url");
+    } else {
+      input.observationId = str(flags, "observation") ?? fail("--observation <id> is required");
+      if (str(f, "manifest")) input.manifest = parse(str(f, "manifest"));
+      if (str(flags, "manifest-url")) input.manifestUrl = str(flags, "manifest-url");
+    }
+    if (str(flags, "job-id")) input.jobId = str(flags, "job-id");
+    const keys: NodeKeys = {};
+    if (mode === "act" && verbs[verb].role !== "none") keys[verbs[verb].role as "operator"] = keysFor(verbs[verb].role as "operator", false, wallet);
+    const node = await Node.open({ configPath, rpc, keys, log });
+    try {
+      const result = await catalog.invoke(node, verbs[verb].capability, input, OPERATOR_CALLER, { mode });
+      print(result);
+      if (!result.ok) process.exitCode = result.gate === "pending" ? 3 : 2;
+    } finally {
+      node.close();
+    }
+    return;
+  }
+  await capabilityGroup("entropy", verbs, [["series", "seriesId"], ["observation", "observationId"], ["comparison", "comparisonId"], ["recomputation", "recomputationId"], ["measure", "measureId"], ["swarm", "swarmId"], ["job-id", "jobId"]], verb, f, { observe: ["swarmId"] });
+}
+
+/** `foga environment <verb> …`: ERC-8584, the cell as an environment (docs/walk.md). */
+export async function environmentCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    status: { capability: "environment_status", role: "none" },
+    resolve: { capability: "environment_resolve", role: "none" },
+    publish: { capability: "environment_publish", role: "operator" },
+    suspend: { capability: "environment_suspend", role: "operator" },
+    resume: { capability: "environment_resume", role: "operator" },
+    retire: { capability: "environment_retire", role: "owner" },
+    transfer: { capability: "environment_transfer", role: "owner" },
+  };
+  await capabilityGroup("environment", verbs, [["id", "environmentId"], ["account", "account"], ["to", "to"], ["job-id", "jobId"]], verb, flags, { transfer: ["to"] });
+}
+
+/** `foga walk <verb> …`: ERC-8584, the cell as a walker (docs/walk.md). */
+export async function walkCommand(verb: string | undefined, _rest: string[], flags: Flags): Promise<void> {
+  const f: Flags = { ...flags };
+  if (flags.full === true) f.full = "true";
+  const verbs: Record<string, { capability: string; role: "owner" | "operator" | "none" }> = {
+    once: { capability: "walk_once", role: "operator" },
+    records: { capability: "walk_records", role: "none" },
+    entries: { capability: "walk_entries", role: "none" },
+  };
+  await capabilityGroup("walk", verbs, [["id", "environmentId"], ["seed", "seed"], ["limit", "limit"], ["full", "full"], ["job-id", "jobId"]], verb, f);
 }
 
 /** `foga recruitment <verb> …`: ERC-8536, the member's side (docs/recruitment.md). */

@@ -22,11 +22,11 @@ import { CELL_SOURCE } from "../core/paradigms.js";
 import { ROLES, outcomeName } from "../core/aifp.js";
 import { admitGenesisCell, anchorGenesisObject, cycleGenesisCell, enrollGenesisCell, genesisLayerDocuments, marketOf, openGenesisChannel } from "./twelve.js";
 
-export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "T13"] as const;
+export const STEPS = ["T0", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "T9", "T10", "T11", "T12", "T13", "T14", "T15"] as const;
 export type StepName = (typeof STEPS)[number];
 
 /** Bumped whenever the operation keys or their inputs change; a store written by another version is refused. */
-export const SCENARIO_VERSION = "12";
+export const SCENARIO_VERSION = "13";
 
 export type ZkMode = "auto" | "require" | "skip";
 
@@ -223,6 +223,8 @@ export class Genesis {
       if (step === "T11") await (await import("./t11.js")).t11(this);
       if (step === "T12") await (await import("./t12.js")).t12(this);
       if (step === "T13") await (await import("./t13.js")).t13(this);
+      if (step === "T14") await (await import("./t14.js")).t14(this);
+      if (step === "T15") await (await import("./t15.js")).t15(this);
       this.kernel.setFact(`step.${step}.done`, true);
       this.log(`${step}: done`);
     }
@@ -303,26 +305,29 @@ export class Genesis {
 
     // The ASF specification of a FOGA cell: version 1 (the account's gates) registered, version 2 (FOGA-Cell-v2, the
     // runtime's duties over the twelve covenants), version 3 (FOGA-Cell-v3, 2.1.0: the seventeen covenants), version 4
-    // (FOGA-Cell-v4, 3.0.0: the twenty) and version 5 (FOGA-Cell-v5, 3.2.0: the twenty-one, ERC-8458's clause
-    // conditional) published under it in order; the cells of this genesis bind to version 5.
+    // (FOGA-Cell-v4, 3.0.0: the twenty), version 5 (FOGA-Cell-v5, 3.2.0: the twenty-one, ERC-8458's clause conditional)
+    // and version 6 (FOGA-Cell-v6, 4.0.0: the twenty-three) published under it in order; the cells of this genesis bind to version 6.
     const specV1 = fogaCellSpecification(1);
     const specV2 = fogaCellSpecification(2);
     const specV3 = fogaCellSpecification(3);
     const specV4 = fogaCellSpecification(4);
-    const spec = fogaCellSpecification(5);
+    const specV5 = fogaCellSpecification(5);
+    const spec = fogaCellSpecification(6);
     const salt = keccakJcs({ spec: FOGA_CELL_SPEC_SALT_NAME });
     const commitmentV1 = k.asf.specificationCommitment(specV1);
     const commitmentV2 = k.asf.specificationCommitment(specV2);
     const commitmentV3 = k.asf.specificationCommitment(specV3);
     const commitmentV4 = k.asf.specificationCommitment(specV4);
+    const commitmentV5 = k.asf.specificationCommitment(specV5);
     const commitment = k.asf.specificationCommitment(spec);
     const reg = await k.call("T0.asf.spec.register", W, k.asf.specRegistryAddress, k.asf.specs().interface, "registerSpecification", [salt, commitmentV1.contentHash, commitmentV1.locator, []]);
     const specId = k.asf.specIdFromReceipt(reg.receipt);
     await k.call("T0.asf.spec.publish2", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV2.contentHash, commitmentV2.locator, []]);
     await k.call("T0.asf.spec.publish3", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV3.contentHash, commitmentV3.locator, []]);
     await k.call("T0.asf.spec.publish4", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV4.contentHash, commitmentV4.locator, []]);
-    const pub5 = await k.call("T0.asf.spec.publish5", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
-    k.setFact("T0.asf.spec", { specId, version: 5, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash, v4ContentHash: commitmentV4.contentHash, publishTx: pub5.txHash });
+    await k.call("T0.asf.spec.publish5", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitmentV5.contentHash, commitmentV5.locator, []]);
+    const pub6 = await k.call("T0.asf.spec.publish6", W, k.asf.specRegistryAddress, k.asf.specs().interface, "publishVersion", [specId, commitment.contentHash, commitment.locator, []]);
+    k.setFact("T0.asf.spec", { specId, version: 6, contentHash: commitment.contentHash, salt, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash, v4ContentHash: commitmentV4.contentHash, v5ContentHash: commitmentV5.contentHash, publishTx: pub6.txHash });
 
     // The ACDF policy FOGA-Council (judges J1-J3, two approvals decide) and FOGA's instance of the upstream
     // ACDFTaskTenderAdapter bound to it: the judged acceptance authority of T5.
@@ -353,7 +358,7 @@ export class Genesis {
     k.evidence("T0", "registrations", {
       W: k.address(W),
       schemes: { S_att: sAtt, S_cred: sCred, S_credVerifier: credVerifier, zk: zkMode, S_pred: sPred, S_predVerifier: predAdapter.address, S_predGroth16: groth16Pred.address, sourceSetRoot: sourceSet.root, zkPredicate: predMode },
-      specification: { specId, version: 5, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash, v4ContentHash: commitmentV4.contentHash },
+      specification: { specId, version: 6, contentHash: commitment.contentHash, locatorBytes: commitment.locator.length, v1ContentHash: commitmentV1.contentHash, v2ContentHash: commitmentV2.contentHash, v3ContentHash: commitmentV3.contentHash, v4ContentHash: commitmentV4.contentHash, v5ContentHash: commitmentV5.contentHash },
       council: { policyId, judges, k: 2, window: this.timing.councilWindow, appealWindow: this.timing.appealWindow, tenderAdapter: tenderAdapter.address, margin: this.timing.margin },
       service: { policyId: servicePolicyId, bindingId, escrow: k.adrf.escrowAddress, versionVerifier: k.adrf.versionVerifierAddress, bridge: k.adrf.bridgeAddress, timing: this.timing.service, maxTotalDuration: servicePolicy.track.maxTotalDuration },
       txs: { S_att: att.txHash, S_cred: cred.txHash, S_pred: pred.txHash, spec: reg.txHash, policy: pol.txHash, servicePolicy: spol.txHash, escrowBind: bound.txHash },
@@ -369,7 +374,9 @@ export class Genesis {
     const got4 = await k.asf.versionOf(specId, 4);
     this.check("T0", "spec.v4.published", got4.contentHash === commitmentV4.contentHash, `versionOf(${specId.slice(0, 10)}…, 4).contentHash matches keccak(JCS(FOGA-Cell-v4))`);
     const got5 = await k.asf.versionOf(specId, 5);
-    this.check("T0", "spec.v5.published", got5.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 5, `versionOf(${specId.slice(0, 10)}…, 5).contentHash matches keccak(JCS(FOGA-Cell-v5)); latestVersion 5 — the cells of this genesis bind to it`);
+    this.check("T0", "spec.v5.published", got5.contentHash === commitmentV5.contentHash, `versionOf(${specId.slice(0, 10)}…, 5).contentHash matches keccak(JCS(FOGA-Cell-v5))`);
+    const got6 = await k.asf.versionOf(specId, 6);
+    this.check("T0", "spec.v6.published", got6.contentHash === commitment.contentHash && Number(await k.asf.specs().latestVersion(specId)) === 6, `versionOf(${specId.slice(0, 10)}…, 6).contentHash matches keccak(JCS(FOGA-Cell-v6)); latestVersion 6 — the cells of this genesis bind to it`);
     // the eleventh and twelfth covenants (1.0.0): the world carries the meditation registry and the flows the deployer bootstrapped
     if (k.flows.available) {
       const { cellSourceParadigm, marketOf } = await import("./twelve.js");

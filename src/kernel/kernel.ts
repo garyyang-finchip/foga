@@ -18,6 +18,8 @@ import { Swarms } from "../core/swarm.js";
 import { Recruitment } from "../core/str.js";
 import { Coevolution, COEV_INTERFACE_KEY } from "../core/coevolution.js";
 import { Books } from "../core/ledger.js";
+import { Entropy } from "../core/sef.js";
+import { Environments } from "../core/arw.js";
 import { Income } from "../core/income-world.js";
 import { Tenders } from "../core/tenders.js";
 import { Units } from "../core/units.js";
@@ -83,6 +85,10 @@ export class Kernel {
   readonly books: Books;
   /** ERC-8458 income statements (the ERC-8004 Reputation Registry, the optional verifier); `income.available` says whether this world has the registry (3.2.0). */
   readonly income: Income;
+  /** ERC-8568 entropy (the measure and observation registries); `entropy.available` says whether this world has them (4.0.0). */
+  readonly entropy: Entropy;
+  /** ERC-8584 environments (the entry resolver); `environments.available` says whether this world has it (4.0.0). */
+  readonly environments: Environments;
   private readonly evidenceList: EvidenceRecord[] = [];
 
   private constructor(
@@ -121,6 +127,8 @@ export class Kernel {
     this.str = new Recruitment(world);
     this.coev = new Coevolution(world);
     this.books = new Books(world);
+    this.entropy = new Entropy(world);
+    this.environments = new Environments(world);
     this.income = new Income(world);
     for (const id of Object.keys(world.file.contracts)) {
       if (id === "identity8004") continue;

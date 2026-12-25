@@ -86,6 +86,14 @@ const RULES: { test: RegExp; ercs: string[] }[] = [
   { test: /^income\.(self|operator)\.refused$|^income\.wallet\./, ercs: ["8004"] },
   { test: /^atb\.assets\.cited$/, ercs: ["8458"] },
   { test: /^income\.economic\./, ercs: ["8523"] },
+  // 4.0.0: two swarms measured and compared (T14) — ERC-8568 over the ERC-8447 swarms, with the evidence ERC-8536 and
+  // ERC-8537 left; a walk (T15) — ERC-8584's walker and environments; the question asked through an ERC-8489 channel
+  { test: tok("sef"), ercs: ["8568"] },
+  { test: /^sef\.series\.(opened|unknownSwarm)$|^sef\.observation\.recorded$/, ercs: ["8447"] },
+  { test: /^sef\.evidence\.associated$/, ercs: ["8447", "8536"] },
+  { test: tok("arw", "walk", "walker", "environment", "entry", "place", "exits", "crossing"), ercs: ["8584"] },
+  { test: /^arw\.ask\./, ercs: ["8489"] },
+  { test: /^arw\.entry\.succession$/, ercs: ["8434"] },
 ];
 
 /** Steps and the standards they are about, used when a check name says nothing. */
@@ -104,6 +112,8 @@ const STEP_ERCS: Record<string, string[]> = {
   T11: ["8525"],
   T12: ["8536", "8537", "8548", "8414", "8447"],
   T13: ["8458", "8004", "8548"],
+  T14: ["8568", "8447", "8536", "8537"],
+  T15: ["8584", "8489", "8434"],
 };
 
 export function ercsOf(check: GenesisCheck): string[] {

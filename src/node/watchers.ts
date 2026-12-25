@@ -5,6 +5,8 @@ import { flowsTick, formatFlowsWatch, type FlowsWatch } from "./flows-watch.js";
 import { formatGeoWatch, geoTick, type GeoWatch } from "./geo.js";
 import { formatMaintenanceWatch, maintenanceTick, type MaintenanceWatch } from "./meditation-watch.js";
 import { ledgerDue } from "../tools/ledger.js";
+import { cellEnvironment, environmentBaseUrl, environmentId, formatWalkWatch, walkTick, type WalkWatch } from "./environment.js";
+import { EntryStatus } from "../core/arw.js";
 import type { Node } from "./node.js";
 import { settlementDead } from "./runner.js";
 
@@ -30,7 +32,22 @@ export interface TickReport {
   geo: GeoWatch;
   /** The cell's books (ERC-8548, 3.0.0): a period closed once it ended, or nothing to do. */
   ledger: LedgerWatch;
+  /** The cell's entry (ERC-8584, 4.0.0): published or updated when the served descriptor changed, or nothing to do. */
+  environment: EnvironmentWatch;
+  /** The cell's wake (ERC-8584, 4.0.0): a walk, rest, an assigned task or no budget. */
+  walk: WalkWatch;
 }
+
+export interface EnvironmentWatch {
+  action: "published" | "refused" | "none";
+  reason: string;
+}
+
+export function formatEnvironmentWatch(w: EnvironmentWatch): string {
+  return w.action === "none" ? "" : `; entry: ${w.action} (${w.reason})`;
+}
+
+const ENVIRONMENT_WATCH_FACT = "watch.environment";
 
 export interface LedgerWatch {
   action: "closed" | "refused" | "none";
@@ -46,7 +63,7 @@ export function formatLedgerWatch(w: LedgerWatch): string {
 export function formatTick(r: TickReport): string {
   const settled = r.settled.filter((x) => x.outcome === "settled").length;
   const refusals = r.settled.filter((x) => x.outcome !== "settled");
-  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}${formatGeoWatch(r.geo)}${formatLedgerWatch(r.ledger)}`;
+  return `${r.at} block ${r.block}: anchor ${r.anchor}, heartbeat ${r.heartbeat.sent ? "sent" : "not sent"} (${r.heartbeat.reason}); ${r.discovered.length} new tender(s); ${settled} settled${refusals.length ? ` (${refusals.map((x) => `${x.tokenId}: ${x.outcome}`).join("; ")})` : ""}, ${r.withdrawn.length} withdrawn; safety ${r.safety.verdict}${r.safety.changed ? " (changed)" : ""}${formatMaintenanceWatch(r.maintenance)}${formatFlowsWatch(r.flows)}${formatCompletenessWatch(r.completeness)}${formatGeoWatch(r.geo)}${formatLedgerWatch(r.ledger)}${formatEnvironmentWatch(r.environment)}${formatWalkWatch(r.walk)}`;
 }
 
 /**
@@ -187,6 +204,50 @@ export class Watchers {
       k.store.journal("ledger-watch", { action: "failed", reason: (e as Error).message });
     }
 
-    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness, geo, ledger };
+    // 10. the entry (ERC-8584): published once the node has a public URL, updated when the served descriptor changed (on its pace)
+    let environment: EnvironmentWatch = { action: "none", reason: "" };
+    try {
+      environment = await this.environmentTick(now);
+    } catch (e) {
+      environment = { action: "refused", reason: `the environment watcher failed: ${(e as Error).message}` };
+      k.store.journal("environment-watch", { action: "failed", reason: (e as Error).message });
+    }
+
+    // 11. the wake (ERC-8584): a walk with nothing in hand, on its pace; a tick that carries work records an assigned task; a stopped cell rests
+    let walkReport: WalkWatch;
+    try {
+      const busy = k.store.countJobs("tender", ["accepted", "running"]) > 0 || settled.length > 0 || discovered.length > 0;
+      const stopped = status.verdictName !== "Satisfied";
+      walkReport = await walkTick(node, { busy, stopped });
+    } catch (e) {
+      walkReport = { checked: true, wake: "none", action: "refused", reason: `the walker failed: ${(e as Error).message}`, nextCheckAt: null };
+      k.store.journal("walk", { action: "failed", reason: (e as Error).message });
+    }
+
+    return { at: new Date().toISOString(), block, heartbeat, discovered, settled, withdrawn, safety: { verdict: status.verdictName, reasons: status.reasonNames, changed }, anchor, maintenance, flows, completeness, geo, ledger, environment, walk: walkReport };
+  }
+
+  /** The entry kept in step with the environment the node serves: one act when the resolver holds none or the digest or URL moved; nothing when in step, off, or without a public URL. */
+  private async environmentTick(now: number): Promise<EnvironmentWatch> {
+    const node = this.node;
+    const k = node.kernel;
+    const cfg = node.config.environment;
+    if (!k.environments.available || !cfg.auto || !node.cell) return { action: "none", reason: "" };
+    if (!environmentBaseUrl(node)) return { action: "none", reason: "" };
+    const paced = k.fact<{ nextCheckAt: number }>(ENVIRONMENT_WATCH_FACT);
+    if (paced && now < paced.nextCheckAt) return { action: "none", reason: "" };
+    k.setFact(ENVIRONMENT_WATCH_FACT, { checkedAt: now, nextCheckAt: now + cfg.checkEverySeconds });
+    const built = await cellEnvironment(node, true);
+    const entry = await k.environments.resolve(environmentId(node));
+    if (entry.status === EntryStatus.RETIRED) return { action: "none", reason: "" };
+    if (entry.status !== EntryStatus.UNSET && (entry.controller.toLowerCase() !== node.body.address.toLowerCase() || (entry.descriptorDigest.toLowerCase() === built.descriptorDigest.toLowerCase() && entry.descriptorURI === built.descriptorURI))) return { action: "none", reason: "" };
+    const r = await this.catalog.invoke(node, "environment_publish", { jobId: `environment:${built.descriptorDigest.slice(2, 18)}:v${entry.version}` }, WATCHER_CALLER);
+    if (!r.ok) {
+      k.store.journal("environment-watch", { action: "refused", gate: r.gate, reason: r.reason });
+      return { action: "refused", reason: `${r.gate}: ${r.reason}` };
+    }
+    const out = r.output as { action: string; version: number };
+    return { action: "published", reason: `${out.action} v${out.version}` };
   }
 }
+

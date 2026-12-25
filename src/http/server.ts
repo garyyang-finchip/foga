@@ -11,6 +11,8 @@ import { publicCompletenessFile } from "../node/completeness.js";
 import { publicGeoFile } from "../node/geo.js";
 import { closesOf, publicLedgerFile, streamFact } from "../node/ledger.js";
 import { publicCoevolutionFile } from "../node/coevolution.js";
+import { publicEntropyFile } from "../node/entropy.js";
+import { answerArw } from "../node/environment.js";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { namesWithheld, publicInferenceFile } from "../node/inference.js";
 import { publicConfidentialFile } from "../node/confidential.js";
@@ -163,6 +165,17 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
     if (!resolved.caller) return json(res, resolved.status, { ok: false, gate: "permission", reason: resolved.reason });
     const caller = resolved.caller;
 
+    // the cell as an environment (ERC-8584, docs/walk.md): the descriptor, the entry and the places, read with no
+    // identification; a place the environment shows to admitted readers alone answers ADMISSION_REQUIRED to the public
+    // (a signed request or a key is the admission; a walker carries neither)
+    if (method === "GET" && url.pathname.startsWith("/arw/")) {
+      if (!node.cell || !node.kernel.environments.available) return json(res, 404, { arw: "1", status: "NOT_FOUND" });
+      const a = await answerArw(node, url.pathname, caller.visibility !== "public");
+      res.writeHead(a.status, { "content-type": a.type, "cache-control": "public, max-age=60", "content-length": a.body.length });
+      res.end(a.body);
+      return;
+    }
+
     if (url.pathname === "/mcp") {
       // headers pass through, the caller rides in authInfo
       const headers = new Headers();
@@ -222,7 +235,7 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
     if (method === "GET" && url.pathname === "/") {
       const r = await catalog.invoke(node, "cell_status", {}, caller);
       const decisions = node.store.summary().decisions;
-      return json(res, 200, { foga: o.version, cell: cfg.name, status: r.ok ? r.output : null, decisions, endpoints: { mcp: "/mcp", api: "/api/<capability>", a2a: "/a2a", agentCard: A2A_WELL_KNOWN, manifest: "/.well-known/foga-cell.json", documents: "/documents/<file>", health: "/healthz" } });
+      return json(res, 200, { foga: o.version, cell: cfg.name, status: r.ok ? r.output : null, decisions, endpoints: { mcp: "/mcp", api: "/api/<capability>", a2a: "/a2a", agentCard: A2A_WELL_KNOWN, manifest: "/.well-known/foga-cell.json", documents: "/documents/<file>", environment: "/arw/descriptor.json", health: "/healthz" } });
     }
     if (method === "GET" && url.pathname === "/api/capabilities") return json(res, 200, { caller: { id: caller.id, level: caller.level, visibility: caller.visibility, via: resolved.via }, capabilities: catalog.list(caller) });
     const jobMatch = /^\/api\/jobs\/([^/]+)$/.exec(url.pathname);
@@ -328,6 +341,14 @@ export function createHttpServer(o: HttpServerOptions): { server: Server; listen
       const rel = decodeURIComponent(url.pathname.slice("/documents/confidential/".length));
       const file = publicConfidentialFile(node, rel);
       if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such confidential-interaction document" });
+      return sendDocument(res, file);
+    }
+    // the entropy documents (ERC-8568, docs/entropy.md): FOGA's measure, the member scope rule and plan, the manifests of the cell's
+    // observations, its recomputations and comparisons, by their ids — public, so that anyone can recompute
+    if (method === "GET" && url.pathname.startsWith("/documents/entropy/")) {
+      const rel = decodeURIComponent(url.pathname.slice("/documents/entropy/".length));
+      const file = publicEntropyFile(node, rel);
+      if (!file || !existsSync(file)) return json(res, 404, { ok: false, reason: "no such entropy document" });
       return sendDocument(res, file);
     }
     // the inference metering (ERC-8506, docs/inference.md): the series' records, the evidence documents and the receipts, by their ids

@@ -552,6 +552,53 @@ export const CoevolutionSchema = z.object({
   dir: z.string().default("coevolution"),
 });
 
+/**
+ * ERC-8568 swarm entropy (4.0.0, docs/entropy.md): where the measure, the manifests of the cell's own observations, its
+ * recomputations and its comparisons are served from. The cell reads, recomputes and compares when asked; it observes its
+ * own work in a swarm when asked (entropy_observe); nothing runs on its own, and no reading enters a decision.
+ */
+export const EntropySchema = z.object({
+  dir: z.string().default("entropy"),
+});
+
+/**
+ * ERC-8584, the cell as an environment (4.0.0, docs/walk.md): the entry the cell publishes in the world's resolver for
+ * the environment its node serves at `/arw/`. `auto` publishes the entry at birth and keeps it in step on the watchers'
+ * pace (an update when the served descriptor changed); off, the owner publishes with `foga environment publish`.
+ */
+export const EnvironmentSchema = z.object({
+  auto: z.boolean().default(true),
+  /** Where the walk records and the environment's documents live, relative to the configuration's directory. */
+  dir: z.string().default("environment"),
+  /** How often the watcher looks at the entry (seconds). */
+  checkEverySeconds: z.number().int().min(60).default(3600),
+});
+
+/**
+ * ERC-8584, the cell as a walker (4.0.0, docs/walk.md): on a wake that carries no task, no message and no invitation, the
+ * cell walks with `chance`, reading at most `budget` places, from an entry drawn among those it knows (the world's
+ * resolver's announcements and the cells it dealt with); `deny` lists environments or places it never enters. A stopped
+ * cell (ERC-8468) does not walk. The records stay with the cell.
+ */
+export const WalkSchema = z.object({
+  enabled: z.boolean().default(true),
+  /** The chance of walking on a wake with nothing in it (0 to 1). */
+  chance: z.number().min(0).max(1).default(0.25),
+  /** Logical reads per walk (one for the entry, one per place). */
+  budget: z.number().int().min(1).max(200).default(12),
+  /** The least time between two walks (seconds). */
+  everySeconds: z.number().int().min(60).default(3600),
+  /** Reads per UTC day across walks; a wake past it records no-budget. */
+  dailyReads: z.number().int().min(1).default(200),
+  /** The chance of ending by choice after each place; of turning back instead of moving on. */
+  stopChance: z.number().min(0).max(1).default(0.12),
+  backChance: z.number().min(0).max(1).default(0.08),
+  /** Environments (`chainId:resolver:environmentId`) or places (`…#localId`) the cell never enters. */
+  deny: z.array(z.string()).default([]),
+  /** Entries the cell knows besides what it discovers: environment ids on this world's resolver. */
+  entries: z.array(bytes32).default([]),
+});
+
 export const CellConfigSchema = z.object({
   schema: z.literal("foga.cell-config/1"),
   name: z.string().min(1).max(64),
@@ -589,6 +636,12 @@ export const CellConfigSchema = z.object({
   coevolution: CoevolutionSchema.prefault({}),
   /** ERC-8458 (3.2.0): the writer, reader and owner roles of income statements. */
   income: IncomeSchema.prefault({}),
+  /** ERC-8568 (4.0.0): the cell's entropy documents. */
+  entropy: EntropySchema.prefault({}),
+  /** ERC-8584 (4.0.0): the cell as an environment — its entry in the world's resolver. */
+  environment: EnvironmentSchema.prefault({}),
+  /** ERC-8584 (4.0.0): the cell as a walker. */
+  walk: WalkSchema.prefault({}),
 });
 
 export type CellConfig = z.infer<typeof CellConfigSchema>;

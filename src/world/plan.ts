@@ -3,16 +3,18 @@ import { artifactAt } from "../bundle/legacy.js";
 import type { Bundle } from "../bundle/types.js";
 import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
+import { ARW } from "../core/arw.js";
 import { AITO } from "../core/aito.js";
 import { ATB } from "../core/atb.js";
 import { COEV } from "../core/coevolution.js";
 import { FHEIF } from "../core/fheif.js";
 import { GEOF } from "../core/geof.js";
+import { SEF } from "../core/sef.js";
 import { STR } from "../core/str.js";
 import type { WorldConfig, WorldFile } from "./types.js";
 
 /**
- * The deployment plan of a FOGA world: every reference registry of the twenty-one covenants plus the pieces a
+ * The deployment plan of a FOGA world: every reference registry of the twenty-three covenants plus the pieces a
  * world needs before any cell exists. Scenario-dependent components (policies, schemes, specifications,
  * eligibility modules that need a scheme id, adapters bound to a policy, per-cell accounts) are NOT part
  * of the world; the genesis runner creates them in T0/T1.
@@ -259,6 +261,13 @@ export const DEPLOY_PLAN: DeployStep[] = [
   { id: ATB.sealing, bundleKey: "agent-trial-balance:ATBJournalSealing", args: () => [], skip: (c) => librariesLinkedUpstream(c, ATB.journal), note: "external library (journal seals)" },
   { id: ATB.registry, bundleKey: "agent-trial-balance:ATBRegistry", args: () => [], note: "ATB registry: streams, closes, reviews (Tier A); links ATBRegistryLogic" },
   { id: ATB.journal, bundleKey: "agent-trial-balance:ATBJournal", args: (c) => [c.addr(ATB.registry)], note: "ATB journal: charts, postings, seals (Tier B), bound to the world's registry; links ATBJournalPosting and ATBJournalSealing" },
+
+  // ERC-8568 (4.0.0): the measure registry and the observation registry bound to it; native subjects are the world's ERC-8447 swarms, checked at the registry a series names
+  { id: SEF.measures, bundleKey: "swarm-entropy-framework:SEFMeasureRegistry", args: () => [], note: "SEF measure registry: immutable, content-addressed measurement rules (no constructor arguments)" },
+  { id: SEF.registry, bundleKey: "swarm-entropy-framework:SwarmEntropyRegistry", args: (c) => [c.addr(SEF.measures)], note: "SEF observation registry: series, observations, comparisons, recomputations, associations, annotations; bound to the world's measure registry; the values are recomputed off chain" },
+
+  // ERC-8584 (4.0.0): the entry resolver, the ERC's only on-chain surface; any account publishes an unused identifier and controls it
+  { id: ARW.resolver, bundleKey: "agent-random-walk:ARWEntryResolver", args: () => [], note: "ARW entry resolver: (status, version, descriptor digest, URI) per environment identifier; the environments themselves are served by their controllers (a FOGA node serves its own)" },
 
   // ERC-8458 (3.2.0): the optional verifier, stateless; the statements themselves are entries of the Reputation Registry
   { id: INCOME.verifier, bundleKey: "agent-income-statements:IncomeStatementVerifier", args: () => [], note: "ERC-8458's verifier: proves one payment against a statement's root (membership only); holds no state" },

@@ -36,7 +36,7 @@ export const str_status: ReadCapability = {
     })
     .passthrough(),
   async handler({ node }) {
-    const meaning = "A placement is the cell's assent to a round's terms and, once delivered, its seat in the swarm; it authorizes exactly the actions whose root the cell assented with, at the terms version it holds. Not reaffirming after the task or the charter changed is never leaving: a new action simply needs an authorization that covers it.";
+    const meaning = "A placement is the cell's assent to a round's terms and, once delivered, its seat in the swarm; it authorizes exactly the actions whose root the cell assented with, at the terms version it holds. Not accepting new terms after the task or the charter changed is never leaving: a new action simply needs an authorization that covers it, and new terms are offered by the recruiter and accepted by the cell (revision 3), never set by one side.";
     const k = node.kernel;
     if (!k.str.available || !node.cell) return { available: false, meaning: k.str.available ? "the cell has not been born" : "this world has no ERC-8536 registry (foga cell extend --covenants 8536 adds it where the chain has it)", actions: [...FOGA_ACTION_LIST], placements: [] };
     const out: Record<string, unknown>[] = [];

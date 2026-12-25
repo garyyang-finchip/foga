@@ -138,7 +138,7 @@ export const FOGA_POLICY_V3_ID = policyIdOf(FOGA_POLICY_V3);
  * as evidence beside the receipt it counts, never income, never a reason for a classification or for completeness
  * (the boundaries 3.2.0's review set). A stream that names no asset keeps the native currency alone, as under @3.
  */
-export const FOGA_POLICY = {
+export const FOGA_POLICY_V4 = {
   ...FOGA_POLICY_V3,
   id: "x:foga:policy:native-accrual@4",
   summary: "Accounting policy of FOGA cells: accrual recognition in the native currency of the chain the stream is on, amounts in its smallest unit (wei), Base Chart v1, the cash scope limited to the cell account's native balance; the ERC-20 assets a stream names when it opens are kept as quantities, reconciled to the account's balance of each and cited against the ERC-8458 income statements about the cell's agent, never as income.",
@@ -155,9 +155,36 @@ export const FOGA_POLICY = {
   },
 } as const;
 
+export const FOGA_POLICY_V4_ID = policyIdOf(FOGA_POLICY_V4);
+
+/**
+ * FOGA's accounting policy from 4.0.0, the policy of every stream opened from that release on: @4's statements and what
+ * the books do with the cell's metered inference (ERC-8506) — what 3.0's policy already stated and the node never posted.
+ * Under ERC-8548 revision 4 a leg that follows from metered usage carries its `metered` entries (unit, class, interval,
+ * quantity, rate, rounding, attestation), so a reader recomputes the amount from the usage and the declared rate: every
+ * settled request whose usage was reported is an expense (5000) owed to the model's supplier (2000), its amount the tokens
+ * times the price the owner declared, converted at the rate the owner declared, rounded half to even in wei; the owner's
+ * reimbursement of the operator for those receipts by the declared path settles the payable, once. A request without a
+ * usage report, or one made under no declared price or rate, is not posted: its cost is unknown, never zero.
+ */
+export const FOGA_POLICY = {
+  ...FOGA_POLICY_V4,
+  id: "x:foga:policy:native-accrual@5",
+  summary: `${FOGA_POLICY_V4.summary} Metered inference is posted from the usage ERC-8506 settled, at the price and rate the owner declared, with the metered entries a reader recomputes it from (ERC-8548 revision 4).`,
+  measurement: {
+    ...FOGA_POLICY_V4.measurement,
+    inferenceCapacity: "ERC-8506 units are quantities. A hold before a model call is a commitment (memorandum 9000/9900), released when the request settles; the reported usage is an expense (5000) at the price the cell's configuration declares, owed to the provider (2000) until paid; the payment settles that payable, once. The amount of the expense follows from metered usage (ERC-8548 revision 4): one metered entry per token class (input, output) over the request's interval, quantity the tokens reported, rate the declared price per token converted into wei at the declared rate, rounded half to even; the attestation is the settlement transaction. A request whose usage was not reported, or made under no declared price or no declared rate, establishes no amount and is not posted.",
+  },
+  recognition: {
+    ...FOGA_POLICY_V4.recognition,
+    meteredInference: "A metered request is an expense when it settles on the ERC-8506 ledger with a reported usage (5000, owed in 2000 to the model's supplier, who is not named: the cell's model is its own). Its amount is the metered amount of its entries; nothing of it touches the cash account.",
+    meteredPayable: "The owner's reimbursement of the operator for the priced receipts by the declared replenishment path settles the payable for those receipts (2000 against 1000), once, up to what was posted; what the path pays beyond the payable is a distribution (3100).",
+  },
+} as const;
+
 export const FOGA_POLICY_ID = policyIdOf(FOGA_POLICY);
 
-export type FogaPolicy = typeof FOGA_POLICY | typeof FOGA_POLICY_V3 | typeof FOGA_POLICY_V2 | typeof FOGA_POLICY_V1;
+export type FogaPolicy = typeof FOGA_POLICY | typeof FOGA_POLICY_V4 | typeof FOGA_POLICY_V3 | typeof FOGA_POLICY_V2 | typeof FOGA_POLICY_V1;
 
 /**
  * The policies a FOGA stream may name — a stream keeps the policy it was opened under — with the revision of ERC-8548
@@ -172,14 +199,22 @@ export interface FogaPolicyEntry {
   journal: "3.0" | "3.1.0" | "atb";
   /** Whether a stream under the policy keeps the ERC-20 assets it names at its opening (@4, 3.2.0). */
   namedAssets?: boolean;
+  /** Whether a stream under the policy posts its metered inference with metered entries (@5, 4.0.0). */
+  metered?: boolean;
 }
 
 export const FOGA_POLICIES: readonly FogaPolicyEntry[] = [
-  { policy: FOGA_POLICY, policyId: FOGA_POLICY_ID, revision: 1, journal: "atb", namedAssets: true },
+  { policy: FOGA_POLICY, policyId: FOGA_POLICY_ID, revision: 1, journal: "atb", namedAssets: true, metered: true },
+  { policy: FOGA_POLICY_V4, policyId: FOGA_POLICY_V4_ID, revision: 1, journal: "atb", namedAssets: true },
   { policy: FOGA_POLICY_V3, policyId: FOGA_POLICY_V3_ID, revision: 1, journal: "atb" },
   { policy: FOGA_POLICY_V2, policyId: FOGA_POLICY_V2_ID, revision: 1, journal: "3.1.0" },
   { policy: FOGA_POLICY_V1, policyId: FOGA_POLICY_V1_ID, revision: 0, journal: "3.0" },
 ];
+
+/** Whether a stream under the policy posts its metered inference (@5, 4.0.0). */
+export function postsMetered(policyId: string | undefined): boolean {
+  return Boolean(fogaPolicyOf(policyId ?? FOGA_POLICY_ID)?.metered);
+}
 
 /** A FOGA policy by the policy id a stream names on chain. */
 export function fogaPolicyOf(policyId: string): FogaPolicyEntry | undefined {
@@ -366,6 +401,94 @@ export function ownerPosting(p: { chainId: number; ref: string; at: number; peri
     amounts: inbound ? [{ account: "1000", amount: `@${p.amountWei}` }, { account: "3000", amount: `@${-p.amountWei}` }] : [{ account: "3100", amount: `@${p.amountWei}` }, { account: "1000", amount: `@${-p.amountWei}` }],
     quantities: [{ account: "1000", series: NATIVE, quantity: (inbound ? p.amountWei : -p.amountWei).toString(), crossing: inbound ? "in" : "out" }],
     dimensions: { payer: inbound ? p.owner : undefined, counterparty: p.owner },
+    evidence: evidenceOf(p.chainId, "occurrence", [p.tx]),
+  };
+}
+
+/** One token class of a metered request, as the posting's `metered` entries carry it. */
+export interface MeteredClass {
+  class: "input" | "output";
+  tokens: bigint;
+  /** Wei per token, a decimal string (the declared price per million converted at the declared rate, divided by a million). */
+  rateWei: string;
+}
+
+/** The wei per token of a declared price: perMillion (in the price's currency) times the ETH rate of that currency times 1e18, over 1e6 — an exact decimal string. */
+export function weiPerToken(perMillion: string, ethPerCurrency: string): string {
+  const scaled = (x: string): bigint => {
+    const [w, f = ""] = x.split(".");
+    return BigInt(w + f.padEnd(18, "0").slice(0, 18));
+  };
+  // perMillion × rate × 1e18 / 1e6, with both decimals carried at 18 places: the product has 36 places; divide by 1e6 → 30 places over 1e18 wei units
+  const product = scaled(perMillion) * scaled(ethPerCurrency); // 36 decimal places, in ETH per million tokens
+  // wei per token = product × 1e18 / 1e36 / 1e6 = product / 1e24
+  const den = 10n ** 24n;
+  const whole = product / den;
+  const frac = (product % den).toString().padStart(24, "0").replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : whole.toString();
+}
+
+/** The amount of a metered class in wei: tokens × rate, rounded half to even (ERC-8548 revision 4, the unit of account in wei). */
+export function meteredClassAmount(c: MeteredClass): bigint {
+  return meteredAmountOf({ quantity: c.tokens.toString(), rate: c.rateWei, rounding: "half-even" });
+}
+
+function meteredAmountOf(e: { quantity: string; rate: string; rounding: "half-even" }): bigint {
+  const dec = (str: string): { int: bigint; scale: number } => {
+    const [whole, frac = ""] = String(str).split(".");
+    return { int: BigInt(whole + frac), scale: frac.length };
+  };
+  const q = dec(e.quantity);
+  const r = dec(e.rate);
+  const den = 10n ** BigInt(q.scale + r.scale);
+  const product = q.int * r.int;
+  const quot = product / den;
+  const rem = product % den;
+  return 2n * rem > den || (2n * rem === den && quot % 2n === 1n) ? quot + 1n : quot;
+}
+
+/**
+ * A settled ERC-8506 request whose usage was reported, under a declared price and rate (policy @5): the expense (5000)
+ * and the payable to the model's supplier (2000), the amount following from the metered entries — one per token class
+ * over the request's interval, attested by the settlement transaction. Null when the amount is zero (a free price).
+ */
+export function meteredPosting(p: { chainId: number; ref: string; at: number; period: number; from: number; to: number; classes: MeteredClass[]; settlementTx: string; requestId: string; seriesId: string; currency: string; priceSource: string; rateSource: string }): JournalPosting | null {
+  const classes = p.classes.filter((c) => c.tokens > 0n);
+  const total = classes.reduce((a, c) => a + meteredClassAmount(c), 0n);
+  if (total === 0n) return null;
+  const to = p.to > p.from ? p.to : p.from + 1;
+  return {
+    ref: p.ref,
+    period: p.period,
+    occurredAt: iso(p.at),
+    kind: "normal",
+    memo: `Metered inference: ${classes.map((c) => `${c.tokens} ${c.class} token(s)`).join(" and ")} of one settled ERC-8506 request, at the price and rate the owner declared; owed to the model's supplier`,
+    amounts: [{ account: "5000", amount: `@${total}` }, { account: "2000", amount: `@${-total}` }],
+    dimensions: { requestId: p.requestId, series: p.seriesId, counterparty: "the cell's model supplier (not named: the model is the cell's own)", currency: p.currency },
+    measurement: {
+      basis: "metered",
+      source: `the usage ERC-8506 settled; the price the owner declared (${p.priceSource}) and the rate into ETH the owner declared (${p.rateSource})`,
+      metered: classes.map((c) => ({ account: "5000", unit: "token", class: c.class, from: iso(p.from), to: iso(to), quantity: c.tokens.toString(), rate: c.rateWei, rounding: "half-even", attestation: `eip155:${p.chainId} transaction ${p.settlementTx}` })),
+    },
+    evidence: evidenceOf(p.chainId, "occurrence", [p.settlementTx], "the request settled with its reported usage"),
+  };
+}
+
+/** The owner's reimbursement of the operator for the priced receipts (policy @5): the payable settled (2000 against 1000), and what exceeds it a distribution (3100). */
+export function meteredSettlementPosting(p: { chainId: number; ref: string; at: number; period: number; amountWei: bigint; payableWei: bigint; tx: string; operator: string }): JournalPosting {
+  const settled = p.amountWei < p.payableWei ? p.amountWei : p.payableWei;
+  const excess = p.amountWei - settled;
+  const amounts = [...(settled > 0n ? [{ account: "2000", amount: `@${settled}` }] : []), ...(excess > 0n ? [{ account: "3100", amount: `@${excess}` }] : []), { account: "1000", amount: `@${-p.amountWei}` }];
+  return {
+    ref: p.ref,
+    period: p.period,
+    occurredAt: iso(p.at),
+    kind: "normal",
+    cashActivity: settled > 0n ? "operating" : "financing",
+    memo: settled > 0n ? `The payable for the cell's metered inference settled through the owner's replenishment path: paid to the operator key that advanced it${excess > 0n ? `; ${excess} wei beyond the payable, a distribution` : ""}` : "A replenishment for inference with no payable left to settle: a distribution",
+    amounts,
+    quantities: [{ account: "1000", series: NATIVE, quantity: (-p.amountWei).toString(), crossing: "out" }],
+    dimensions: { counterparty: p.operator, resource: "inference" },
     evidence: evidenceOf(p.chainId, "occurrence", [p.tx]),
   };
 }
@@ -585,13 +708,15 @@ export function reviewInputOf(report: Record<string, unknown>, reportURI: string
  * together with what makes it unambiguous — the chain, the registry, the unit, the stream, the period and its version,
  * the policy and the revision of the ERC the registry implements.
  */
-export function closeReference(p: { chainId: number; registry: string; ctx: StreamContext; close: { closeHash: string; periodIndex: number; version: number; periodStart: number; periodEnd: number }; registryRevision2?: boolean }): Record<string, unknown> {
+export function closeReference(p: { chainId: number; registry: string; ctx: StreamContext; close: { closeHash: string; periodIndex: number; version: number; periodStart: number; periodEnd: number }; registryRevision2?: boolean; registryRevision?: 1 | 2 | 4 }): Record<string, unknown> {
   const policy = fogaPolicyFor(p.ctx.policyId, `stream ${p.ctx.streamId}`);
+  const registryRevision = p.registryRevision ?? (p.registryRevision2 ? 2 : 1);
   return {
     standard: "ERC-8548",
     // the revision whose rules recompute the close: revision 0's for a stream under 3.0.x's policy, whatever the registry;
-    // otherwise the revision the registry implements (revision 2's re-checks the authorization at every close, 3.2.0)
-    revision: policy.revision === 0 ? "agent-trial-balance 1c21fca" : p.registryRevision2 ? "agent-trial-balance c405da8 (revision 2)" : "agent-trial-balance de0c4d1 (revision 1)",
+    // otherwise the revision the registry implements (revision 2 re-checks the authorization at every close, 3.2.0;
+    // revision 4 records a reporting grant under the controller that made it and names it in the event, 4.0.0)
+    revision: policy.revision === 0 ? "agent-trial-balance 1c21fca" : registryRevision === 4 ? "agent-trial-balance b26011b (revision 4)" : registryRevision === 2 ? "agent-trial-balance c405da8 (revision 2)" : "agent-trial-balance de0c4d1 (revision 1)",
     chainId: p.chainId,
     registry: p.registry.toLowerCase(),
     unit: { registry: p.ctx.unit.unitRegistry.toLowerCase(), unitId: p.ctx.unit.unitId.toString(), version: p.ctx.unit.unitVersion },
@@ -658,6 +783,16 @@ export class Books {
   get checksAuthorizationAtClose(): boolean {
     const f = this.world.abi(ATB.registry).find((x: any) => x.type === "function" && x.name === "closeOf");
     return Boolean(f?.outputs?.[0]?.components?.some((c: any) => c.name === "authorizationVerified"));
+  }
+  /**
+   * The revision of ERC-8548 the world's registry implements, read off its ABI: 4 names the controller in
+   * `ReportingGranted` (and records a grant under it; 4.0.0), 2 records the authorization in every close (3.2.0), 1 before
+   * that. Revision 3 shares revision 2's ABI and no FOGA lock pinned it, so a FOGA world has 1, 2 or 4.
+   */
+  get registryRevision(): 1 | 2 | 4 {
+    const e = this.world.abi(ATB.registry).find((x: any) => x.type === "event" && x.name === "ReportingGranted");
+    if (e?.inputs?.some((i: any) => i.name === "controller")) return 4;
+    return this.checksAuthorizationAtClose ? 2 : 1;
   }
   async closeOf(closeHash: string): Promise<{ streamId: bigint; periodIndex: number; version: number; issuer: string; documentHash: string; closeURI: string; journalRoot: string; trialBalanceRoot: string; debitTotal: bigint; creditTotal: bigint; authorizationVerified: boolean | null }> {
     const c = await this.registry().closeOf(closeHash);

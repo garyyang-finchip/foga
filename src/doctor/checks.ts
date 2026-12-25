@@ -1,9 +1,11 @@
 import { AAF } from "../core/aaf.js";
 import { ACCF } from "../core/accf.js";
+import { ARW } from "../core/arw.js";
 import { ATB } from "../core/atb.js";
 import { COEV } from "../core/coevolution.js";
 import { FHEIF } from "../core/fheif.js";
 import { GEOF } from "../core/geof.js";
+import { SEF } from "../core/sef.js";
 import { STR } from "../core/str.js";
 import { DEFAULT_SWARM_ELIGIBILITY } from "../world/plan.js";
 import type { WorldFile } from "../world/types.js";
@@ -109,6 +111,8 @@ export const WIRING_CHECKS: WiringCheck[] = [
   { subject: COEV.registry, fn: "statementModule", expectRef: COEV.statement },
   { subject: COEV.registry, fn: "viewModule", expectRef: COEV.view },
   { subject: ATB.journal, fn: "registry", expectRef: ATB.registry },
+  // 4.0.0: the observation registry reads its measures from the world's measure registry
+  { subject: SEF.registry, fn: "measureRegistry", expectRef: SEF.measures },
   // 3.2.0: the ERC-8004 Reputation Registry (a proxy) is bound to the world's identity registry: the registry ERC-8458's
   // statements are about and the one it asks to refuse self-feedback
   { subject: "reputation8004", fn: "getIdentityRegistry", expectRef: "identity8004", as: "erc-8004-contracts:ReputationRegistryUpgradeable" },
@@ -143,4 +147,7 @@ export const READOUTS: { subject: string; fn: string; as?: string }[] = [
   { subject: ACCF.statements, fn: "CLOCK_MODE" },
   { subject: STR.registry, fn: "CLOCK_MODE" },
   { subject: ATB.registry, fn: "streamCount" },
+  // 4.0.0: the resolver's status encoding, as the ERC fixes it (ACTIVE = 1, RETIRED = 3)
+  { subject: ARW.resolver, fn: "STATUS_ACTIVE" },
+  { subject: ARW.resolver, fn: "STATUS_RETIRED" },
 ];

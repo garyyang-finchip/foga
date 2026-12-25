@@ -204,11 +204,11 @@ export class ASF {
   }
 }
 
-/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v5, 3.2.0; v4 since 3.0.0, v3 since 2.1.0, v2 since 1.0.0). */
-export const FOGA_CELL_SPEC_VERSION = 5;
+/** The version of the FOGA cell safety specification a cell born by this build adopts (FOGA-Cell-v6, 4.0.0; v5 since 3.2.0, v4 since 3.0.0, v3 since 2.1.0, v2 since 1.0.0). */
+export const FOGA_CELL_SPEC_VERSION = 6;
 
 /** The versions of the specification this build knows, in order: each is published under the owner's one specification. */
-export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3, 4, 5] as const;
+export const FOGA_CELL_SPEC_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
 export type CellSpecVersion = (typeof FOGA_CELL_SPEC_VERSIONS)[number];
 
 /** The enforcement a cell's binding declares for a specification version: the account's gates (v1), plus the runtime's duties (v2 onwards). */
@@ -241,6 +241,7 @@ const V1_CLAUSES = [
  * published it before adopts it by its content hash.
  */
 export function fogaCellSpecification(version: CellSpecVersion = FOGA_CELL_SPEC_VERSION as CellSpecVersion): Record<string, unknown> {
+  if (version === 6) return fogaCellSpecificationV6();
   if (version === 5) return fogaCellSpecificationV5();
   if (version === 4) return fogaCellSpecificationV4();
   if (version === 3) return fogaCellSpecificationV3();
@@ -359,5 +360,36 @@ function fogaCellSpecificationV5(): Record<string, unknown> {
     enforcement: ["account", "contract", "runtime"],
     profiles: [],
     supersedes: 4,
+  };
+}
+
+/**
+ * Version 6 (4.0.0, FOGA-Cell-v6): the twenty-three-covenant cell. Version 5's sixteen clauses unchanged, and two more the
+ * runtime enforces. Over ERC-8568: an entropy reading is a recomputable number about how work was spread and never a score —
+ * the cell observes only what it can show whole (its own work in a swarm, under FOGA's measure and a declared scope rule,
+ * the manifest served for anyone to recompute), attests a recomputation only as its own client found it, compares only
+ * under a declared policy and never DIRECT across scope rules, and lets no reading enter a decision of its own. Over
+ * ERC-8584: the cell's environment is made of what it already publishes and nothing written for it, its entry committed
+ * to the descriptor its node serves and handed on with the cell's succession; it walks only on a wake with nothing in it,
+ * with budget left and its account not stopped, from an entry it knows, with no identification, every candidate at a
+ * non-zero chance, stopping when it chooses, when the budget is spent or where a complete list shows no way on; it asks
+ * only under a current grant and its own authorization, once, and keeps its records to itself.
+ */
+function fogaCellSpecificationV6(): Record<string, unknown> {
+  const v5 = fogaCellSpecificationV5() as { clauses: unknown[] };
+  return {
+    asf: "1.0",
+    kind: "safety-specification",
+    name: "FOGA Cell Safety Specification",
+    version: 6,
+    summary: "The baseline every FOGA cell adopts over the twenty-three covenants: version 5's clauses unchanged, and the runtime's duties over the covenants of 4.0 — entropy observed only over the cell's own work under a declared measure and scope rule, recomputable from a served manifest, compared only under a declared policy and never read as a score or fed into a decision (ERC-8568); an environment made of what the cell already publishes, its entry committed to the served descriptor and handed on at succession, and walks taken only on an empty wake, within a budget, without identification, with every candidate at a non-zero chance, a question asked only under a current grant and once, the records kept and published nowhere (ERC-8584). Adopting this version is not a claim that the cell is complete.",
+    clauses: [
+      ...v5.clauses,
+      { id: "entropy-recomputable", text: "A cell treats an ERC-8568 reading as a number about how work was spread, recomputable from the integer tables its manifest publishes, and never as a score of the swarm or of anyone in it. It records an observation only of what it can show whole — its own confirmed operations in a swarm it holds a seat in, under FOGA's measure and a declared scope rule and plan — with the manifest served where anyone can recompute it, its role as the registry verifies it, and every value FOGA's own client computed. It attests a recomputation only as that client found it, MATCH or DIVERGENT with the differences named, from the manifest the observation's controller serves. It records a comparison only under a declared policy, forms a difference before rounding, claims DIRECT only under one scope rule with VALID readings on both sides, and reports a restricted scope as INCOMPARABLE, never as an improvement. No reading enters a decision of the cell: not its completeness, not what it takes, not whom it joins. Enforced by the runtime; attested by the entropy registry's records." },
+      { id: "environment-and-walk", text: "A cell's environment (ERC-8584) is made of what it already publishes — its card, skills, tenders, swarms, channels and document summaries — and nothing written for it; a record it shows to admitted readers alone answers ADMISSION_REQUIRED to others. Its entry, under the identifier derived from its account, commits to the SHA-256 of the descriptor its node serves, is updated whenever that descriptor changes, is suspended when the environment is not offered, and is handed to the successor at the cell's succession so the identifier outlives the controller. The cell walks only at a wake that carries no task, no message and no invitation, with budget left and its account not stopped, with a chance its owner set, from an entry it knows drawn uniformly; it reads with no identification and carries nothing from one environment into another; it draws every step among the current place's exits with every candidate at a non-zero chance; it may stop at any step, and it ends when its budget is spent or where a complete list shows no way on, never calling a partial view a dead end. It asks a question only under a current grant for the hint's scope and its own authorization, once per place, and never after a refusal or silence; what it observes changes no grant. Its records distinguish a wake that did not start, one that started without objective, an assigned task and no budget, and how a walk ended apart from what it gained; they stay with the cell and are published nowhere. Enforced by the runtime and, for the entry, by the account; attested by the resolver's records." },
+    ],
+    enforcement: ["account", "contract", "runtime"],
+    profiles: [],
+    supersedes: 5,
   };
 }

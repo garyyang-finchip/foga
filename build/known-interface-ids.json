@@ -40,5 +40,12 @@
     "ids": {
       "IIncomeStatementVerifier": "0xcc3df75f"
     }
+  },
+  "agent-random-walk": {
+    "source": "ERCS/erc-8584.md (Section 4.2: the resolver's ERC-165 identifier 0x8e97da7e, the XOR of the selectors of resolve and controllerOf; the optional IARWEntryManager of the reference implementation, 0x02ee7353; the repository's vectors file carries walks and documents, not interface ids)",
+    "ids": {
+      "IARWEntryResolver": "0x8e97da7e",
+      "IARWEntryManager": "0x02ee7353"
+    }
   }
 }

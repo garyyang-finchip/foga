@@ -1,7 +1,7 @@
 {
   "schema": "foga.vendor-lock/1",
-  "lockedAt": "2026-12-13",
-  "note": "Reference implementations of the twenty covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` — a library its contracts import that upstream fetches at build time — under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. 3.1.0 moved nine locks to their heads of 2026-12-12: ERC-8536 revision 2 and ERC-8537 0.3.1 change contracts, ERC-8548 revision 1 changes the documents (its contracts unchanged), and ERC-8338, ERC-8436, ERC-8444, ERC-8468, ERC-8489 and ERC-8501 change text, tools or tests only; the contracts of the 3.0.2 lock that changed are kept in artifacts/legacy.json as the fourth generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md).",
+  "lockedAt": "2026-12-25",
+  "note": "Reference implementations of the twenty-three covenants, pinned by commit. `foga vendor sync` materializes each source tree under vendor/<repo>/ at exactly this commit (and a source's `libs` — a library its contracts import that upstream fetches at build time — under vendor/<repo>/<path> at theirs); the committed artifacts/bundle.json is built from these commits and CI rebuilds it to prove the hash. 2.1.3 moved every lock to the repository head of 2026-12-03: for the fifteen covenants merged into ethereum/ERCs the head carries exactly the contracts of the merged text, and the code of the 2.1.2 lock that changed is kept in artifacts/legacy.json for the worlds deployed before (docs/version-lock.md, \"Two revisions in one program\"). 3.0.0 added the three covenants filed from 2026-12-04 to 2026-12-06 (ERC-8536, ERC-8537, ERC-8548) at their heads of 2026-12-07 and moved four locks to theirs: ERC-8414 (the optional submission admission slot: an eighth argument of mintTask, ITaskAdmission), ERC-8468 (revisions 13 and 14), ERC-8471 (revision 9) and ERC-8523 (0.1.6, documents only); the code of the 2.1.3 lock that changed is kept in artifacts/legacy.json as its own generation, beside the 2.1.2 one. The other thirteen locks did not move. 3.0.2 moved the ERC-8444 lock to its head of 2026-12-08: the task adapter recognizes a tender by either revision of the tender kernel interface (0xc319d532, or 0xeff5638b for the revision with the admission slot); the task adapter of the 3.0.0 lock is kept in artifacts/legacy.json as the third generation. 3.1.0 moved nine locks to their heads of 2026-12-12: ERC-8536 revision 2 and ERC-8537 0.3.1 change contracts, ERC-8548 revision 1 changes the documents (its contracts unchanged), and ERC-8338, ERC-8436, ERC-8444, ERC-8468, ERC-8489 and ERC-8501 change text, tools or tests only; the contracts of the 3.0.2 lock that changed are kept in artifacts/legacy.json as the fourth generation. Spec references are recorded separately from implementation commits: a Sepolia deployment may predate the implementation commit (see docs/version-lock.md). 4.0.0 added the two covenants filed on 2026-12-18 and 2026-12-24 (ERC-8568, ERC-8584) at their heads of 2026-12-25 and moved two locks to theirs: ERC-8536 (revision 3: terms after delivery offered by the recruiter and accepted by the account, the selection module's inputs snapshotted at the freeze; both interface ids change) and ERC-8548 (revisions 3 and 4: a reporting grant recorded under the controller that made it, the controller named in ReportingGranted, metered amounts in the journal schema); the contracts of the 3.2.1 lock that changed are kept in artifacts/legacy.json as the sixth generation. The other twenty locks did not move.",
   "sources": [
     {
       "erc": 8338,
@@ -254,11 +254,11 @@
       "title": "Swarm Task Recruitment (STR)",
       "repo": "swarm-task-recruitment",
       "url": "https://github.com/garyyang-finchip/swarm-task-recruitment.git",
-      "commit": "5cdf36d84c16cc608b415016ca2bbbf99962dc7e",
+      "commit": "066c6354e9ed7bcad2dd17d50d028e41697aef55",
       "contractsRoot": "assets/erc-8536/contracts",
       "upstreamToolchain": "foundry (solc 0.8.24, via-IR, optimizer runs 1; lib/forge-std is vendored and used by the tests only)",
       "spec": {
-        "status": "Draft (ethereum/ERCs#2305, open; revision 2, v0.2.0, 2026-12-08: the bond deposit bound to its placement, the charter data inside the signed assent)",
+        "status": "Draft (ethereum/ERCs#2305, open; revision 3, v0.3.0, 2026-12-19: terms after delivery change only by the recruiter's offer and the account's acceptance, a selection module's inputs are snapshotted when the pool freezes and the applied order is recorded as the round's rank root; revision 2, v0.2.0, 2026-12-08: the bond deposit bound to its placement, the charter data inside the signed assent)",
         "where": "ethereum/ERCs#2305 (ERCS/erc-8536.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8536-swarm-task-recruitment/30609"
       }
@@ -282,13 +282,41 @@
       "title": "Agent Trial Balance (ATB)",
       "repo": "agent-trial-balance",
       "url": "https://github.com/garyyang-finchip/agent-trial-balance.git",
-      "commit": "c405da8269fa88fde8d0d8341e02a85669f0b9f4",
+      "commit": "b26011b67f6730bb76ab4fe321af5f67c3b57a28",
       "contractsRoot": "assets/erc-8548/contracts",
       "upstreamToolchain": "Hardhat 3 with solc-js (solc 0.8.28, optimizer runs 200, evm cancun, no via-IR); forge builds the same tree",
       "spec": {
-        "status": "Draft (ethereum/ERCs#2323, open; revision 1, 2026-12-12: lots and disposals, restricted and custody flags, base policy profiles; the contracts unchanged)",
+        "status": "Draft (ethereum/ERCs#2323, open; revision 4, 2026-12-19: metered services settled from escrow, a `metered` entry in the journal schema, the controller named in ReportingGranted; revision 3, 2026-12-15: a reporting grant recorded under the controller that made it and counted only while that account controls the Unit; revision 2, 2026-12-13: the authorization re-checked at every close and recorded in it; revision 1, 2026-12-12: lots and disposals, restricted and custody flags, base policy profiles)",
         "where": "ethereum/ERCs#2323 (ERCS/erc-8548.md)",
         "discussion": "https://ethereum-magicians.org/t/erc-8548-agent-trial-balance-atb-trial-balances-ledgers-and-reproducible-financial-statements-for-ai-economic-units/30650"
+      }
+    },
+    {
+      "erc": 8568,
+      "title": "Swarm Entropy Framework (SEF)",
+      "repo": "swarm-entropy-framework",
+      "url": "https://github.com/garyyang-finchip/swarm-entropy-framework.git",
+      "commit": "c33e1f36a6f8c22b24a82df87cef996a7e9dae62",
+      "contractsRoot": "assets/erc-8568/contracts",
+      "upstreamToolchain": "Hardhat 2 with solc-js (solc 0.8.28, optimizer runs 200, via-IR, evm cancun); forge builds the same tree",
+      "spec": {
+        "status": "Draft (ethereum/ERCs#2399, open; number assigned 2026-12-19; reference v0.3.1: registries, two independent recomputation clients, cases A-F; Sepolia revisions 0 and 1, Sourcify exact matches)",
+        "where": "ethereum/ERCs#2399 (ERCS/erc-8568.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8568-swarm-entropy-framework/30836"
+      }
+    },
+    {
+      "erc": 8584,
+      "title": "Agent Random Walk (ARW)",
+      "repo": "agent-random-walk",
+      "url": "https://github.com/garyyang-finchip/agent-random-walk.git",
+      "commit": "17fb567bfe62a62c37c3aa0b848fc0e03d1c8865",
+      "contractsRoot": "assets/erc-8584/contracts",
+      "upstreamToolchain": "Hardhat 2 with solc-js (solc 0.8.28, optimizer runs 200, no via-IR, the compiler's default evm version); forge builds the same tree",
+      "spec": {
+        "status": "Draft (ethereum/ERCs#2422, open; number assigned 2026-12-25; version 0.2.0: the entry resolver on chain, the walker and the environment transport off chain; Sepolia not yet deployed)",
+        "where": "ethereum/ERCs#2422 (ERCS/erc-8584.md)",
+        "discussion": "https://ethereum-magicians.org/t/erc-8584-agent-random-walk/30945"
       }
     },
     {

@@ -28,16 +28,17 @@ import { PACKAGE_NAME } from "../util/version.js";
 export const TWELVE_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419", "ERC-8434", "ERC-8436", "ERC-8444", "ERC-8447", "ERC-8454", "ERC-8468", "ERC-8471", "ERC-8489", "ERC-8490"] as const;
 
 /**
- * The covenants this program is complete over (3.2.0, FOGA-Cell-v5): the twenty-one plus ERC-8004 — the twelve of 1.0.0,
+ * The covenants this program is complete over (4.0.0, FOGA-Cell-v6): the twenty-three plus ERC-8004 — the twelve of 1.0.0,
  * the five of 2.0 (extensions in 2.0.0-2.0.5, part of the base set since version 3 of the cell specification), the three
- * of 3.0 (ERC-8536, ERC-8537, ERC-8548; part of the base set with version 4) and ERC-8458 (3.2.0, version 5: carried by
- * a world with the ERC-8004 Reputation Registry; a capability a cell uses only when it reads, writes or names). The base
+ * of 3.0 (ERC-8536, ERC-8537, ERC-8548; part of the base set with version 4), ERC-8458 (3.2.0, version 5: carried by
+ * a world with the ERC-8004 Reputation Registry; a capability a cell uses only when it reads, writes or names) and the two
+ * of 4.0 (ERC-8568, ERC-8584; part of the base set with version 6). The base
  * set, not a ceiling — see `world`: a world may carry a covenant beyond it (an extension), and a world that lacks one of
  * them is incomplete, which the card and the preflight say; a cell is not. A conditional covenant of the set
  * (`FOGA_CONDITIONAL_COVENANTS`) is the exception: a world without it is not incomplete. In numeric order, as a world
  * lists its own.
  */
-export const FOGA_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419", "ERC-8434", "ERC-8436", "ERC-8444", "ERC-8447", "ERC-8454", "ERC-8458", "ERC-8468", "ERC-8471", "ERC-8489", "ERC-8490", "ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548"] as const;
+export const FOGA_COVENANTS = ["ERC-8004", "ERC-8338", "ERC-8414", "ERC-8419", "ERC-8434", "ERC-8436", "ERC-8444", "ERC-8447", "ERC-8454", "ERC-8458", "ERC-8468", "ERC-8471", "ERC-8489", "ERC-8490", "ERC-8501", "ERC-8506", "ERC-8507", "ERC-8523", "ERC-8525", "ERC-8536", "ERC-8537", "ERC-8548", "ERC-8568", "ERC-8584"] as const;
 
 /**
  * The covenants of the base set that bind conditionally (3.2.1): ERC-8458 is carried by a world with an ERC-8004

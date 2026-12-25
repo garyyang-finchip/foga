@@ -2,7 +2,9 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { FOGA_CELL_SPEC_VERSION } from "../core/asf.js";
 import { baseSetOf } from "./propagation.js";
 import { closesOf, streamFact } from "./ledger.js";
-import { usesIncome } from "./income.js";
+import { EntryStatus, EntryStatusName } from "../core/arw.js";
+import { comparisonFacts, recomputationFacts, seriesFacts as seriesFacts8568 } from "./entropy.js";
+import { cellEnvironment, environmentBaseUrl, environmentId } from "./environment.js";
 import { join } from "node:path";
 import { formatEther, getAddress } from "ethers";
 import { accountSubject } from "../core/kya.js";
@@ -95,10 +97,9 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     const adopted = cfg.identity.adopted?.version ?? 0;
     const under = Math.max(accountVersion, adopted);
     const base = baseSetOf(node.world.covenants());
-    // 3.2.0: version 5 adds one conditional clause (ERC-8458); a cell under version 4 that takes no part in statements is
-    // no less complete for not adopting it (3.2.0's review)
-    const conditionalOnly = under >= 4 && under < FOGA_CELL_SPEC_VERSION && !usesIncome(node);
-    row("account", `the cell operates under FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}`, under >= FOGA_CELL_SPEC_VERSION || conditionalOnly ? "Pass" : "Warn", under >= FOGA_CELL_SPEC_VERSION ? (accountVersion >= FOGA_CELL_SPEC_VERSION ? `the account's binding is to version ${accountVersion}` : `the account enforces version ${accountVersion} (fixed at its deployment); version ${adopted} is adopted as a runtime-enforced binding ${cfg.identity.adopted!.bindingId.slice(0, 10)}…`) : conditionalOnly ? `operates under version ${under}; version ${FOGA_CELL_SPEC_VERSION} adds one conditional clause (ERC-8458 income statements) that binds only a cell taking part in them, and this one takes none — foga cell adopt adopts it when it does` : `bound to version ${accountVersion}${adopted ? ` (version ${adopted} adopted)` : ""}; this program is version ${FOGA_CELL_SPEC_VERSION} — foga cell adopt adopts it (a second, runtime-enforced binding; nothing stops)`);
+    // 4.0.0: version 6 adds the duties over ERC-8568 and ERC-8584, which are not conditional: a cell under an earlier
+    // version is advised to adopt it (3.2.0's version 5 added one conditional clause, so a cell under version 4 was no less complete)
+    row("account", `the cell operates under FOGA-Cell-v${FOGA_CELL_SPEC_VERSION}`, under >= FOGA_CELL_SPEC_VERSION ? "Pass" : "Warn", under >= FOGA_CELL_SPEC_VERSION ? (accountVersion >= FOGA_CELL_SPEC_VERSION ? `the account's binding is to version ${accountVersion}` : `the account enforces version ${accountVersion} (fixed at its deployment); version ${adopted} is adopted as a runtime-enforced binding ${cfg.identity.adopted!.bindingId.slice(0, 10)}…`) : `bound to version ${accountVersion}${adopted ? ` (version ${adopted} adopted)` : ""}; this program is version ${FOGA_CELL_SPEC_VERSION} — foga cell adopt adopts it (a second, runtime-enforced binding; nothing stops)`);
     // 3.0.0: the books (ERC-8548): the stream the account issues, and whether a period waits for its close
     if (node.kernel.books.available) {
       const books = streamFact(node);
@@ -108,7 +109,7 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
     // below, never warned of nor named as missing (3.2.1)
     const notCarried = base.conditional.filter((x) => !x.carried).map((x) => x.covenant);
     const conditionalNote = notCarried.length ? `; it does not carry ${notCarried.join(", ")}, a conditional capability (the income row)` : "";
-    row("world", "the world carries the program's base set (twenty-one covenants and ERC-8004)", base.missing.length ? "Warn" : "Pass", base.missing.length ? `missing ${base.missing.join(", ")}: foga cell extend --covenants ${base.missing.map((c) => c.slice(4)).join(",")} adds what the chain has${conditionalNote}` : `${node.world.covenants().length} covenants in the world file${conditionalNote}`);
+    row("world", "the world carries the program's base set (twenty-three covenants and ERC-8004)", base.missing.length ? "Warn" : "Pass", base.missing.length ? `missing ${base.missing.join(", ")}: foga cell extend --covenants ${base.missing.map((c) => c.slice(4)).join(",")} adds what the chain has${conditionalNote}` : `${node.world.covenants().length} covenants in the world file${conditionalNote}`);
     // 3.2.0: ERC-8458, a conditional capability: whether the world can carry statements and which of the cell's
     // three roles are on, reported apart; a world that cannot carry them leaves the cell no less complete
     if (node.world.has("identity8004")) {
@@ -124,6 +125,29 @@ export async function preflight(node: Node, o: PreflightOptions = {}): Promise<P
       } catch (e) {
         row("income", "income statements (ERC-8458, conditional)", "Warn", `the registries did not answer: ${(e as Error).message.slice(0, 160)}`);
       }
+    }
+    // 4.0.0: the cell's environment (ERC-8584): its entry in the world's resolver, in step with what the node serves; the walker
+    if (node.kernel.environments.available) {
+      try {
+        const built = await cellEnvironment(node, true);
+        const entry = await node.kernel.environments.resolve(environmentId(node));
+        const publicUrl = environmentBaseUrl(node);
+        if (!publicUrl) row("environment", "the cell's environment entry (ERC-8584)", "NotTested", "no public URL (runtime.http.publicUrl): the environment is served on the loopback alone and no entry can point at it");
+        else if (entry.status === EntryStatus.UNSET) row("environment", "the cell's environment entry (ERC-8584)", cfg.environment.auto ? "Warn" : "NotTested", cfg.environment.auto ? "no entry published yet: the watcher publishes it on its first tick (foga environment publish does it now)" : "no entry published and environment.auto is off (foga environment publish)");
+        else if (entry.status === EntryStatus.RETIRED) row("environment", "the cell's environment entry (ERC-8584)", "NotTested", "the entry is RETIRED: the identifier is never published again (a successor derives its own)");
+        else if (entry.controller.toLowerCase() !== cell.address.toLowerCase()) row("environment", "the cell's environment entry (ERC-8584)", "Warn", `the entry is controlled by ${entry.controller}: handed over, or another account's`);
+        else {
+          const inStep = entry.descriptorDigest.toLowerCase() === built.descriptorDigest.toLowerCase() && entry.descriptorURI === built.descriptorURI;
+          row("environment", "the cell's environment entry (ERC-8584)", inStep ? "Pass" : "Warn", `${EntryStatusName[entry.status]} v${entry.version}${inStep ? ", in step with the served descriptor" : "; the served descriptor changed: the watcher updates the entry on its pace (foga environment publish does it now)"}; ${built.places.size} place(s); walks ${cfg.walk.enabled ? `on (chance ${cfg.walk.chance}, budget ${cfg.walk.budget})` : "off"}`);
+        }
+      } catch (e) {
+        row("environment", "the cell's environment entry (ERC-8584)", "Warn", `the resolver did not answer: ${(e as Error).message.slice(0, 160)}`);
+      }
+    }
+    // 4.0.0: the entropy registries (ERC-8568): the cell reads, recomputes and compares; it observes its own work when asked
+    if (node.kernel.entropy.available) {
+      const own = Object.keys(seriesFacts8568(node)).length;
+      row("entropy", "the entropy registries (ERC-8568)", "Pass", `the world carries them; ${own} series of the cell's own, ${recomputationFacts(node).length} recomputation(s), ${comparisonFacts(node).length} comparison(s) recorded; no reading enters a decision`);
     }
   }
   if (version >= 2) {
