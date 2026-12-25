@@ -12,7 +12,7 @@ type Job = { name: string; conclusion: string | null; runner_name: string | null
 
 const NAMES = ["linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-pwsh", "windows-git-bash"].flatMap((p) => [22, 24, 26].map((n) => `${p}, node ${n}`));
 const PREP_STEPS = ["Set up job", "Run actions/checkout@v5", "Run actions/setup-node@v5", "Install Foundry v1.7.1 (anvil) on Linux and macOS - the release's tarball, checked against its sha256, its folder on PATH", "anvil --version", "Install the published alias globally (what `npm install -g @finchtech.ai/foga` installs)"];
-const PROGRAM_STEPS = ["foga --help", "foga demo --genesis T13 (anvil started by the program, the local world, the doctor, T0-T13 with the skill worker in T3; what the Windows reports ran)", "The genesis evidence (no check failed; the chain-side checks passed; the skill worker ran)"];
+const PROGRAM_STEPS = ["foga --help", "foga demo --genesis T15 (anvil started by the program, the local world, the doctor, T0-T15 with the skill worker in T3; what the Windows reports ran)", "The genesis evidence (no check failed; the chain-side checks passed; the skill worker ran)"];
 
 const passed = (name: string): Job => ({ name, conclusion: "success", runner_name: "GitHub Actions 1", steps: [...PREP_STEPS, ...PROGRAM_STEPS].map((s) => ({ name: s, conclusion: "success" })) });
 const failedAt = (name: string, step: string): Job => {

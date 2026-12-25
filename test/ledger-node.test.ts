@@ -24,7 +24,7 @@ import { ownerExecuteScope } from "../src/genesis/operator-scope.js";
  * and records a Recomputation review, a tampered journal is found inconsistent and a cell does not review its own close;
  * the economics report cites the close. An old cell — born under FOGA-Cell-v3 on a world file without the three covenants
  * of 3.0 — has no books; `foga cell extend --covenants 8548,8536,8537` opens them and the operator's part in recruitments
- * and sessions, a second run sends nothing, and `foga cell adopt` takes FOGA-Cell-v5 (3.2.0). Skipped without anvil.
+ * and sessions, a second run sends nothing, and `foga cell adopt` takes FOGA-Cell-v6 (4.0.0). Skipped without anvil.
  */
 const PORT = 8673;
 const RPC = `http://127.0.0.1:${PORT}`;
@@ -197,11 +197,11 @@ test("ERC-8548 in the node: books at birth, a period closed by the watcher and r
     assert.ok(again["8548"].opened.complete, `the second run sends nothing for the books: ${JSON.stringify(again["8548"].opened).slice(0, 600)}`);
     assert.ok(again["8536"].scope.complete && again["8537"].scope.complete, "nor for the scopes");
     const adopted = ok(foga(RPC, ["cell", "adopt", "--config", O.configPath], { FOGA_OWNER_KEY: O.owner.privateKey }), "cell adopt").output;
-    assert.equal(adopted.version, 5, "FOGA-Cell-v5 adopted as a runtime-enforced binding");
+    assert.equal(adopted.version, 6, "FOGA-Cell-v6 adopted as a runtime-enforced binding");
     const spec = ok(foga(RPC, ["cell", "spec", "--config", O.configPath]), "cell spec").output;
-    assert.equal(spec.operatesUnder, 5);
+    assert.equal(spec.operatesUnder, 6);
     assert.equal(spec.account.version, 3, "the account keeps enforcing the version its requirement names");
-    // the manifest follows (D18): the books and FOGA-Cell-v5 are what it describes now, committed again by the node
+    // the manifest follows (D18): the books and FOGA-Cell-v6 are what it describes now, committed again by the node
     const before = ok(foga(RPC, ["accf", "status", "--as-json", "--config", O.configPath]), "accf status O").output;
     assert.equal(before.manifest.inStep, false, "the books and the adoption changed what the manifest describes");
     assert.ok(before.manifest.changed.includes("protocol") && before.manifest.changed.includes("economic"), `the protocol and economic entries changed: ${before.manifest.changed.join(", ")}`);
@@ -211,7 +211,7 @@ test("ERC-8548 in the node: books at birth, a period closed by the watcher and r
     assert.equal(after.manifest.inStep, true, `the watcher committed the manifest again: ${JSON.stringify(after.manifest)}`);
     const manifestO = JSON.parse(readFileSync(join(O.dir, "completeness", "manifest.json"), "utf8"));
     assert.ok(manifestO.entries.protocol.bindings.some((b: { standard: string }) => b.standard === "ERC-8548"), "ERC-8548 listed");
-    assert.equal(manifestO.entries.protocol.specification.adopted.version, 5, "FOGA-Cell-v5 named as the adopted binding");
+    assert.equal(manifestO.entries.protocol.specification.adopted.version, 6, "FOGA-Cell-v6 named as the adopted binding");
   } finally {
     plain.destroy();
     anvil.kill();

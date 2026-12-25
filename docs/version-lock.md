@@ -10,6 +10,23 @@ FOGA locks five things separately, because they drift separately:
 | Deployment | `deployments/<world>.json` → `worldId`, `chainId`, `bundleHash`, `batch`, per-contract tx/block/args/libraries | which world instance a run talks to |
 | Evidence | doctor reports (`*.doctor.json`) and genesis evidence files (`*.genesis.json`), each naming the world they were produced against | what has actually been verified on that instance |
 
+## The 4.0.0 lock (2026-12-25)
+
+4.0.0 adds two locks and moves two; every other lock is the 3.2.0 one below.
+
+| ERC | Repository | Commit | Upstream toolchain | Bundle profile |
+|---|---|---|---|---|
+| 8568 | swarm-entropy-framework (`assets/erc-8568`; ethereum/ERCs PR #2399, Draft) | `c33e1f36a6f8c22b24a82df87cef996a7e9dae62` (v0.3.1: `SEFMeasureRegistry` `0x2fa64a3d`, `SwarmEntropyRegistry` `0x1290218a`, native subjects verified at ERC-8447's `ISwarmRegistry` `0x085203a4`; the math and encoding vectors FOGA's client is held to) | Hardhat 2, solc 0.8.28, optimizer 200, via-IR, cancun | staged (`assets/erc-8568/contracts`) |
+| 8584 | agent-random-walk (`assets/erc-8584`; ethereum/ERCs PR #2422, Draft) | `17fb567bfe62a62c37c3aa0b848fc0e03d1c8865` (v0.2.0: `ARWEntryResolver`, `IARWEntryResolver` `0x8e97da7e`, `IARWEntryManager` `0x02ee7353`; the walker and the https-json transport are text, implemented here) | solc 0.8.28, optimizer 200 | staged (`assets/erc-8584/contracts`) |
+| 8536 | swarm-task-recruitment | `066c6354e9ed7bcad2dd17d50d028e41697aef55` (revision 3, v0.3.0: terms after delivery change by agreement — `offerTerms` by the recruiter, `reaffirm(baseVersion)` by the candidate —; the selection frozen at the close of intake with `inputsRoot` and `rankRoot`; `Ranked` and `TermsOffered` events; `IRecruitmentRegistry` `0x3d678a22`, `ISelectionModule` `0x0ab56643`) | as before | native |
+| 8548 | agent-trial-balance | `b26011b67f6730bb76ab4fe321af5f67c3b57a28` (revisions 3 and 4: a kind-2 grant recorded under its controller and `ReportingGranted` carrying it; the journal schema's `metered` entry, from which a leg's amount follows; eighteen acceptance cases; `tools/lib/atb.js` recomputes a metered amount) | as before | native |
+
+The bundle is `0x9b809b0c…f067`, 333 contracts: ERC-8568's two registries, ERC-8584's resolver and their interfaces and libraries are new; ERC-8536's registry, placement library, ascending-bid selection and two interfaces, and ERC-8548's registry, its logic library and its interface differ from 3.2.0's.
+
+**The generations.** `artifacts/legacy.json` carries six generations since 4.0.0: to the five of 3.2.0 it adds the 3.2.1 bundle (lock 2026-12-13) measured against this one, carrying ERC-8536's revision-2 registry, selection and interfaces and ERC-8548's revision-2 registry, logic library and interface. An entry 3.2.x wrote is read with them. CI rebuilds all six from the published 2.1.2, 2.1.4, 3.0.1, 3.0.2, 3.1.1 and 3.2.1 packages.
+
+**What follows the revisions.** A world 3.2.x wrote keeps its revision-2 recruitment registry and revision-2 ATB registry; the doctor judges them against the artifacts they were written with; `Recruitment` reads the roots as null and encodes a three-argument `reaffirm` on revision 2, the books cite revision 2 at a close on that registry; the world carries no ERC-8568 and no ERC-8584 until it is extended (`foga cell extend --covenants 8568,8584`), and a cell on it is no less complete for it. A stream opened by 4.0.0 is kept under `x:foga:policy:native-accrual@5` (docs/ledger.md): the metered inference posted with the entries revision 4 reads; a stream opened earlier keeps its policy and posts none.
+
 ## The 3.2.0 lock (2026-12-13)
 
 3.2.0 adds two locks and moves one; every other lock is the 3.1.0 one below.

@@ -151,7 +151,7 @@ test("MCP over Streamable HTTP and stdio, and the HTTP API, on a born cell", { t
     assert.equal(front.status, 200);
     assert.equal(front.json.status.name, "D");
     assert.equal(front.json.status.budget, null, "the public sees no budget");
-    assert.deepEqual(front.json.endpoints, { mcp: "/mcp", api: "/api/<capability>", a2a: "/a2a", agentCard: "/.well-known/agent-card.json", manifest: "/.well-known/foga-cell.json", documents: "/documents/<file>", health: "/healthz" });
+    assert.deepEqual(front.json.endpoints, { mcp: "/mcp", api: "/api/<capability>", a2a: "/a2a", agentCard: "/.well-known/agent-card.json", manifest: "/.well-known/foga-cell.json", documents: "/documents/<file>", environment: "/arw/descriptor.json", health: "/healthz" });
 
     // --- the edge: credentials, Origin, Host, body size, content type, unknown paths
     assert.equal((await api(url, "/api/capabilities", { headers: { authorization: "Bearer foga.partner.not-the-key" } })).status, 401);
@@ -207,7 +207,7 @@ test("MCP over Streamable HTTP and stdio, and the HTTP API, on a born cell", { t
     assert.equal(pub.getNegotiatedProtocolVersion(), "2026-07-28");
     const pubTools = await pub.listTools();
     const pubToolNames = names(pubTools);
-    assert.deepEqual(pubToolNames, ["accf_status", "admission_check", "admission_status", "cell_status", "coev_status", "confidential_status", "docs_status", "economics_report", "flow_roles", "flow_status", "geo_status", "identity_resolve", "income_prove", "income_read", "income_status", "inference_report", "inference_status", "kya_check", "ledger_status", "meditate_status", "propagation_kit", "safety_status", "skill_inspect", "skill_list", "spec_read", "spec_status", "str_status", "tender_inspect", "tender_list", "tender_precheck_simulate", "world_describe"], "the public's tools: the public reads and the dry run of a pre-check");
+    assert.deepEqual(pubToolNames, ["accf_status", "admission_check", "admission_status", "cell_status", "coev_status", "confidential_status", "docs_status", "economics_report", "entropy_read", "entropy_recompute", "entropy_status", "environment_resolve", "environment_status", "flow_roles", "flow_status", "geo_status", "identity_resolve", "income_prove", "income_read", "income_status", "inference_report", "inference_status", "kya_check", "ledger_status", "meditate_status", "propagation_kit", "safety_status", "skill_inspect", "skill_list", "spec_read", "spec_status", "str_status", "tender_inspect", "tender_list", "tender_precheck_simulate", "world_describe"], "the public's tools: the public reads and the dry run of a pre-check");
     const statusTool = pubTools.tools.find((x) => x.name === "cell_status")!;
     assert.equal(statusTool.annotations?.readOnlyHint, true);
     assert.equal((statusTool.outputSchema as { type?: string })?.type, "object");
@@ -233,7 +233,7 @@ test("MCP over Streamable HTTP and stdio, and the HTTP API, on a born cell", { t
     const badArgs = await call(pub, "tender_inspect", { tokenId: "x" });
     assert.ok(badArgs.isError, "bad input is a tool error");
     const resources = await pub.listResources();
-    assert.deepEqual(resources.resources.map((r) => r.uri).sort(), ["foga://cell/status", "foga://docs/compatibility-matrix", "foga://docs/flows", "foga://docs/join", "foga://docs/meditation", "foga://docs/quickstart", "foga://docs/specification", "foga://policy", "foga://spec/foga-cell-v1", "foga://spec/foga-cell-v2", "foga://spec/foga-cell-v3", "foga://spec/foga-cell-v4", "foga://spec/foga-cell-v5", "foga://world"]);
+    assert.deepEqual(resources.resources.map((r) => r.uri).sort(), ["foga://cell/status", "foga://docs/compatibility-matrix", "foga://docs/flows", "foga://docs/join", "foga://docs/meditation", "foga://docs/quickstart", "foga://docs/specification", "foga://policy", "foga://spec/foga-cell-v1", "foga://spec/foga-cell-v2", "foga://spec/foga-cell-v3", "foga://spec/foga-cell-v4", "foga://spec/foga-cell-v5", "foga://spec/foga-cell-v6", "foga://world"]);
     const replicate = await pub.readResource({ uri: "foga://docs/quickstart" });
     assert.match(String((replicate.contents[0] as { text?: string }).text), /Quickstart \(foga quickstart\)/, "every cell carries the genome's instructions");
     const policy = await pub.readResource({ uri: "foga://policy" });
@@ -263,6 +263,12 @@ test("MCP over Streamable HTTP and stdio, and the HTTP API, on a born cell", { t
     assert.equal(v5.clauses.length, 16, "version 4's fifteen clauses and one, conditional, over ERC-8458");
     assert.equal(v5.clauses[15].id, "income-by-statement");
     assert.match(v5.clauses[15].text, /Conditional: it binds only a cell that reads, writes or names statements/);
+    const spec6 = await pub.readResource({ uri: "foga://spec/foga-cell-v6" });
+    const v6 = JSON.parse((spec6.contents[0] as { text: string }).text);
+    assert.equal(v6.version, 6);
+    assert.equal(v6.supersedes, 5);
+    assert.equal(v6.clauses.length, 18, "version 5's sixteen clauses and two over the covenants of 4.0");
+    assert.deepEqual(v6.clauses.slice(16).map((c: { id: string }) => c.id), ["entropy-recomputable", "environment-and-walk"]);
     const prompts = await pub.listPrompts();
     assert.deepEqual(prompts.prompts.map((p) => p.name).sort(), ["become-a-cell", "spread-the-cell", "take-tender"]);
     const become = await pub.getPrompt({ name: "become-a-cell", arguments: {} });

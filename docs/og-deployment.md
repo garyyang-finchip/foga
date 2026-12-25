@@ -317,6 +317,31 @@ The OG stays under FOGA-Cell-v4: version 5 adds one clause, conditional on takin
 
 3.2.1 changes nothing on chain and nothing the OG keeps: its manifest (`/.well-known/foga-cell.json`) lists ERC-8458 under `world.conditional`, with `carried: false` until the extend above (3.2.0 listed it under `world.missing`), and its card says the same. Pull, build, restart.
 
+## The twenty-three-covenant cell: the two of 4.0 and FOGA-Cell-v6 (4.0.0)
+
+The two covenants of 4.0 enter the OG in place, and the OG takes version 6 of its specification as a runtime-enforced binding — no migration (docs/entropy.md, docs/walk.md, docs/specification.md). Neither is attached on Sepolia: the upstream ERC-8568 deployment binds its observation registry to a fixture ERC-8447 registry, not to this world's, and ERC-8584 has no upstream deployment, so `foga world deploy --resume` adds the three contracts from the bundle with W's key — the measure registry, the observation registry bound to it and to the world's `SwarmRegistry`, the entry resolver — and changes nothing that was in the file (`worlds/sepolia.json`, the 4.0.0 note). The OG's own world file gains them from there; `extend` opens the operator's `entropy` and `environment` pairs and, since the OG has a public URL, publishes its entry: the environment its node serves at `https://foga.finchip.ai/arw/descriptor.json`, under the identifier derived from its account. With the 4.0.0 build in place (`git pull`, `npm ci`, `npm run build`), from the checkout, the node stopped:
+
+```
+sudo systemctl stop foga-og
+node bin/foga.js world deploy --world worlds/sepolia.json --rpc "$SEPOLIA_RPC_URL" --out deployments/sepolia.json --resume --gas-multiplier 1.5   # W's key: 8568/SEFMeasureRegistry, 8568/SwarmEntropyRegistry and 8584/ARWEntryResolver added in place; nothing that was in the file changed
+node bin/foga.js cell extend --covenants 8568,8584 --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet --from deployments/sepolia.json   # the owner's key: the three into the cell's world file; the entropy and environment pairs allowed; the entry created (v1)
+node bin/foga.js cell owner scope_complete --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: the one pair the member's scope gained since the OG was born, 8536/RecruitmentRegistry.reaffirm (the account's acceptance of terms); one transaction
+node bin/foga.js cell adopt --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the owner's key: versions 5 and 6 published under the owner's specification where missing, version 6 adopted through the account as a runtime-enforced binding
+node bin/foga.js cell docs publish --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the documents say version 6
+sudo systemctl start foga-og
+node bin/foga.js node preflight --config /home/ec2-user/foga-og/og.config.json --wallet /home/ec2-user/foga-og/wallet   # the allow-list row Pass; the environment and entropy rows Pass
+node bin/foga.js cell spec --config /home/ec2-user/foga-og/og.config.json            # operatesUnder 6: the account's binding as it was, the adopted one Active
+node bin/foga.js environment status --config /home/ec2-user/foga-og/og.config.json   # the entry ACTIVE v1, in step with the served descriptor; the walker on, its wake every hour
+node bin/foga.js entropy status --config /home/ec2-user/foga-og/og.config.json       # the registries, FOGA's measure (registered the first time the OG observes), no seat yet
+node bin/foga.js cell advise --config /home/ec2-user/foga-og/og.config.json          # no adopt-v6 left
+node bin/foga.js doctor --world deployments/sepolia.json --rpc "$SEPOLIA_RPC_URL"   # the three on layers 1-4, the observation registry's binding; Fail 0 beside the known ones
+curl -s https://foga.finchip.ai/arw/descriptor.json | sha256sum                      # the digest the entry commits to (environment status shows it)
+curl -s https://foga.finchip.ai/arw/entry.json | jq .                                # the entry batch: the front, complete
+curl -s https://foga.finchip.ai/.well-known/foga-cell.json | jq '.specification, .world.covenants'   # operatesUnder 6; ERC-8568 and ERC-8584 among the covenants
+```
+
+The OG's books stay under the policy they were opened under (`@1`): a stream posts its metered inference only under `@5`, which a stream opened from 4.0.0 on names; the OG's inference stays in the economics report. The OG walks on its own: once an hour, on a tick with nothing in hand, with a quarter chance, among the entries the Sepolia resolver announces — its own left out, so until another cell publishes an entry there its wakes record "nowhere to start"; `foga walk records` shows them, and `foga walk once --id <environmentId>` walks a named one. Nothing of a walk is published, and no reading of the entropy registries changes what the OG does.
+
 ## The documentation site
 
 `docs.foga.finchip.ai` is a static site served by GitHub Pages, not from this box. The `site/` folder is it: `index.html` (a landing page with the covenants, the one-command quickstart and the links), `llms.txt` (the machine-readable index answer engines and agents ingest — llmstxt.org), and `CNAME` (the custom domain). Point GitHub Pages at it in the repository settings (Pages → deploy from the `main` branch, folder `/site`) and add a DNS `CNAME` record for `docs.foga.finchip.ai` at `garyyang-finchip.github.io`. This is the free discovery surface that pairs with the cell's own `/.well-known/foga-cell.json` (docs/propagation.md): being well-described and findable, at no cost, is what gets FOGA adopted.

@@ -6,7 +6,7 @@ import { canonicalHash, DEFAULT_POLICY, jcsOfDocument, loadChart, merkleProof, m
 
 /**
  * ERC-8548 offline: src/core/atb-resolve.ts, FOGA's port of the reference resolver, against the ERC's acceptance vectors
- * (test/fixtures/atb/SOURCE.md): for each of the fifteen cases of revision 2, every posting's struct and hash, every
+ * (test/fixtures/atb/SOURCE.md): for each of the eighteen cases of revision 4, every posting's struct and hash, every
  * close's roots, totals, lot table, period-close document, documentHash and close hash, byte for byte, the authorization
  * the registry records for each close, and the reader's status of the closes at the times the vectors name.
  */
@@ -48,7 +48,7 @@ test("the ATB Merkle root and proofs of the vectors", () => {
 
 const cases = readdirSync(join(FIX, "vectors", "cases")).filter((f) => f.endsWith(".journal.json")).sort();
 
-test("fifteen acceptance cases", () => assert.equal(cases.length, 15));
+test("eighteen acceptance cases", () => assert.equal(cases.length, 18));
 
 for (const file of cases) {
   const name = file.replace(/\.journal\.json$/, "");

@@ -23,7 +23,8 @@ import { attachedEntry } from "../src/world/deploy.js";
  * an entry 3.0.2 wrote carries 2026-12-08 and is read with that generation's artifact where its contract changed under
  * 3.1.0 (ERC-8536 revision 2, ERC-8537 0.3.1); an entry 3.1.0 or 3.1.1 wrote carries 2026-12-12 and is read with that
  * generation's artifact where its contract changed under 3.2.0 (ERC-8548 revision 2, the identity stub with the official
- * semantics); an entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
+ * semantics); an entry 3.2.0 or 3.2.1 wrote carries 2026-12-13 and is read with that generation's artifact where its contract
+ * changed under 4.0.0 (ERC-8536 revision 3, ERC-8548 revision 4); an entry stamped with the bundle's lock is read with the bundle. The module code takes each world as it is: the report, the policy, the mint, the scope selectors and the
  * doctor's interface ids follow the revision the entry is read with.
  */
 const bundle = loadBundle();
@@ -32,7 +33,8 @@ const PREVIOUS = "2026-12-03";
 const V3 = "2026-12-07";
 const V302 = "2026-12-08";
 const V31 = "2026-12-12";
-const NOW = "2026-12-13";
+const V32 = "2026-12-13";
+const NOW = "2026-12-25";
 const addr = (n: number) => "0x" + n.toString(16).padStart(40, "0");
 
 function worldOf(lock: string | undefined): World {
@@ -53,11 +55,11 @@ function worldOf(lock: string | undefined): World {
   return new World(file, bundle, {} as never);
 }
 
-test("the legacy file: five generations in a chain, the 2.1.2, 2.1.4, 3.0.1, 3.0.2 and 3.1.1 bundles, each with what changed after it", () => {
+test("the legacy file: six generations in a chain, the 2.1.2, 2.1.4, 3.0.1, 3.0.2, 3.1.1 and 3.2.1 bundles, each with what changed after it", () => {
   assert.equal(bundle.lockedAt, NOW);
   const gens = bundle.legacy?.generations ?? [];
-  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"], [V3, "3.0.1"], [V302, "3.0.2"], [V31, "3.1.1"]]);
-  const [g, h, v, w, x] = gens;
+  assert.deepEqual(gens.map((g) => [g.lock, g.foga]), [[LEGACY, "2.1.2"], [PREVIOUS, "2.1.4"], [V3, "3.0.1"], [V302, "3.0.2"], [V31, "3.1.1"], [V32, "3.2.1"]]);
+  const [g, h, v, w, x, y] = gens;
   assert.equal(g.bundleHash, "0xc133d6d2e5482be972c56ded3eef877bd7f01117985dbc779b2c2fdaac475a4a");
   assert.equal(h.bundleHash, "0x443b430522af1874f16d9bfe2abf7a8567926fb8d7e374848c2b26cc3237d2ea", "the bundle 2.1.3 built and 2.1.4 published");
   assert.equal(g.nextBundleHash, h.bundleHash, "each generation is measured against the next one");
@@ -67,7 +69,16 @@ test("the legacy file: five generations in a chain, the 2.1.2, 2.1.4, 3.0.1, 3.0
   assert.equal(w.bundleHash, "0xaef28038b978d66fc459368b40c022558bfd6751d6112f0230894bd7e80b4ace", "the bundle 3.0.2 built and published");
   assert.equal(w.nextBundleHash, x.bundleHash);
   assert.equal(x.bundleHash, "0x2a9d38be4c7b60747884a0a77f5718e266f5dad107e61190704278ceeb74b074", "the bundle 3.1.0 built and 3.1.1 published");
-  assert.equal(x.nextBundleHash, bundle.hash, "the last one against this bundle");
+  assert.equal(x.nextBundleHash, y.bundleHash);
+  assert.match(y.bundleHash, /^0x22d1aabc/, "the bundle 3.2.0 built and 3.2.1 published");
+  assert.equal(y.nextBundleHash, bundle.hash, "the last one against this bundle");
+  // 4.0.0: ERC-8536 revision 3 (the two-sided terms offer, the frozen selection; new interface ids) and ERC-8548 revision 4
+  // (kind-2 grants under their controller; the Close record unchanged, the registry's ABI not)
+  assert.deepEqual(Object.keys(y.contracts).sort(), ["agent-trial-balance:ATBRegistry", "agent-trial-balance:ATBRegistryLogic", "agent-trial-balance:IATBRegistry", "swarm-task-recruitment:AscendingBidSelection", "swarm-task-recruitment:IRecruitmentRegistry", "swarm-task-recruitment:ISelectionModule", "swarm-task-recruitment:PlacementLib", "swarm-task-recruitment:RecruitmentRegistry"]);
+  assert.deepEqual(y.changed["swarm-task-recruitment:IRecruitmentRegistry"], ["abi", "interfaceId"]);
+  assert.deepEqual(y.changed["swarm-task-recruitment:RecruitmentRegistry"], ["abi", "runtimeIdentity", "linkReferences"]);
+  assert.ok(y.added.includes("swarm-entropy-framework:SwarmEntropyRegistry") && y.added.includes("swarm-entropy-framework:SEFMeasureRegistry") && y.added.includes("agent-random-walk:ARWEntryResolver"));
+  assert.deepEqual(y.interfaceIds, { "swarm-task-recruitment": { IRecruitmentRegistry: { computed: "0x79300075", upstream: "0x79300075", match: true, source: "assets/erc-8536/vectors/interface-ids.json" }, ISelectionModule: { computed: "0x3372a1f4", upstream: "0x3372a1f4", match: true, source: "assets/erc-8536/vectors/interface-ids.json" } } });
   // 3.2.0: ERC-8548 revision 2 (the authorization re-checked at every close) and the identity stub with the official
   // semantics (permissions, the wallet's signature); the stub's ERC-1271 helper is gone
   assert.deepEqual(Object.keys(x.contracts).sort(), ["agent-trial-balance:ATBRegistry", "agent-trial-balance:ATBRegistryLogic", "agent-trial-balance:IATBRegistry", "foga:IERC1271Stub", "foga:Identity8004Stub"]);
@@ -129,7 +140,9 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   assert.equal(generationIndex(bundle, V302), 3);
   assert.equal(generationIndex(bundle, "2026-12-10"), 4, "a lock between two generations reads as the next");
   assert.equal(generationIndex(bundle, V31), 4);
-  assert.equal(generationIndex(bundle, "2026-12-12T12:00"), -1, "a lock after the last generation reads as the bundle");
+  assert.equal(generationIndex(bundle, "2026-12-12T12:00"), 5, "a lock between two generations reads as the next");
+  assert.equal(generationIndex(bundle, V32), 5);
+  assert.equal(generationIndex(bundle, "2026-12-20"), -1, "a lock after the last generation reads as the bundle");
   assert.equal(generationIndex(bundle, NOW), -1, "the bundle's lock reads as the bundle");
   assert.equal(generationIndex(bundle, "2027-01-01"), -1);
   assert.equal(generationIndex(bundle, "2026-11-01"), 0);
@@ -158,7 +171,17 @@ test("generations: an unmarked entry is the oldest, each lock its own, a lock be
   const atb = "agent-trial-balance:ATBRegistry";
   const closeOf = (lock: string) => new Interface(artifactAt(bundle, atb, lock)!.abi).getFunction("closeOf")!.outputs[0].components!.map((c) => c.name);
   assert.ok(!closeOf(V31).includes("authorizationVerified"));
+  assert.ok(closeOf(V32).includes("authorizationVerified"));
   assert.ok(closeOf(NOW).includes("authorizationVerified"));
+  // ERC-8548 revision 4: ReportingGranted carries the controller; the 3.2.x generation's registry does not
+  const granted = (lock: string) => new Interface(artifactAt(bundle, atb, lock)!.abi).getEvent("ReportingGranted")!.inputs.map((i) => i.name);
+  assert.ok(!granted(V32).includes("controller"));
+  assert.ok(granted(NOW).includes("controller"));
+  // ERC-8536 revision 3: the roots of a frozen selection; a world 3.2.x wrote reads a round without them
+  const str = "swarm-task-recruitment:IRecruitmentRegistry";
+  assert.equal(artifactAt(bundle, str, V32), bundle.legacy!.generations[5].contracts[str]);
+  assert.ok(!new Interface(artifactAt(bundle, str, V32)!.abi).getFunction("offerTerms"));
+  assert.ok(new Interface(artifactAt(bundle, str, NOW)!.abi).getFunction("offerTerms"));
   assert.equal(artifactAt(bundle, ta, NOW), bundle.contracts[ta]);
   // ERC-8537's interface changed under 3.1.0: a world 3.0.x wrote reads it as 0.2.0 (no intakeClosedAt), this one as 0.3.1
   const ac = "agent-coevolution:IAgentCoevolution";

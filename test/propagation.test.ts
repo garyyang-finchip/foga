@@ -47,7 +47,7 @@ test("propagation: a free manifest from the configuration, served live and read 
     assert.equal(m.cell.account, cell.account);
     assert.equal(m.cell.agentId, cell.agentId);
     assert.deepEqual(m.covenants, FOGA_COVENANTS);
-    assert.equal(m.covenants.length, 22, "the twenty-one covenants plus ERC-8004 (3.2.0)");
+    assert.equal(m.covenants.length, 24, "the twenty-three covenants plus ERC-8004 (4.0.0)");
     assert.equal(m.program.package, "@finchip.ai/foga");
     assert.match(m.program.becomeACell, /quickstart/);
     assert.equal(m.replication.optional, true);
@@ -58,8 +58,8 @@ test("propagation: a free manifest from the configuration, served live and read 
     // the covenants the world actually has, read off its contract keys — the local world carries the whole base set (the twenty-one
     // and ERC-8004: the five of 2.0 are part of it since FOGA-Cell-v3, the three of 3.0 since FOGA-Cell-v4, ERC-8458 since
     // FOGA-Cell-v5, carried by the world's Reputation Registry); no extension beyond it, nothing missing
-    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the twenty-one covenants and ERC-8004");
-    assert.deepEqual(m.world.extensions, [], "the five of 2.0, the three of 3.0 and ERC-8458 are part of the base set since FOGA-Cell-v3, v4 and v5");
+    assert.deepEqual(m.world.covenants, [...FOGA_COVENANTS], "the deployed local world attaches the twenty-three covenants and ERC-8004");
+    assert.deepEqual(m.world.extensions, [], "the five of 2.0, the three of 3.0, ERC-8458 and the two of 4.0 are part of the base set since FOGA-Cell-v3, v4, v5 and v6");
     assert.deepEqual(m.world.missing, [], "and none of the base set missing");
     assert.deepEqual(m.world.conditional, [{ covenant: "ERC-8458", carried: true }], "ERC-8458, conditional, carried by the world's Reputation Registry (3.2.1)");
     assert.ok(m.maintenance && m.maintenance.registry, "the manifest points at the maintenance registry");

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { BASE_CHART_V1 } from "../src/core/atb-chart.js";
 import { canonicalHash, loadChart, merkleRoot, seriesIdOf } from "../src/core/atb-resolve.js";
-import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1, FOGA_POLICY_V1_ID, FOGA_POLICY_V2, FOGA_POLICY_V2_ID, FOGA_POLICY_V3, FOGA_POLICY_V3_ID, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, authorizationDocument, carryOverPosting, citationFor, closeReference, fogaPolicyOf, gasPosting, incomePosting, journalOf, keepsNamedAssets, namedAsset, nativeDenomination, ownerPosting, periodBounds, periodOf, policyIdOfJournal, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
+import { FOGA_CHART, FOGA_POLICY, FOGA_POLICY_ID, FOGA_POLICY_V1, FOGA_POLICY_V1_ID, FOGA_POLICY_V2, FOGA_POLICY_V2_ID, FOGA_POLICY_V3, FOGA_POLICY_V3_ID, FOGA_POLICY_V4, FOGA_POLICY_V4_ID, meteredClassAmount, meteredPosting, meteredSettlementPosting, postsMetered, weiPerToken, assetAdjustPosting, assetCarryOverPosting, assetQuantityOf, assetTransferPosting, authorizationDocument, carryOverPosting, citationFor, closeReference, fogaPolicyOf, gasPosting, incomePosting, journalOf, keepsNamedAssets, namedAsset, nativeDenomination, ownerPosting, periodBounds, periodOf, policyIdOfJournal, recomputationReport, resolveCellJournal, reviewInputOf, streamDescriptor, streamInput, unattributedPosting, type StreamContext } from "../src/core/ledger.js";
 import type { IncomeStatement } from "../src/core/income.js";
 import { registerSchema, validate } from "./helpers/json-schema.js";
 
@@ -110,24 +110,29 @@ function fivePostings() {
 }
 const onePeriod = [{ period: 1, periodEnd: ctx.openedFrom + 86_400, activity: "active" as const }];
 
-test("four policies: a stream keeps the policy it was opened under — 3.0.x's @1 (revision 0's rules), 3.1.0's @2, 3.1.1's @3 and @4 from 3.2.0 — each close the hash its release computes", () => {
+test("five policies: a stream keeps the policy it was opened under — 3.0.x's @1 (revision 0's rules), 3.1.0's @2, 3.1.1's @3, 3.2.0's @4 and @5 from 4.0.0 — each close the hash its release computes", () => {
   const t = ctx.openedFrom;
   const postings = fivePostings();
   const cite = (c: StreamContext, closeHash: string) => closeReference({ chainId: 31337, registry: "0x0000000000000000000000000000000000008548", ctx: c, close: { closeHash, periodIndex: 1, version: 1, periodStart: t, periodEnd: t + 86_400 } }) as any;
   // the four documents, content-addressed: the three earlier ones byte for byte as their releases shipped them
-  assert.deepEqual([FOGA_POLICY_V1.id, FOGA_POLICY_V2.id, FOGA_POLICY_V3.id, FOGA_POLICY.id], ["foga:policy:native-accrual@1", "foga:policy:native-accrual@2", "x:foga:policy:native-accrual@3", "x:foga:policy:native-accrual@4"]);
+  assert.deepEqual([FOGA_POLICY_V1.id, FOGA_POLICY_V2.id, FOGA_POLICY_V3.id, FOGA_POLICY_V4.id, FOGA_POLICY.id], ["foga:policy:native-accrual@1", "foga:policy:native-accrual@2", "x:foga:policy:native-accrual@3", "x:foga:policy:native-accrual@4", "x:foga:policy:native-accrual@5"]);
   assert.equal(FOGA_POLICY_V1_ID, canonicalHash(FOGA_POLICY_V1));
   assert.equal(FOGA_POLICY_V1_ID, "0xe27ffbb43daae9f06e0f5ed3bbc6044d07a0b67d63d6435772234297091792ab", "the policy id of FOGA 3.0.x");
   assert.equal(FOGA_POLICY_V2_ID, "0x1e47ed26811fb577532ab25c09d2ca8ed7dfca507f5e455d7028c56a8cd7d5df", "the policy id of FOGA 3.1.0");
   assert.equal(FOGA_POLICY_V3_ID, "0x82dec5bc423f8f2b63f81def3b900ef2b7c783b9fa3c377ca24076a547df2a0f", "the policy id of FOGA 3.1.1");
+  assert.equal(FOGA_POLICY_V4_ID, canonicalHash(FOGA_POLICY_V4));
+  assert.equal(FOGA_POLICY_V4_ID, "0xbf41abb99173e16046fa07d7430324168499f6061d5dab6231ca9f2f5a9adc84", "the policy id of FOGA 3.2.0");
   assert.equal(FOGA_POLICY_ID, canonicalHash(FOGA_POLICY));
-  assert.equal(FOGA_POLICY_ID, "0xbf41abb99173e16046fa07d7430324168499f6061d5dab6231ca9f2f5a9adc84", "the policy id of FOGA 3.2.0");
-  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_ID, "0x" + "00".repeat(32)].map((id) => fogaPolicyOf(id)?.revision), [0, 1, 1, 1, undefined]);
-  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_ID].map(keepsNamedAssets), [false, false, false, true], "only @4 keeps named ERC-20 assets");
+  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_V4_ID, FOGA_POLICY_ID, "0x" + "00".repeat(32)].map((id) => fogaPolicyOf(id)?.revision), [0, 1, 1, 1, 1, undefined]);
+  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_V4_ID, FOGA_POLICY_ID].map(keepsNamedAssets), [false, false, false, true, true], "@4 and @5 keep named ERC-20 assets");
+  assert.deepEqual([FOGA_POLICY_V1_ID, FOGA_POLICY_V2_ID, FOGA_POLICY_V3_ID, FOGA_POLICY_V4_ID, FOGA_POLICY_ID].map(postsMetered), [false, false, false, false, true], "only @5 posts metered inference");
   assert.equal((FOGA_POLICY_V3.measurement as Record<string, string>).reconciliation, FOGA_POLICY_V1.reconciliation, "@3 states the reconciliation among the measurement statements");
-  assert.ok((FOGA_POLICY.measurement as Record<string, string>).reconciliation.startsWith(FOGA_POLICY_V1.reconciliation), "@4 keeps @3's reconciliation and adds the named assets'");
+  assert.ok((FOGA_POLICY_V4.measurement as Record<string, string>).reconciliation.startsWith(FOGA_POLICY_V1.reconciliation), "@4 keeps @3's reconciliation and adds the named assets'");
+  assert.equal((FOGA_POLICY.measurement as Record<string, string>).reconciliation, (FOGA_POLICY_V4.measurement as Record<string, string>).reconciliation, "@5 keeps @4's reconciliation");
+  assert.ok((FOGA_POLICY.measurement as Record<string, string>).inferenceCapacity.startsWith(FOGA_POLICY_V1.measurement.inferenceCapacity), "@5 keeps the inference statement of 3.0 and adds the metered entries");
   assert.ok(!("reconciliation" in FOGA_POLICY_V3) && !("reconciliation" in FOGA_POLICY));
   assert.match((FOGA_POLICY.recognition as Record<string, string>).incomeStatements, /evidence, not income/);
+  assert.match((FOGA_POLICY.recognition as Record<string, string>).meteredInference, /not named/);
 
   // 3.0.x: the journal names no policy, and the close is the one the published 3.0.2 resolver computes for these postings
   const v1 = { ...ctx, policyId: FOGA_POLICY_V1_ID };
@@ -161,16 +166,26 @@ test("four policies: a stream keeps the policy it was opened under — 3.0.x's @
   assert.deepEqual(Object.keys(at3.series), ["native"], "a stream under @3 names no asset");
 
   // 3.2.0: @4, the same form; with no asset named, the native books alone, under their own policy id
+  const v4 = { ...ctx, policyId: FOGA_POLICY_V4_ID };
+  const at4 = journalOf(v4, postings, onePeriod);
+  assert.deepEqual([(at4 as any).atb, (at4 as any).kind, at4.stream.streamId, at4.stream.policy], ["1.0", "journal", 7, FOGA_POLICY_V4.id]);
+  assert.equal(policyIdOfJournal(at4), FOGA_POLICY_V4_ID);
+  const r4 = resolveCellJournal(at4);
+  assert.deepEqual(r4.violations, []);
+  assert.equal(r4.closes[0].closeHash, "0xa0def0f1d3320242673a36b32dc7ba872ce6d1c0e4eaca915c8062f86db86889", "the close hash of FOGA 3.2.0");
+  assert.equal((r4.closes[0].document.stream as any).policyId, FOGA_POLICY_V4_ID);
+  assert.equal((r4.closes[0].document.roots as any).lotTableRoot, merkleRoot([]), "no account is measured by lots");
+  assert.deepEqual([cite(v4, "0x01").revision, cite(v4, "0x01").policy.id, cite(v4, "0x01").policy.policyId], ["agent-trial-balance de0c4d1 (revision 1)", FOGA_POLICY_V4.id, FOGA_POLICY_V4_ID]);
+
+  // 4.0.0: @5, the same form; the same five postings close to another hash under their own policy id
   const cur = journalOf(ctx, postings, onePeriod);
   assert.deepEqual([(cur as any).atb, (cur as any).kind, cur.stream.streamId, cur.stream.policy], ["1.0", "journal", 7, FOGA_POLICY.id]);
   assert.equal(policyIdOfJournal(cur), FOGA_POLICY_ID);
-  const r4 = resolveCellJournal(cur);
-  assert.deepEqual(r4.violations, []);
-  assert.equal(r4.closes[0].closeHash, "0xa0def0f1d3320242673a36b32dc7ba872ce6d1c0e4eaca915c8062f86db86889", "the close hash of FOGA 3.2.0");
-  assert.equal((r4.closes[0].document.stream as any).policyId, FOGA_POLICY_ID);
-  assert.equal((r4.closes[0].document.roots as any).lotTableRoot, merkleRoot([]), "no account is measured by lots");
-  assert.equal(new Set([r0, r2, r3, r4].map((r) => r.closes[0].closeHash)).size, 4, "each policy gives its own close");
-  assert.equal(resolveCellJournal(JSON.parse(JSON.stringify(cur))).closes[0].closeHash, r4.closes[0].closeHash, "the published journal rebuilds it");
+  const r5 = resolveCellJournal(cur);
+  assert.deepEqual(r5.violations, []);
+  assert.equal((r5.closes[0].document.stream as any).policyId, FOGA_POLICY_ID);
+  assert.equal(new Set([r0, r2, r3, r4, r5].map((r) => r.closes[0].closeHash)).size, 5, "each policy gives its own close");
+  assert.equal(resolveCellJournal(JSON.parse(JSON.stringify(cur))).closes[0].closeHash, r5.closes[0].closeHash, "the published journal rebuilds it");
   assert.deepEqual([cite(ctx, "0x01").revision, cite(ctx, "0x01").policy.id, cite(ctx, "0x01").policy.policyId], ["agent-trial-balance de0c4d1 (revision 1)", FOGA_POLICY.id, FOGA_POLICY_ID]);
   // a stream id beyond what a JSON integer carries exactly is refused, never rounded
   assert.throws(() => journalOf({ ...ctx, streamId: 2n ** 53n }, postings, onePeriod), /JSON integer/);
@@ -270,4 +285,42 @@ test("@4: the ERC-20 assets a stream names — quantities in 1400 with no amount
   assert.deepEqual(check("period-close", close.document), []);
   assert.deepEqual(check("accounting-policy", FOGA_POLICY), []);
   assert.deepEqual(check("accounting-policy", FOGA_POLICY_V3), []);
+});
+
+test("@5: metered inference — a settled request's tokens at the declared price and rate, the entries a reader recomputes, the payable settled by the path", () => {
+  const t = ctx.openedFrom;
+  // 3 USD per million input tokens and 15 per million output, at 1 ETH = 3000 USD: 1e9 wei and 5e9 wei per token
+  assert.equal(weiPerToken("3", "0.000333333333333333"), "999999999.999999");
+  assert.equal(weiPerToken("3", "0.0003333333333333333333"), "999999999.999999", "a rate is carried at 18 decimal places");
+  assert.equal(weiPerToken("3000", "0.001"), "3000000000000");
+  assert.equal(weiPerToken("0.5", "1"), "500000000000");
+  assert.equal(meteredClassAmount({ class: "input", tokens: 3n, rateWei: "0.5" }), 2n, "1.5 rounds half to even: 2");
+  assert.equal(meteredClassAmount({ class: "input", tokens: 5n, rateWei: "0.5" }), 2n, "2.5 rounds half to even: 2");
+  assert.equal(meteredClassAmount({ class: "input", tokens: 7n, rateWei: "0.5" }), 4n, "3.5 rounds half to even: 4");
+  const classes = [
+    { class: "input" as const, tokens: 1234n, rateWei: weiPerToken("3", "0.0003333333333333333333") },
+    { class: "output" as const, tokens: 567n, rateWei: weiPerToken("15", "0.0003333333333333333333") },
+  ];
+  const expense = meteredClassAmount(classes[0]) + meteredClassAmount(classes[1]);
+  assert.equal(expense, 1_234_000_000_000n + 2_835_000_000_000n, "1234 × 999999999.999999 and 567 × 4999999999.999995, each rounded half to even");
+  const mp = meteredPosting({ chainId: 31337, ref: "metered-1", at: t + 50, period: 1, from: t + 40, to: t + 45, classes, settlementTx: "0x" + "66".repeat(32), requestId: "0x" + "77".repeat(32), seriesId: "9", currency: "USD", priceSource: "the vendor's price list", rateSource: "a public rate" })!;
+  assert.deepEqual(mp.amounts, [{ account: "5000", amount: `@${expense}` }, { account: "2000", amount: `@${-expense}` }]);
+  assert.equal((mp.measurement as any).metered.length, 2);
+  assert.equal(meteredPosting({ chainId: 31337, ref: "m0", at: t, period: 1, from: t, to: t + 1, classes: [{ class: "input", tokens: 10n, rateWei: "0" }], settlementTx: "0x" + "66".repeat(32), requestId: "0x1", seriesId: "9", currency: "USD", priceSource: "", rateSource: "" }), null, "a free price posts nothing");
+  const pay = meteredSettlementPosting({ chainId: 31337, ref: "replenish-inference-1", at: t + 400, period: 1, amountWei: expense + 1000n, payableWei: expense, tx: "0x" + "88".repeat(32), operator: `eip155:31337:${owner}` });
+  assert.deepEqual(pay.amounts, [{ account: "2000", amount: `@${expense}` }, { account: "3100", amount: "@1000" }, { account: "1000", amount: `@${-(expense + 1000n)}` }], "the payable settled, the rest a distribution");
+  const postings = [carryOverPosting({ chainId: 31337, at: t, period: 1, amountWei: 10_000_000n, block: 10, account }), mp, pay];
+  const journal = journalOf(ctx, postings, [{ period: 1, periodEnd: t + 86_400, activity: "active" }]);
+  const res = resolveCellJournal(journal);
+  assert.deepEqual(res.violations, [], "revision 4's metered checks pass: the legs equal the recomputed amounts");
+  const close = res.closes[0];
+  assert.equal(close.tables.debitTotal, close.tables.creditTotal);
+  assert.equal(close.tables.rows.find((r) => r.code === "5000")!.closing, expense);
+  assert.equal(close.tables.rows.find((r) => r.code === "2000")!.closing, 0n, "the payable is settled");
+  assert.equal(close.tables.rows.find((r) => r.code === "1000")!.closing, 10_000_000n - expense - 1000n);
+  // a tampered quantity: the leg no longer follows from the entries, and revision 4's reader says so
+  const tampered = JSON.parse(JSON.stringify(journal));
+  tampered.postings[1].measurement.metered[0].quantity = "1235";
+  const bad = resolveCellJournal(tampered);
+  assert.ok(bad.violations.some((v) => /MeteredAmountMismatch:5000/.test(JSON.stringify(v))), JSON.stringify(bad.violations));
 });
